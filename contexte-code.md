@@ -1338,7 +1338,7 @@ Méthodes relevées dans le code. Toutes les routes `mobile/*` exigent une sessi
 
 
 
-| `STARTING_COINS` | Solde de départ (défaut 3000) | Non | 3000 |
+| `STARTING_COINS` | Solde de départ (défaut 4000 pendant le lancement, 300 ensuite) | Non | 4000 |
 
 
 

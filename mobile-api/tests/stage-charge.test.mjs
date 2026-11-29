@@ -122,23 +122,23 @@ test('offre LINK : débitée une seule fois par stage-apply:<jobId> même en ré
   assert.deepEqual(secondGen, { charged: 0, creditsUsed: 0, balance: 700 });
 });
 
-test('jury : contrôle sans débit, passage à 100 coins, correction incluse et plafond', async () => {
-  const db = fakeDb({ balance: 100, grants: [{ id: 'pack', expiresAt: future, left: 5 }] });
-  await assert.rejects(checkStageJuryOn(db, 'u', 'job', true, 100, false), { status: 409 });
-  await checkStageJuryOn(db, 'u', 'job', false, 100, false);
-  assert.equal(db.state.balance, 100);
+test('jury : contrôle sans débit, passage à 200 coins, correction incluse et plafond', async () => {
+  const db = fakeDb({ balance: 200, grants: [{ id: 'pack', expiresAt: future, left: 5 }] });
+  await assert.rejects(checkStageJuryOn(db, 'u', 'job', true, 200, false), { status: 409 });
+  await checkStageJuryOn(db, 'u', 'job', false, 200, false);
+  assert.equal(db.state.balance, 200);
   assert.deepEqual(db.state.purchases, []);
-  assert.equal((await checkStageJuryOn(db, 'u', 'job', false, 100, true)).charged, 100);
-  assert.equal((await checkStageJuryOn(db, 'u', 'job', true, 100, true)).charged, 0);
-  await assert.rejects(checkStageJuryOn(db, 'u', 'job', false, 100, true), StageJuryPassError);
-  await assert.rejects(checkStageJuryOn(db, 'u', 'job', true, 100, true), { status: 429 });
+  assert.equal((await checkStageJuryOn(db, 'u', 'job', false, 200, true)).charged, 200);
+  assert.equal((await checkStageJuryOn(db, 'u', 'job', true, 200, true)).charged, 0);
+  await assert.rejects(checkStageJuryOn(db, 'u', 'job', false, 200, true), StageJuryPassError);
+  await assert.rejects(checkStageJuryOn(db, 'u', 'job', true, 200, true), { status: 429 });
   assert.equal(db.state.balance, 0);
   assert.equal(db.state.grants[0].left, 5);
   assert.equal(db.state.purchases[0].reference, 'stage-jury:job');
 });
 
 test('jury : les crédits de pack ne couvrent pas un solde de coins insuffisant', async () => {
-  const db = fakeDb({ balance: 99, grants: [{ id: 'pack', expiresAt: future, left: 5 }] });
-  await assert.rejects(checkStageJuryOn(db, 'u', 'job', false, 100, false), InsufficientFundsError);
+  const db = fakeDb({ balance: 199, grants: [{ id: 'pack', expiresAt: future, left: 5 }] });
+  await assert.rejects(checkStageJuryOn(db, 'u', 'job', false, 200, false), InsufficientFundsError);
   assert.deepEqual(db.state.purchases, []);
 });
