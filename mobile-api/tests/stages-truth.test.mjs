@@ -29,6 +29,27 @@ test('liste vide : aucune offre fictive, et offre inconnue → null', async () =
   assert.equal(await mod.getStageJob('00000000-0000-0000-0000-000000000000'), null);
 });
 
+test('liste complète au-delà de 100 offres avec filtres et ordre conservés', async () => {
+  const rows = Array.from({ length: 135 }, (_, index) => ({
+    id: `job-${index}`, company_id: 'company', title: 'Data', description: 'Data',
+    requirements: ['data'], apply_method: 'LINK', is_sponsored: index < 3,
+    source: 'INTERNAL', kind: 'stage', created_at: '2026-01-01T00:00:00Z',
+    expires_at: '2030-01-01T00:00:00Z', company_name: 'Company',
+    company_industry: 'data', company_status: 'VERIFIED',
+  }));
+  const { mod, calls } = await loadStagesDb(async (sql) => {
+    const limit = /\blimit\s+(\d+)/i.exec(sql);
+    return { rows: limit ? rows.slice(0, Number(limit[1])) : rows };
+  });
+  const jobs = await mod.listStageJobs({ kind: 'stage', sector: 'data|web', query: '100%_test' });
+  assert.equal(jobs.length, 135);
+  assert.deepEqual(jobs.map((job) => job.id), rows.map((row) => row.id));
+  assert.match(calls[0].sql, /j\.expires_at > now\(\).*c\.status != 'SUSPENDED'.*j\.status = 'published'/s);
+  assert.match(calls[0].sql, /j\.kind = \$1/);
+  assert.match(calls[0].sql, /order by j\.is_sponsored desc, j\.created_at desc/i);
+  assert.deepEqual(calls[0].params, ['stage', '%data%', '%web%', '%100\\%\\_test%']);
+});
+
 test('identifiant non UUID : null sans requête', async () => {
   const { mod, calls } = await loadStagesDb(async () => ({ rows: [], rowCount: 0 }));
   assert.equal(await mod.getStageJob('job-1'), null);

@@ -160,7 +160,7 @@ const escapeLike = (value: string) => value.replace(/[\\%_]/g, (char) => `\\${ch
 export const listStageJobs = async (params: { query?: string; sector?: string; kind?: string }) => {
   const conditions = [`j.expires_at > now()`, `c.status != 'SUSPENDED'`, `j.status = 'published'`];
   const values: string[] = [];
-  // Filtered here, not on the phone: internships would otherwise push jobs out of the 100-row limit.
+  // Filter on the server to avoid transferring unrelated offers to the phone.
   if (params.kind === 'stage' || params.kind === 'emploi') {
     values.push(params.kind);
     conditions.push(`j.kind = $${values.length}`);
@@ -184,7 +184,7 @@ export const listStageJobs = async (params: { query?: string; sector?: string; k
     conditions.push(`(j.title ilike $${values.length} or j.description ilike $${values.length} or c.name ilike $${values.length} or array_to_string(j.requirements, ' ') ilike $${values.length})`);
   }
   const result = await databasePool.query<StageJobRow>(
-    `${JOB_SELECT} where ${conditions.join(' and ')} order by j.is_sponsored desc, j.created_at desc limit 100`,
+    `${JOB_SELECT} where ${conditions.join(' and ')} order by j.is_sponsored desc, j.created_at desc`,
     values,
   );
   return result.rows.map(mapJob);
