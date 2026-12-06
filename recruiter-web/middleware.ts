@@ -1,24 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const ALLOWED_ORIGIN_PREFIXES = [
-  'http://localhost:',
-  'http://127.0.0.1:',
-  'https://campus-360-hi97.vercel.app',
-];
+import { isTrustedOrigin } from './lib/origins';
 
-// Private LAN IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x) — needed so a phone
-// on the same Wi-Fi as the dev machine (Expo Go / web dev client hitting the
-// host's LAN IP instead of localhost) can reach this server in development.
-const LAN_ORIGIN_PATTERN =
-  /^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}):\d+$/;
+const isAllowedOrigin = (origin: string) => isTrustedOrigin(origin, process.env);
 
-const isAllowedOrigin = (origin: string) => {
-  if (origin.startsWith('exp://') || origin.startsWith('campus-bordes://')) return true;
-  if (ALLOWED_ORIGIN_PREFIXES.some((prefix) => origin.startsWith(prefix))) return true;
-  if (origin === 'https://admin.campus360b.site' || origin === 'https://api.campus360b.site') return true;
-  if (LAN_ORIGIN_PATTERN.test(origin) && process.env.NODE_ENV !== 'production') return true;
-  return false;
-};
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "style-src 'self' 'unsafe-inline' https:",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "connect-src 'self' https://api.campus360b.site https://admin.campus360b.site https://*.supabase.co https://res.cloudinary.com",
+].join('; ');
 
 // ─────────────────────────────────────────────────────────────────────────
 // Auth gate for /admin/*
@@ -91,6 +87,10 @@ export function middleware(request: NextRequest) {
   response.headers.set('X-Frame-Options', 'DENY');
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  response.headers.set('Content-Security-Policy-Report-Only', CSP_REPORT_ONLY);
+  if (process.env.NODE_ENV === 'production') {
+    response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
 
   // Stash the resolved pathname on a request header so server components
   // (e.g. the admin shell breadcrumb) can read it without prop-drilling.
