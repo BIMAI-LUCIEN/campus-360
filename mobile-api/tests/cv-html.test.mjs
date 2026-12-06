@@ -88,6 +88,8 @@ test('chaque gabarit du CV garde le contenu et la photo, et échappe les valeurs
     'classic', 'prestige', 'ingenieur', 'etudiant', 'ats',
     'executif', 'suisse', 'royal', 'colonne-droite', 'creatif',
     'finance', 'tech', 'academique', 'compact', 'emeraude',
+    'clinique', 'banque', 'fil', 'anthracite', 'cyan',
+    'jaune', 'bleu-ciel', 'azur', 'gris', 'arche',
   ]);
   // ATS: same content and escaping, no photo by design.
   const ats = emptyCv();
@@ -215,8 +217,8 @@ test('36.1 : ville, liens et disponibilité imprimés dans les 5 modèles ; anci
 });
 
 
-test('39.5 : 15 designs intégrés + design dynamique DB + rejet CSS dangereux', () => {
-  assert.equal(m.CV_TEMPLATES.length, 15);
+test('39.5 : 25 designs intégrés + design dynamique DB + rejet CSS dangereux', () => {
+  assert.equal(m.CV_TEMPLATES.length, 25);
   const cv = emptyCv();
   cv.detailsPersonnels = { nom: 'Bimai', prenom: 'Miguel', email: 'm@exemple.cm', telephone: '237690000000', ville: 'Douala' };
   cv.experiences = [{ poste: 'Dev', entreprise: 'BCT', ville: 'Douala', periode: '2026', missions: ['API <b>safe</b>'] }];
@@ -244,6 +246,6 @@ test('39.5 : 15 designs intégrés + design dynamique DB + rejet CSS dangereux',
   const dynHtml = m.generateOfficialCvHtml(cv, 'studio-douala');
   assert.ok(dynHtml.includes('#9333EA'));
   assert.ok(!dynHtml.includes('<script>alert(1)'));
-  // Clean registry back to built-in 15.
+  // Clean registry back to built-in 25.
   m.registerCvTemplates([]);
 });

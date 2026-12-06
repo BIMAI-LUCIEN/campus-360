@@ -5,7 +5,7 @@ import { loadTs } from './helpers/load-ts.mjs';
 
 const m = await loadTs('lib/cv-templates-core.ts');
 
-test('cv-templates : repli intégré renvoie exactement 15 designs triés', async () => {
+test('cv-templates : repli intégré renvoie exactement 25 designs triés', async () => {
   const failingDb = {
     query: async () => {
       throw new Error('relation "public.cv_templates" does not exist');
@@ -13,9 +13,10 @@ test('cv-templates : repli intégré renvoie exactement 15 designs triés', asyn
   };
   const result = await m.listCvTemplatesOn(failingDb);
   assert.equal(result.source, 'fallback');
-  assert.equal(result.templates.length, 15);
+  assert.equal(result.templates.length, 25);
   assert.equal(result.templates[0].id, 'classic');
   assert.equal(result.templates[14].id, 'emeraude');
+  assert.equal(result.templates[24].id, 'arche');
 });
 
 test('cv-templates : lecture DB filtre, trie et assainit custom_css', async () => {
@@ -79,4 +80,26 @@ test('sanitizeCustomCss : rejette tout vecteur dangereux et la taille > 4 Ko', (
     assert.equal(m.sanitizeCustomCss(bad), '', bad.slice(0, 40));
   }
   assert.equal(m.sanitizeCustomCss('.hdr { border-bottom: 2px solid #7C3AED; }'), '.hdr { border-bottom: 2px solid #7C3AED; }');
+});
+
+test('cv-templates : les 25 designs sont identiques dans l’app, le repli API et les migrations', async () => {
+  const fs = await import('node:fs');
+  const app = await loadTs('../src/features/stages/cvHtml.ts');
+  const strip = (t) => ({
+    id: t.id,
+    label: t.label,
+    description: t.description,
+    category: t.category,
+    layoutFamily: t.layoutFamily,
+    themeConfig: t.themeConfig,
+    customCss: t.customCss ?? '',
+    sortOrder: t.sortOrder,
+  });
+  assert.deepEqual(app.CV_TEMPLATES.map(strip), m.FALLBACK_CV_TEMPLATES.map(strip));
+  const sql = ['sql/0035_cv_templates.sql', 'sql/0036_cv_templates_pro.sql'].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
+  for (const t of m.FALLBACK_CV_TEMPLATES) {
+    assert.ok(sql.includes(`'${t.id}',\n    '${t.label}',\n    '${t.description}',`), `${t.id} absent des migrations`);
+    assert.ok(sql.includes(`'${JSON.stringify(t.themeConfig)}'::jsonb,\n    '${t.customCss}',`), `${t.id} : thème ou CSS différent en base`);
+    assert.equal(m.sanitizeCustomCss(t.customCss), t.customCss, `${t.id} : CSS rejeté par l’assainisseur`);
+  }
 });

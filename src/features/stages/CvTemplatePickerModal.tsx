@@ -26,6 +26,17 @@ const BUNDLED_THUMBNAILS: Record<string, ImageSourcePropType> = {
   ingenieur: require('../../../assets/cv-templates/ingenieur.png'),
   etudiant: require('../../../assets/cv-templates/etudiant.png'),
   ats: require('../../../assets/cv-templates/ats.png'),
+  // Designs from sql/0036_cv_templates_pro.sql (mobile-api/scripts/render-cv-thumbnails.mjs --only ...).
+  clinique: require('../../../assets/cv-templates/clinique.png'),
+  banque: require('../../../assets/cv-templates/banque.png'),
+  fil: require('../../../assets/cv-templates/fil.png'),
+  anthracite: require('../../../assets/cv-templates/anthracite.png'),
+  cyan: require('../../../assets/cv-templates/cyan.png'),
+  jaune: require('../../../assets/cv-templates/jaune.png'),
+  'bleu-ciel': require('../../../assets/cv-templates/bleu-ciel.png'),
+  azur: require('../../../assets/cv-templates/azur.png'),
+  gris: require('../../../assets/cv-templates/gris.png'),
+  arche: require('../../../assets/cv-templates/arche.png'),
 };
 
 const CATEGORY_LABELS: Record<CvTemplateCategory, string> = {

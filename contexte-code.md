@@ -317,6 +317,7 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
   - `src/features/stages/cvHtml.ts` — génération HTML du CV, échappement, `[à compléter]` pour les champs manquants.
+  - **Modèles de CV (25)** — catalogue en base `public.cv_templates` (`sql/0035_cv_templates.sql` : 15 designs ; `sql/0036_cv_templates_pro.sql` : 10 designs inspirés de la « Bibliothèque de Templates PRO », ids `clinique`, `banque`, `fil`, `anthracite`, `cyan`, `jaune`, `bleu-ciel`, `azur`, `gris`, `arche`). Un design = `layout_family` (10 familles fixes) + `theme_config` (couleurs, police, densité, photo) + `custom_css` ≤ 4 Ko assaini (pas de `<`/`>`, donc pas de sélecteur enfant `>`). Rendu : `generateParametricCvHtml` dans `src/features/stages/cvHtml.ts`. Lecture : `GET /api/mobile/cv-templates` (`mobile-api/lib/cv-templates-core.ts`, repli `FALLBACK_CV_TEMPLATES`) → `src/features/stages/cvTemplatesApi.ts` → `CvTemplatePickerModal.tsx` (vignettes `assets/cv-templates/<id>.png` dans `BUNDLED_THUMBNAILS`, sinon schéma). **Trois copies à garder identiques** : `CV_TEMPLATES` (app), `FALLBACK_CV_TEMPLATES` (API), migrations SQL — test `tests/cv-templates.test.mjs`. Vignettes : `cd mobile-api && PUPPETEER_EXECUTABLE_PATH=<chrome> node scripts/render-cv-thumbnails.mjs --only id1,id2`.
 
 
 
@@ -1730,6 +1731,7 @@ Lit `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXPO_APP_ORIGIN`, 
 
 ## 13. Journal des mises à jour
 
+- **2026-12-06** — **10 modèles de CV « Templates PRO » :** migration `0036_cv_templates_pro.sql` (à appliquer au déploiement), copies dans `cvHtml.ts` et `cv-templates-core.ts`, vignettes `assets/cv-templates/*.png` branchées dans `CvTemplatePickerModal.tsx`, option `--only` de `render-cv-thumbnails.mjs`, test de parité app/API/SQL. Correctif : langues séparées par « · » dans la famille `timeline`. Voir §3 (Modèles de CV).
 - **2026-11-12** IA — Haiku 5.5 en modèle principal partout, effort `high`, marge de réflexion `outputTokensFor` (§3.3, §9). L'ancien `OPENROUTER_MODEL` (`meta-llama/llama-3.3-70b-instruct:free`) répondait 404.
 - **2026-11-11** test navigateur rapport de stage — export PDF/DOCX : délai dédié de 120 s (`EXPORT_TIMEOUT_MS`, `fetchExport` dans `DocumentEditorScreen.tsx`) au lieu des 20 s de lecture de `authFetchRawAt` ; piège 13 (§10) sur les tests navigateur locaux.
 - **2026-11-09** `/code-analyzer-context` zone — **Contributions PDF (Module 27) :** §3.8 créée, lignes `pdf_uploads`, `contribution_rewards`, colonnes 0023 de `documents` (§5), routes contributions et `admin/pdf-intake*` et relais `pdf/intake/*` (§6), pièges clé anon, `EXPO_PUBLIC_FILES_URL` et Cloudinary (§10). Vérifié contre le code au commit `88dd76d`.

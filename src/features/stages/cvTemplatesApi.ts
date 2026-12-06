@@ -33,7 +33,7 @@ const isValidList = (value: unknown): value is CvTemplateDefinition[] =>
 /**
  * Fetches active CV designs from PostgreSQL (`GET /api/mobile/cv-templates`),
  * registers them in cvHtml.ts, caches locally for offline resilience, and
- * falls back cleanly to the 15 built-in designs when offline.
+ * falls back cleanly to the 25 built-in designs when offline.
  */
 export async function fetchCvTemplatesCatalog(options?: {
   forceRefresh?: boolean;

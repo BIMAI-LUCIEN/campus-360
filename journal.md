@@ -4,6 +4,12 @@ Une entrée par action de tout skill qui agit (`date · tâche · skill · commi
 
 ---
 
+**2026-12-06 · hors plan · — · non commité · 10 modèles de CV inspirés de la « Bibliothèque de Templates PRO »**
+
+- **Fait :** 75 zip du pack « 82 Templates CV & Recrutement » ouverts hors dépôt, 39 aperçus distincts (doublons par empreinte), 10 retenus pour étudiants. Recréés en CSS sur le moteur paramétrique existant (familles + `theme_config` + `custom_css`), sans image du pack : `clinique`, `banque`, `fil` (ATS, sans photo), `anthracite`, `cyan`, `jaune` (sans photo), `bleu-ciel`, `azur`, `gris`, `arche`. Migration `mobile-api/sql/0036_cv_templates_pro.sql`, copies de repli dans `src/features/stages/cvHtml.ts` et `mobile-api/lib/cv-templates-core.ts`, 10 vignettes `assets/cv-templates/*.png` dans `CvTemplatePickerModal.tsx`, option `--only` de `scripts/render-cv-thumbnails.mjs`. Correctif moteur : langues collées (« courantAnglais ») dans la famille `timeline`.
+- **Preuve :** `tsc` app et `mobile-api` code 0 ; `lint:colors` 133/146 ; `mobile-api` `npm test` 537 réussis, 0 échec, 21 ignorés (nouveau test de parité app/API/SQL, listes 15 → 25 dans `cv-html` et `cv-templates`). Chaque modèle rendu en A4 (une page, 1123 px) par Chrome et comparé à son aperçu d'origine.
+- **Points ouverts :** migration 0036 non exécutée sur une vraie base (pas de Postgres local) ; tant qu'elle n'est pas appliquée, l'app connectée lit les 15 designs de la base ; sélecteur non ouvert dans l'app en marche (typecheck seulement) ; non commité, non déployé.
+
 **2026-11-12 · hors plan · deploy-and-push · `922bfb7` · Livraison : Haiku 5.5 effort high et délai d'export**
 
 - **Commits :** `a2391f6` fix(documents) délai de 120 s pour les exports PDF et Word ; `922bfb7` feat(ia) Claude Haiku 5.5 en modèle principal, effort high. Poussés sur `origin/main`.

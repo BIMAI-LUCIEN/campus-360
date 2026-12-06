@@ -1,8 +1,10 @@
 // Renders the gallery thumbnails of the CV templates (assets/cv-templates/<id>.png)
 // from src/features/stages/cvHtml.ts with a fictitious student, so the pictures
 // always match the real layouts. Run after changing a template:
-//   cd mobile-api && node scripts/render-cv-thumbnails.mjs [--full <dir>]
-// --full also writes a full-resolution A4 render of each template into <dir>.
+//   cd mobile-api && node scripts/render-cv-thumbnails.mjs [--full <dir>] [--only id1,id2]
+// --full also writes a full-resolution A4 render of each template into <dir>;
+// --only renders just the listed templates. Without a downloaded puppeteer Chrome,
+// set PUPPETEER_EXECUTABLE_PATH to an installed Chrome.
 import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer';
@@ -13,6 +15,8 @@ const cvHtml = await loadTs('../src/features/stages/cvHtml.ts');
 const OUT = path.resolve('../assets/cv-templates');
 const fullIndex = process.argv.indexOf('--full');
 const fullDir = fullIndex > -1 ? path.resolve(process.argv[fullIndex + 1]) : null;
+const onlyIndex = process.argv.indexOf('--only');
+const only = onlyIndex > -1 ? new Set(process.argv[onlyIndex + 1].split(',')) : null;
 
 const sample = {
   titrePoste: 'Stagiaire assistante marketing digital',
@@ -62,6 +66,7 @@ try {
   // A4 at 96 dpi is 794 x 1123 px; the thumbnail keeps that ratio at 600 px wide (sharp at 2x).
   await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
   for (const { id } of cvHtml.CV_TEMPLATES) {
+    if (only && !only.has(id)) continue;
     await page.setContent(cvHtml.generateOfficialCvHtml(sample, id), { waitUntil: 'load' });
     if (fullDir) await page.screenshot({ path: path.join(fullDir, `${id}.png`) });
     await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 600 / 794 });
