@@ -49,7 +49,12 @@ Entreprise : ${company || 'Entreprise'}
 Résumé : ${abstract || 'Rapport de stage académique'}
 Sommaire : ${(tableOfContents || []).join(', ')}
 
-Génère en JSON strict sans balises markdown :
+Limites strictes, pour une soutenance de 15 minutes :
+- presentation_plan : 8 diapositives au maximum, 4 points courts par diapositive, notes orales de 2 phrases.
+- jury_simulation : 6 questions au maximum, réponse recommandée en 3 phrases au plus.
+- defense_tips : 6 conseils au maximum, une phrase chacun.
+
+Réponds uniquement avec ce JSON strict, sans balises markdown ni texte autour :
 {
   "presentation_plan": [
     {
@@ -73,95 +78,45 @@ Génère en JSON strict sans balises markdown :
 }
 `;
 
+    // Low effort and a bounded answer keep the call well under the app's 45 s read timeout.
     const raw = await callLlm([{ role: 'user', content: prompt }], {
       temperature: 0.3,
-      maxTokens: 2500,
+      maxTokens: 3500,
+      effort: 'low',
+      timeoutMs: 40_000,
       title: 'Campus 360 Defense Coach API',
     });
 
-    if (raw) {
-      const cleaned = raw.replace(/^```json\s*/, '').replace(/\s*```$/, '').trim();
-      try {
-        const parsedJson = JSON.parse(cleaned);
-        return withCors(NextResponse.json({ success: true, coaching: parsedJson }), request);
-      } catch {
-        // Fallback si formatage invalide
-      }
+    const coaching = raw ? parseCoaching(raw) : null;
+    if (!coaching) {
+      // No generic fallback: the student must not mistake a canned answer for their own coaching.
+      throw new MobileApiError('Le coach IA n’a pas pu préparer ta soutenance. Réessaie dans un instant.', 502);
     }
 
-    return withCors(
-      NextResponse.json({
-        success: true,
-        coaching: getStaticCoaching(title, field, company, level),
-      }),
-      request,
-    );
+    return withCors(NextResponse.json({ success: true, coaching }), request);
   } catch (error) {
     return withCors(mobileErrorResponse(error, request), request);
   }
 }
 
-function getStaticCoaching(title: string, field: string, company?: string, level?: string) {
-  return {
-    presentation_plan: [
-      {
-        slide_number: 1,
-        title: 'Page de Garde & Introduction',
-        timing_minutes: 1.5,
-        bullet_points: [title, `Entreprise : ${company || 'Accueil'}`, `Filière : ${field}`],
-        speaker_notes: "Monsieur le Président du jury, chers membres du jury, bonjour. J'ai le privilège de vous présenter mes travaux...",
-      },
-      {
-        slide_number: 2,
-        title: 'Problématique & Contexte',
-        timing_minutes: 2.5,
-        bullet_points: ['Contexte organisationnel', 'Problème identifié', 'Objectif fixé'],
-        speaker_notes: "Le problème central de mon intervention réside dans l'optimisation des processus...",
-      },
-      {
-        slide_number: 3,
-        title: 'Méthodologie & Travail Réalisé',
-        timing_minutes: 3.5,
-        bullet_points: ['Démarche adoptée', 'Outils & technologies', 'Livrables'],
-        speaker_notes: 'Pour répondre à ce défi, la méthodologie mise en place comprend trois phases clés...',
-      },
-      {
-        slide_number: 4,
-        title: 'Résultats & Impact',
-        timing_minutes: 2.0,
-        bullet_points: ['Résultats mesurables', 'Bénéfices entreprise', 'Limites'],
-        speaker_notes: "Les résultats obtenus attestent de l'efficacité de la solution...",
-      },
-      {
-        slide_number: 5,
-        title: 'Conclusion & Perspectives',
-        timing_minutes: 1.5,
-        bullet_points: ['Apports professionnels', 'Perspectives d’évolution', 'Remerciements'],
-        speaker_notes: "Ce stage a consolidé mes compétences techniques et humaines. Je vous remercie pour votre attention et suis prêt pour vos questions.",
-      },
-    ],
-    jury_simulation: [
-      {
-        question: "Quelle a été votre valeur ajoutée personnelle réelle dans ce projet, par rapport au travail de l'équipe ?",
-        trap_context: "Le jury vérifie que l'étudiant n'a pas simplement regardé ou cosigné le travail d'un tuteur.",
-        recommended_answer: "J'ai personnellement pris en charge la phase d'analyse des besoins et l'implémentation du module central. Mon tuteur assurait la validation de l'architecture, mais le code et les tests étaient sous ma responsabilité directe.",
-      },
-      {
-        question: "Si vous deviez recommencer ce projet aujourd'hui avec votre recul, que feriez-vous différemment ?",
-        trap_context: 'Le jury teste la maturité réflexive et la capacité à reconnaître ses erreurs avec lucidité.',
-        recommended_answer: "J'anticiperais davantage la phase de recueil des données en amont. Nous avons perdu une semaine sur l'accès aux environnements, ce qu'une préparation plus rigoureuse aurait évité.",
-      },
-      {
-        question: "Quelles limites techniques avez-vous rencontrées et comment les justifiez-vous ?",
-        trap_context: 'Le jury évalue votre maîtrise des contraintes du monde réel.',
-        recommended_answer: "La contrainte majeure était le temps et la compatibilité avec l'infrastructure existante. J'ai dû faire un compromis entre exhaustivité et stabilité pour garantir la mise en production.",
-      },
-    ],
-    defense_tips: [
-      'Regardez tous les membres du jury, pas seulement le président.',
-      'Ne lisez jamais vos diapositives : elles illustrent, vous expliquez.',
-      'En cas de question déstabilisante, marquez 2 secondes de silence avant de répondre posément.',
-      'Préparez 2 diapositives de réserve (annexes) avec des détails techniques approfondis.',
-    ],
-  };
+type Coaching = {
+  presentation_plan: unknown[];
+  jury_simulation: unknown[];
+  defense_tips: unknown[];
+};
+
+function parseCoaching(raw: string): Coaching | null {
+  const first = raw.indexOf('{');
+  const last = raw.lastIndexOf('}');
+  if (first === -1 || last <= first) return null;
+  try {
+    const parsed = JSON.parse(raw.slice(first, last + 1)) as Partial<Coaching>;
+    const plan = Array.isArray(parsed.presentation_plan) ? parsed.presentation_plan : [];
+    const jury = Array.isArray(parsed.jury_simulation) ? parsed.jury_simulation : [];
+    const tips = Array.isArray(parsed.defense_tips) ? parsed.defense_tips : [];
+    if (plan.length === 0 || jury.length === 0) return null;
+    return { presentation_plan: plan, jury_simulation: jury, defense_tips: tips };
+  } catch {
+    return null;
+  }
 }
