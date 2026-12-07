@@ -1,70 +1,45 @@
-# Campus 360 — Identité de marque (v1, octobre 2026)
+# Campus 360 — Identité de marque (v2, novembre 2026)
 
-Version visuelle complète : [brandbook.html](brandbook.html). Ce fichier en est le résumé.
+Version visuelle complète : [brandbook.html](brandbook.html) (et kit complet dans `Campus360-Kit-Marque/`). Ce fichier en est le résumé opérationnel.
 
-## 1. Plateforme
+## 1. Plateforme, Histoire & Valeurs
 
-**Signature :** Ton parcours, à 360°.
-**Promesse :** du campus à l'emploi, tout le parcours (apprendre, postuler, décrocher).
-**Univers :** raffiné, minimaliste, ludique. Beaucoup de blanc, un seul violet, le jeu dans les détails (pastilles inclinées, mot en italique, touches de couleur).
+- **Signature :** Ton parcours, à 360°.
+- **Histoire :** Né à Douala pour supprimer deux blocages concrets des étudiants du Cameroun et d'Afrique centrale : les offres introuvables ou douteuses et la mise en forme laborieuse des CV, rapports de stage et mémoires.
+- **Vision :** Devenir le compagnon quotidien de chaque étudiant d'Afrique francophone, des bancs de la fac au premier contrat.
+- **Mission :** Réunir dans une application mobile légère et payable à l'acte par Mobile Money (MTN MoMo / Orange Money dès 500 FCFA) des offres vérifiées, un studio CV noté par un Jury ATS et un atelier de rédaction académique normé.
+- **Univers :** raffiné, minimaliste, ludique. Beaucoup de blanc, un seul violet, le jeu dans les détails (pastilles inclinées ±3°, un mot en italique, touches de couleur).
+- **4 valeurs :** Véracité terrain · Clarté radicale · Accessibilité locale · Élan & Fierté.
 
-**Deux publics, une même orbite** : le violet reste constant, chaque public a son accent.
+## 2. Trois publics, une même orbite
 
-| Public | Rang | Accent | Message type |
-| --- | --- | --- | --- |
-| Étudiants (18–25 ans, licence, master) | Principal | Soleil | « Ton *premier* stage commence ici. » |
-| En recherche d'emploi (jeunes diplômés, personnes sans emploi) | Secondaire | Corail | « Remets ton parcours *en mouvement*. » |
-
-**Ton :** tutoiement, phrases courtes, verbe d'action, un clin d'œil de temps en temps. On écrit « en recherche d'emploi », jamais « chômeur » dans les titres. Pas de jargon RH, pas de promesses vagues.
-
-## 2. Logo
-
-- Monogramme **Orbite « trois étapes »** : trois segments de plus en plus intenses autour d'un point (l'étudiant), qui finissent en flèche montante.
-- Fichiers : [logo-orbite.svg](logo-orbite.svg) (transparent), [logo-orbite-icone.svg](logo-orbite-icone.svg) (icône d'app, fond blanc plein). Recherche : [planche-orbite.html](planche-orbite.html), [planche-logos.html](planche-logos.html).
-- Logotype : monogramme + « Campus » en Sora 700 + « 360 » en Sora 400 violet.
-- Versions : violet sur blanc (principale), sur Violet 50, violet 400 sur Ink, blanc sur violet, monochrome Ink.
-- **Jamais enfermé dans une forme**, jamais déformé, pivoté, recoloré ni ombré.
-- Zone de protection : un quart de la largeur du monogramme. Taille mini : 20 px (monogramme), 96 px (logotype).
-
-## 3. Couleurs
-
-**Violet (marque)** : 50 `#F5F3FF` · 100 `#EDE9FE` · 200 `#DDD6FE` · 300 `#C4B5FD` · 400 `#A78BFA` · 500 `#8B5CF6` · **600 `#7C3AED`** · 700 `#6D28D9` · 800 `#5B21B6` · 900 `#4C1D95` · 950 `#2E1065`
-
-**Neutres** : Paper `#FFFFFF` · 50 `#F8FAFC` · 100 `#F1F5F9` · 200 `#E2E8F0` · 300 `#CBD5E1` · 400 `#94A3B8` · 500 `#64748B` · 700 `#334155` · Ink `#0F172A`
-
-**Accents ludiques** (fond / couleur / texte) :
-
-| Accent | Fond | Couleur | Texte | Usage |
+| Public | Rang | Accent | Message type | Registre |
 | --- | --- | --- | --- | --- |
-| Soleil | `#FFF8DB` | `#FFD43B` | `#7A5600` | Public étudiant, « Nouveau » |
-| Corail | `#FFF0EB` | `#FF7A59` | `#B4401F` | Public en recherche d'emploi, échéances |
-| Menthe | `#E7F8F1` | `#10B981` | `#047857` | Succès, offre vérifiée, rémunération |
+| Étudiants (18–25 ans, BTS/DUT/Licence/Master) | Principal | Soleil (`#FFD43B`) | « Ton *premier* stage commence ici. » | Tutoiement direct |
+| En recherche d'emploi (jeunes diplômés) | Secondaire | Corail (`#FF7A59`) | « Remets ton parcours *en mouvement*. » | Tutoiement bienveillant |
+| Recruteurs & Écoles partenaires | B2B / Campus | Menthe (`#10B981`) | « Des candidats *prêts* sur WhatsApp. » | Vouvoiement professionnel |
 
-**Proportions :** Paper 60 %, Ink 22 %, Violet 12 %, accents 6 %. Un seul accent ludique par écran.
+**Règles éditoriales :** phrases courtes, verbe d'action concret, montants nets en FCFA sans centimes (`300 FCFA`, `500 FCFA`, `200 FCFA`, `2 000 FCFA`). On écrit « en recherche d'emploi », jamais « chômeur ». Zéro jargon RH/IA.
 
-**Contrastes vérifiés (WCAG)** : Ink sur blanc 17,9 · blanc sur Violet 600 5,7 · Violet 700 sur Violet 50 6,5 · Ink sur Soleil 12,5 · Ink sur Corail 7,0 · Violet 400 sur Ink 6,6. Soleil (1,4) et Corail (2,6) ne servent jamais de couleur de texte sur blanc.
+## 3. Architecture & Co-branding
 
-## 4. Typographie
+- **Marque ombrelle :** Campus 360.
+- **4 lignes produits :**
+  - `Campus 360 Stages` (300 FCFA non rémunéré / 500 FCFA rémunéré ou emploi ; packs 1 000 FCFA = 5 crédits, 2 000 FCFA = 12 crédits)
+  - `Campus 360 Studio CV & Jury` (CV guidé en 5–10 min inclus ; revue Jury ATS 7 juges + réécriture : 200 FCFA)
+  - `Campus 360 Mémoires` (plan gratuit ; rapport de stage 2 000 FCFA ; mémoire 4 000 FCFA ou 1 000 FCFA/chapitre, export PDF/DOCX)
+  - `Campus 360 Bibliothèque` (lecture gratuite ; 3 actions IA/jour ; Pass Révision 200 FCFA/24 h ou 1 000 FCFA/7 j ; +50 coins/PDF publié)
+- **Co-branding partenaires :** les deux logos à même hauteur optique séparés par un filet vertical Neutre 300 (`1 px` / `0,3 pt`) avec marge latérale égale à ½ monogramme.
 
-| Famille | Graisses | Rôle |
-| --- | --- | --- |
-| **Sora** | 400, 600, 700 | Logotype, titres, chiffres clés |
-| **Inter** | 400, 500, 600 | Texte, interface, formulaires |
-| **Instrument Serif Italic** | 400 | Un seul mot d'accent dans un titre, 20 px minimum |
+## 4. Logo & Couleurs (Écran + CMJN)
 
-Échelle : Display Sora 700 48/52 · Titre 1 Sora 700 32/36 · Titre 2 Sora 600 24/30 · Titre 3 Sora 600 18/24 · Texte Inter 16/24 · Petit Inter 14/20 · Libellé Inter 600 12 capitales.
+- **Monogramme Orbite « trois étapes »** : trois segments de plus en plus intenses autour d'un point central, terminés en flèche montante. Jamais enfermé dans une forme, ni déformé, pivoté ou ombré.
+- **Violet (marque)** : 50 `#F5F3FF` · 100 `#EDE9FE` · 200 `#DDD6FE` · 300 `#C4B5FD` · 400 `#A78BFA` · 500 `#8B5CF6` · **600 `#7C3AED` (CMJN `C:72 M:78 Y:0 K:0`)** · 700 `#6D28D9` · 800 `#5B21B6` · 900 `#4C1D95` · **950 `#2E1065` (CMJN `C:88 M:96 Y:18 K:52`)**
+- **Neutres** : Paper `#FFFFFF` · 50 `#F8FAFC` · 100 `#F1F5F9` · 200 `#E2E8F0` · 300 `#CBD5E1` · 400 `#94A3B8` · 500 `#64748B` · 700 `#334155` · **Ink `#0F172A` (CMJN `C:85 M:73 Y:52 K:70`)**
+- **Accents :** Soleil `#FFD43B` (`C:0 M:15 Y:85 K:0`) · Corail `#FF7A59` (`C:0 M:62 Y:68 K:0`) · Menthe `#10B981` (`C:78 M:0 Y:62 K:0`).
+- **Proportions :** Paper 60 %, Ink 22 %, Violet 12 %, accents 6 % (un seul accent ludique par écran ou visuel).
 
-## 5. Éléments graphiques
+## 5. Typographie, Photo & Compositing
 
-- Arcs d'orbite en grand, coupés par le bord du cadre.
-- Fil des trois étapes pour la progression (candidatures, onboarding).
-- Pastilles inclinées à ±3°, une ou deux par visuel.
-- Icônes au trait 2 px, bouts arrondis (Lucide ou Phosphor).
-- Photos réelles d'étudiants et de jeunes actifs d'Afrique centrale, lumière naturelle.
-- Rayons 12 à 24 px, bordures fines, ombres presque invisibles.
-
-## 6. Écarts avec l'app actuelle
-
-- L'app utilise Outfit pour les titres (`src/theme/stitch.ts`) : passer à Sora.
-- Soleil, Corail et Instrument Serif n'existent pas encore dans le thème : à ajouter en tokens (le `lint:colors` interdit les couleurs brutes hors thème).
-- Icône d'app et favicon à remplacer par le monogramme Orbite.
+- **Polices :** `Sora` (400, 600, 700) pour titres/logotype · `Inter` (400, 500, 600) pour UI/texte · `Instrument Serif Italic` (400) pour un seul mot d'accent ≥ 20 px.
+- **Photo & Compositing :** vrais visages d'étudiants et jeunes actifs d'Afrique centrale, lumière naturelle, vrais lieux campus/coworking. Pour les flyers et bannières, réserver au moins 35 % de zone libre pour le titre. Print à 300 dpi minimum avec 3 mm de fond perdu.

@@ -58,6 +58,7 @@ import { fontFamilies, stitchColors } from '../../theme/stitch';
 import { KeyboardSafeView } from '../../ui/KeyboardSafeView';
 
 import { OfficialCvView } from './OfficialCvView';
+import { CvFullPreviewModal } from './CvFullPreviewModal';
 
 import {
 
@@ -189,6 +190,7 @@ export function ApplicationDetailModal({
   const [existingKit, setExistingKit] = useState<StageApplicationKit | null>(null);
 
   const [copied, setCopied] = useState(false);
+  const [cvFullPreview, setCvFullPreview] = useState(false);
 
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
@@ -703,7 +705,18 @@ export function ApplicationDetailModal({
 
                 {officialCv ? (
 
-                  <OfficialCvView cv={officialCv} />
+                  <>
+                    <Pressable
+                      testID="application-cv-fullscreen"
+                      style={({ pressed }) => [styles.cvFullBtn, pressed && { opacity: 0.85 }]}
+                      onPress={() => setCvFullPreview(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Prévisualiser le CV en entier"
+                    >
+                      <Text style={styles.cvFullBtnText}>Prévisualiser le CV en entier</Text>
+                    </Pressable>
+                    <OfficialCvView cv={officialCv} />
+                  </>
 
                 ) : (
 
@@ -1129,6 +1142,12 @@ export function ApplicationDetailModal({
 
       </KeyboardSafeView>
 
+      <CvFullPreviewModal
+        visible={cvFullPreview}
+        onClose={() => setCvFullPreview(false)}
+        cv={officialCv}
+        template="classic"
+      />
     </Modal>
 
   );
@@ -1894,5 +1913,17 @@ const styles = StyleSheet.create({
 
   },
 
+  cvFullBtn: {
+    alignSelf: 'stretch',
+    minHeight: 44,
+    marginBottom: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: stitchColors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: stitchColors.siennaBg,
+  },
+  cvFullBtnText: { color: stitchColors.primary, fontSize: 14, fontWeight: '800' },
 });
 

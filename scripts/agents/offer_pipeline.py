@@ -20,6 +20,19 @@ logger = logging.getLogger("OfferPipeline")
 STRUCTURED_CONFIDENCE = 0.85
 _INTERNSHIP_WORDS = re.compile(r"\b(stage|stages|stagiaire|stagiaires|intern|interns|internship|trainee)\b", re.IGNORECASE)
 _CITY_PREFIX = re.compile(r"^communaut[ée] urbaine de\s+", re.IGNORECASE)
+_EMAIL_IN_TEXT = re.compile(r"\b([\w.+-]+@[\w-]+\.[a-z]{2,})\b", re.IGNORECASE)
+_IGNORE_EMAIL_DOMAINS = ("minajobs.net", "emploi.cm", "linkedin.com", "example.com", "facebook.com")
+
+
+def _extract_contact_email(text: str):
+    for match in _EMAIL_IN_TEXT.findall(text or ""):
+        lowered = match.lower()
+        if any(lowered.endswith("@" + d) or lowered.endswith("." + d) for d in _IGNORE_EMAIL_DOMAINS):
+            continue
+        if lowered.startswith(("noreply@", "no-reply@", "donotreply@")):
+            continue
+        return match
+    return None
 
 
 def _city_from_location(location: str):
@@ -40,6 +53,8 @@ def structured_evaluation(item: dict) -> tuple:
     classification = {"category": kind, "confidence": STRUCTURED_CONFIDENCE,
                       "reason": f"type donné par la source ({item.get('platform')})"}
     city = _city_from_location(item.get("location"))
+    body = item.get("description") or item.get("snippet") or ""
+    contact_email = item.get("contact_email") or _extract_contact_email(body) or None
     fields = {
         "title": title or None,
         "company": item.get("company") or None,
@@ -47,14 +62,14 @@ def structured_evaluation(item: dict) -> tuple:
         "deadline": None,
         "duration": None,
         "stipend": item.get("stipend") or None,
-        "contact_email": item.get("contact_email") or None,
+        "contact_email": contact_email,
         "contact_whatsapp": item.get("contact_whatsapp") or None,
         "apply_url": item.get("url") or None,
         "skills": [],
         "summary": "",
     }
     # Each value is a verbatim part of the item, so it is its own evidence.
-    evidence = {key: fields[key] for key in ("title", "company", "city", "apply_url", "stipend") if fields[key]}
+    evidence = {key: fields[key] for key in ("title", "company", "city", "apply_url", "stipend", "contact_email") if fields[key]}
     return classification, {"fields": fields, "evidence": evidence}
 
 

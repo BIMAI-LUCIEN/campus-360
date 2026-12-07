@@ -604,13 +604,13 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
               <View style={styles.allowanceRow}>
                 <Text style={styles.allowanceText}>
                   {aiAllowance === 'pass'
-                    ? 'Pass Révision actif : questions illimitées'
+                    ? 'Pass Révision actif : plus de limite de 3 actions par jour'
                     : aiAllowance === null
                       ? 'Lecture gratuite · 3 actions IA gratuites par jour (5 questions = 1 action)'
                       : `${aiAllowance} action${aiAllowance > 1 ? 's' : ''} IA gratuite${aiAllowance > 1 ? 's' : ''} restante${aiAllowance > 1 ? 's' : ''} aujourd'hui`}
                 </Text>
                 {aiAllowance !== 'pass' ? (
-                  <Pressable onPress={() => setPassOffer('Pass Révision : IA illimitée sur tous les PDF.')}>
+                  <Pressable onPress={() => setPassOffer("Pass Révision : l'IA sur tous tes PDF, jusqu'à 60 requêtes par jour.")}>
                     <Text style={styles.allowanceLink}>Pass Révision</Text>
                   </Pressable>
                 ) : null}

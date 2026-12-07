@@ -19,13 +19,13 @@ test('chaque filière a un plan complet pour le rapport et le mémoire', () => {
         assert.ok(kinds.includes(expected), `${where} : ${expected} manquant`);
       }
       assert.ok(outline.includes('Introduction générale'), where);
-      assert.ok(outline.filter((t) => /^Chapitre \d+ : /.test(t)).length >= 4, `${where} : chapitres`);
-      assert.deepEqual(outline.slice(-3), ['Conclusion générale', 'Bibliographie', 'Annexes'], where);
+      assert.ok(outline.filter((t) => /^Chapitre \d+ : /.test(t)).length >= 3, `${where} : chapitres`);
+      assert.deepEqual(outline.slice(-4), ['Conclusion générale', 'Références bibliographiques', 'Annexes', 'Table des matières'], where);
       assert.equal(new Set(outline).size, outline.length, `${where} : doublon`);
     }
   }
   assert.ok(outlineFor('memoire', 'gestion').includes('Abstract'));
-  assert.ok(outlineFor('stage', 'btp').some((t) => classifySection(t).kind === 'identification'));
+  assert.deepEqual(outlineFor('stage', 'btp').slice(1, 10), ['Dédicace', 'Remerciements', 'Sommaire', 'Résumé', 'Abstract', 'Liste des figures', 'Liste des tableaux', 'Liste des abréviations', 'Introduction générale']);
 });
 
 test('les plans diffèrent selon la filière', () => {

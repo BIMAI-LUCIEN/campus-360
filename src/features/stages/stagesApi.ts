@@ -35,6 +35,7 @@ export function calculateMatchScore(
   context?: {
     major?: string;
     educationLevel?: string;
+    university?: string;
     location?: string;
     jobTitle?: string;
     jobIndustry?: string;
@@ -70,6 +71,7 @@ export function calculateMatchScore(
     skills: userSkills,
     major: context?.major,
     educationLevel: context?.educationLevel,
+    university: context?.university,
     location: context?.location,
   });
 
@@ -91,6 +93,7 @@ export type StageJobsParams = {
   studentProfile?: {
     major?: string;
     educationLevel?: string;
+    university?: string;
     skills?: string[];
     location?: string;
     address?: string;
@@ -221,6 +224,7 @@ function rankStageJobs(source: StageJob[], params?: StageJobsParams): StageJob[]
         skills: params?.userSkills || params?.studentProfile?.skills || [],
         major: params?.studentProfile?.major,
         educationLevel: params?.studentProfile?.educationLevel,
+        university: params?.studentProfile?.university,
         location: params?.studentProfile?.location || params?.studentProfile?.address,
       });
       return {
@@ -230,6 +234,9 @@ function rankStageJobs(source: StageJob[], params?: StageJobsParams): StageJob[]
         matchBadgeColor: match.badgeColor,
         matchReasons: match.matchedPoints,
         matchingSkills: match.keyStrengths,
+        matchMissingSkills: match.missingSkills,
+        matchAdvice: match.strategicAdvice,
+        matchSource: match.source,
       };
     })
     .sort((a, b) => {

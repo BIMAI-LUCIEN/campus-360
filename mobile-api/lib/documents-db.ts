@@ -1,5 +1,6 @@
 import { databasePool } from './database';
-import { outlineFor, type StudyField } from './document-outlines';
+import { DEFAULT_FIELD, outlineFor, type StudyField } from './document-outlines';
+import { referenceReportStyle } from './reference-style';
 import { legacyColumnsFromStyle, type DocumentStyle } from './document-style';
 import { sectionsForNewDocument, styleFromTemplate } from './template-apply';
 
@@ -221,8 +222,8 @@ export async function createDocument(
     // Reports and theses follow the outline of the student's field.
     const sectionNames = template
       ? sectionsForNewDocument(template.outline)
-      : (templateType === 'stage' || templateType === 'memoire') && field
-        ? outlineFor(templateType, field)
+      : templateType === 'stage' || templateType === 'memoire'
+        ? outlineFor(templateType, field || DEFAULT_FIELD)
         : TEMPLATE_SECTIONS[templateType] || TEMPLATE_SECTIONS.blank;
     for (let i = 0; i < sectionNames.length; i++) {
       const isSystem = i === 0 || sectionNames[i] === 'Sommaire';
@@ -234,14 +235,17 @@ export async function createDocument(
     }
 
     let created = document;
-    if (template) {
-      const style = styleFromTemplate(template.style);
+    // A school template brings its own layout; otherwise reports and theses
+    // start with the layout of the reference report.
+    const academic = templateType === 'stage' || templateType === 'memoire';
+    if (template || academic) {
+      const style = template ? styleFromTemplate(template.style) : referenceReportStyle(templateType === 'memoire' ? 'memoire' : 'stage');
       const legacy = legacyColumnsFromStyle(style);
       const updated = await client.query(
         `update public.app_documents
             set document_style = $2::jsonb, font_family = $3, line_spacing = $4, margins = $5, cover_template = $6, template_id = $7
           where id = $1 returning *`,
-        [document.id, JSON.stringify(style), legacy.font_family, legacy.line_spacing, legacy.margins, legacy.cover_template, template.id]
+        [document.id, JSON.stringify(style), legacy.font_family, legacy.line_spacing, legacy.margins, legacy.cover_template, template?.id ?? null]
       );
       created = updated.rows[0];
     }

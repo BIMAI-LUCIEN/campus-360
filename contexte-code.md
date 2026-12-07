@@ -317,11 +317,11 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
   - `src/features/stages/cvHtml.ts` — génération HTML du CV, échappement, `[à compléter]` pour les champs manquants.
-  - **Modèles de CV (25)** — catalogue en base `public.cv_templates` (`sql/0035_cv_templates.sql` : 15 designs ; `sql/0036_cv_templates_pro.sql` : 10 designs inspirés de la « Bibliothèque de Templates PRO », ids `clinique`, `banque`, `fil`, `anthracite`, `cyan`, `jaune`, `bleu-ciel`, `azur`, `gris`, `arche`). Un design = `layout_family` (10 familles fixes) + `theme_config` (couleurs, police, densité, photo) + `custom_css` ≤ 4 Ko assaini (pas de `<`/`>`, donc pas de sélecteur enfant `>`). Rendu : `generateParametricCvHtml` dans `src/features/stages/cvHtml.ts`. Lecture : `GET /api/mobile/cv-templates` (`mobile-api/lib/cv-templates-core.ts`, repli `FALLBACK_CV_TEMPLATES`) → `src/features/stages/cvTemplatesApi.ts` → `CvTemplatePickerModal.tsx` (vignettes `assets/cv-templates/<id>.png` dans `BUNDLED_THUMBNAILS`, sinon schéma). **Trois copies à garder identiques** : `CV_TEMPLATES` (app), `FALLBACK_CV_TEMPLATES` (API), migrations SQL — test `tests/cv-templates.test.mjs`. Vignettes : `cd mobile-api && PUPPETEER_EXECUTABLE_PATH=<chrome> node scripts/render-cv-thumbnails.mjs --only id1,id2`.
 
 
 
-  - `src/features/stages/aiMatchEngine.ts` — calcul du score de compatibilité.
+  - `src/features/stages/aiMatchEngine.ts` & `src/features/stages/stageMatchingCore.ts` — moteur déterministe strict (0–100 %, 50 % compétences composées/synonymes, 35 % 14 filières, 10 % ville/université, 5 % niveau/type, bornes de mots sans faux positifs) + client IA `src/features/stages/aiMatchApi.ts`.
+  - `mobile-api/lib/stage-matching-core.ts` & `mobile-api/lib/stage-ai-match.ts` — cœur pur partagé (parité avec `src/features/stages/stageMatchingCore.ts`) et calibrage sémantique IA OpenRouter en cache (`POST /api/mobile/stages/ai-match`).
 
 
 
@@ -413,7 +413,15 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
 
-  - `mobile-api/lib/writing-rules.ts`, `document-numbering.ts`, `document-style-schema.ts`, `editor-html.ts`, `html-text.ts`, `academic-stage-template.ts` — règles d'écriture, gabarits, schéma de style.
+  - `mobile-api/lib/document-numbering.ts` ↔ `src/features/documents/documentNumbering.ts` (jumeaux, test `twin-files`) — numérotation des titres et légendes, **détection auto** des tableaux et images sans légende (`autoCaptionHtml` : `<caption>`, paragraphe « Tableau 3 : », titre le plus proche, `alt` de l'image), retrait des conseils IA à l'export (`stripAiSuggestions`, `<aside class="doc-ai-suggestion doc-suggest-figure|table">`), repères à compléter (`findTodoMarkers`, `fillTodoMarker`, `highlightTodoMarkers`, crochets hors citations `[1]` et `[Source 2]`). Utilisé par l'export PDF/DOCX et par l'aperçu de l'éditeur (`buildPreviewHtml`).
+
+  - `src/features/documents/DocumentTodoPanel.tsx` (liste « À compléter » par section, remplit le crochet dans le texte), `DocumentOutlineView.tsx` (sommaire et listes des figures/tableaux en direct dans les sections Sommaire et Listes). Cartes de conseil IA dans l'éditeur (`editorTemplate.ts` : `insertSuggestedTable`, `dismissSuggestion`, message `suggestion`).
+
+  - `src/features/stages/CvFullPreviewModal.tsx` — aperçu plein écran du CV (et de la lettre) : bouton « Prévisualiser » à l'étape Corriger, « Voir en entier » à Vérifier, dans Documents (CV enregistrés, CV officiel), le créateur de CV et le détail d'une candidature. `A4HtmlPreview` dans `CvTemplatePreview.tsx`.
+
+  - **Modèles de CV (25)** — catalogue en base `public.cv_templates` (`sql/0035_cv_templates.sql` : 15 designs ; `sql/0036_cv_templates_pro.sql` : 10 designs inspirés de la « Bibliothèque de Templates PRO », ids `clinique`, `banque`, `fil`, `anthracite`, `cyan`, `jaune`, `bleu-ciel`, `azur`, `gris`, `arche`). Un design = `layout_family` (10 familles fixes) + `theme_config` (couleurs, police, densité, photo) + `custom_css` ≤ 4 Ko assaini (pas de `<`/`>`, donc pas de sélecteur enfant `>`). Rendu : `generateParametricCvHtml` dans `src/features/stages/cvHtml.ts`. Lecture : `GET /api/mobile/cv-templates` (`mobile-api/lib/cv-templates-core.ts`, repli `FALLBACK_CV_TEMPLATES`) → `src/features/stages/cvTemplatesApi.ts` → `CvTemplatePickerModal.tsx` (vignettes `assets/cv-templates/<id>.png` dans `BUNDLED_THUMBNAILS`, sinon schéma). **Trois copies à garder identiques** : `CV_TEMPLATES` (app), `FALLBACK_CV_TEMPLATES` (API), migrations SQL — test `tests/cv-templates.test.mjs`. Vignettes : `cd mobile-api && PUPPETEER_EXECUTABLE_PATH=<chrome> node scripts/render-cv-thumbnails.mjs --only id1,id2`.
+
+  - `mobile-api/lib/writing-rules.ts` (`ACADEMIC_VISUALS_RULE` : tableaux légendés, figures conseillées, crochets `[À COMPLÉTER : …]`, injectée dans `generate-full`, `[id]/chat` draft_section et l'entretien), `document-numbering.ts`, `document-style-schema.ts`, `editor-html.ts`, `html-text.ts`, `academic-stage-template.ts` — règles d'écriture, gabarits, schéma de style.
 
 
 
@@ -1083,6 +1091,8 @@ Méthodes relevées dans le code. Toutes les routes `mobile/*` exigent une sessi
 
 | GET | `/api/mobile/stages` | `mobile/stages/route.ts` | Non |
 
+| POST | `/api/mobile/stages/ai-match` | `mobile/stages/ai-match/route.ts` | Oui (modes `rank` et `detail`, cache TTL 6 h / 24 h, quota `stage-match` sur appel IA) |
+
 
 
 | POST | `/api/mobile/stages/ingest` | `mobile/stages/ingest/route.ts` | Secret `X-N8N-API-KEY` |
@@ -1268,6 +1278,8 @@ Méthodes relevées dans le code. Toutes les routes `mobile/*` exigent une sessi
 
 
 | `src/features/stages/cvHtml.ts` | `mobile-api/lib/...` (aucun) | Un seul CV officiel côté app. Pas de copie serveur. |
+
+| `mobile-api/lib/stage-matching-core.ts` | `src/features/stages/stageMatchingCore.ts` | **Identiques.** Test de parité : `mobile-api/tests/stage-matching.test.mjs`. Modifier les deux. |
 
 
 
@@ -1732,6 +1744,14 @@ Lit `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXPO_APP_ORIGIN`, 
 ## 13. Journal des mises à jour
 
 - **2026-12-06** — **10 modèles de CV « Templates PRO » :** migration `0036_cv_templates_pro.sql` (à appliquer au déploiement), copies dans `cvHtml.ts` et `cv-templates-core.ts`, vignettes `assets/cv-templates/*.png` branchées dans `CvTemplatePickerModal.tsx`, option `--only` de `render-cv-thumbnails.mjs`, test de parité app/API/SQL. Correctif : langues séparées par « · » dans la famille `timeline`. Voir §3 (Modèles de CV).
+- **2026-12-05** — **Mise en forme des rapports/mémoires sur le rapport de référence :** `lib/document-outlines.ts` ↔ `src/features/documents/documentOutlines.ts` (ordre des pages de la référence, Table des matières en fin) ; nouveau `mobile-api/lib/reference-style.ts` (`referenceReportStyle()`), posé par `createDocument` (`documents-db.ts`) sur tout rapport ou mémoire sans modèle ; preset « classique » inchangé. Test `tests/reference-style.test.mjs`. Vérifié : typecheck app & API, `npm test` 536 pass / 0 fail.
+- **2026-12-05** — **Rédaction : infos à compléter, conseils de figures/tableaux, sommaire et listes détectés en direct ; aperçu CV plein écran :** voir §3.3 (fichiers ajoutés `documentNumbering.ts` jumeau, `DocumentTodoPanel.tsx`, `DocumentOutlineView.tsx`, `CvFullPreviewModal.tsx`, test `mobile-api/tests/document-structure.test.mjs`). Aperçu du document (`buildPreviewHtml`) passé à la numérotation de l'export (`cssNumbering: false`). Vérifié : `typecheck` app & API, `lint:colors` 133/146, `npm test` 535 pass / 0 fail.
+
+- **2026-11-29** — **Refonte du matching exact des stages + assistant IA sémantique (`stage-matching-core`, `ai-match`) :**
+  - Cœur déterministe unifié (`mobile-api/lib/stage-matching-core.ts` ↔ `src/features/stages/stageMatchingCore.ts`, `job-alert-score.ts`, `match-score.ts`, `aiMatchEngine.ts`) : bornes de mots strictes (fin des faux positifs `ia` dans *stagiaire/commercial*, `soin` dans *besoin*, `Java`/`JavaScript`, `Automatismes & API`/`API REST`), normalisation des accents, support des compétences composées (`React / React Native`, `Node.js & APIs`, `Git & CI/CD`, etc.) et des 14 filières d’`academicCatalog.ts`, suppression des points gratuits sur `requirements: []` / champs absents, ville déduite de l’université (`AppShell.tsx` → `stagesStudentProfile`), mise en évidence des compétences couvertes dans `StagesScreen.tsx` et re-scoring immédiat sur changement de filière/niveau/compétences (`HomeScreen.tsx`, `StagesScreen.tsx`).
+  - Couche IA OpenRouter (`mobile-api/lib/stage-ai-match.ts`, `POST /api/mobile/stages/ai-match`, quota `stage-match`, `src/features/stages/aiMatchApi.ts`) : reranking batch des top offres (cache 6 h) + analyse détaillée acquises/manquantes/conseil par offre (cache 24 h) avec repli déterministe automatique, intégrée dans `HomeScreen.tsx`, `StagesScreen.tsx` et `AiApplyModal.tsx`.
+  - Vérifié : `typecheck` app & `mobile-api`, `lint:colors`, `test-challenger-m3-adversarial.mjs` (83/83), `mobile-api` `npm test` (dont `stage-matching.test.mjs`, `stage-ai-match.test.mjs`, `job-alert-score.test.mjs`, `match-score.test.mjs`).
+
 - **2026-11-12** IA — Haiku 5.5 en modèle principal partout, effort `high`, marge de réflexion `outputTokensFor` (§3.3, §9). L'ancien `OPENROUTER_MODEL` (`meta-llama/llama-3.3-70b-instruct:free`) répondait 404.
 - **2026-11-11** test navigateur rapport de stage — export PDF/DOCX : délai dédié de 120 s (`EXPORT_TIMEOUT_MS`, `fetchExport` dans `DocumentEditorScreen.tsx`) au lieu des 20 s de lecture de `authFetchRawAt` ; piège 13 (§10) sur les tests navigateur locaux.
 - **2026-11-09** `/code-analyzer-context` zone — **Contributions PDF (Module 27) :** §3.8 créée, lignes `pdf_uploads`, `contribution_rewards`, colonnes 0023 de `documents` (§5), routes contributions et `admin/pdf-intake*` et relais `pdf/intake/*` (§6), pièges clé anon, `EXPO_PUBLIC_FILES_URL` et Cloudinary (§10). Vérifié contre le code au commit `88dd76d`.

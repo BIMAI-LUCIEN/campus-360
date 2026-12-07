@@ -8,6 +8,7 @@ import test from 'node:test';
 const PAIRS = [
   ['lib/document-render.ts', '../src/features/documents/documentRender.ts'],
   ['lib/document-cover.ts', '../src/features/documents/documentCover.ts'],
+  ['lib/document-numbering.ts', '../src/features/documents/documentNumbering.ts'],
 ];
 
 const IMPORTS = [

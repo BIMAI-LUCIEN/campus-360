@@ -16,6 +16,7 @@ import {
   type CoverLogos,
 } from './documentRender';
 import type { DocumentStyle, HeaderFooterSlot } from './documentStyle';
+import { findTodoMarkers, highlightTodoMarkers, numberDocument, type CaptionEntry, type TocEntry } from './documentNumbering';
 
 // HTML pages loaded in WebViews/iframes: the section editor, the whole-document
 // preview and the small style sample. Content styles come from the document
@@ -85,6 +86,43 @@ const frameCss = (style: DocumentStyle) => `
   .doc-body img[data-file-id]:not([src]) { display: inline-block; width: 60%; min-height: 140px; background: rgba(15, 23, 42, 0.05); }
   .doc-body td, .doc-body th { min-width: 48px; }
   .doc-body figure.fig-selected img { outline: 2px solid ${c.sienna}; outline-offset: 3px; }
+  .doc-body aside.doc-ai-suggestion {
+    display: block;
+    margin: 14px 0;
+    padding: 30px 12px 10px;
+    border: 1.5px dashed ${c.sienna};
+    border-radius: 10px;
+    background: ${c.siennaBg};
+    color: ${c.inkSoft};
+    font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    text-indent: 0;
+    position: relative;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .doc-body aside.doc-ai-suggestion::before {
+    content: 'Conseil de l’IA · non imprimé';
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: ${c.siennaDeep};
+  }
+  .doc-body aside.doc-ai-suggestion::after {
+    content: 'Toucher pour ajouter →';
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: ${c.siennaDeep};
+  }
+  .doc-body aside.doc-ai-suggestion strong { color: ${c.ink}; }
   .doc-body .academic-page-break {
     margin: 26px 0;
     border-top: 2px dashed ${c.outline};
@@ -289,6 +327,51 @@ ${styleToCss(style, { cssNumbering: true })}
       const figure = event.target && event.target.closest ? event.target.closest('figure') : null;
       selectFigure(figure && editor.contains(figure) ? figure : null);
     });
+    // AI suggestion cards: not editable; a tap asks the app what to do with it
+    // (add the image, insert the table, dismiss). The caret goes right after the card.
+    let pendingSuggestion = null;
+    function suggestionCards() { return Array.from(editor.querySelectorAll('aside.doc-ai-suggestion')); }
+    function prepareSuggestions() {
+      suggestionCards().forEach(function (card) { card.setAttribute('contenteditable', 'false'); });
+    }
+    prepareSuggestions();
+    editor.addEventListener('click', function (event) {
+      const card = event.target && event.target.closest ? event.target.closest('aside.doc-ai-suggestion') : null;
+      if (!card || !editor.contains(card)) return;
+      event.preventDefault();
+      pendingSuggestion = card;
+      const range = document.createRange();
+      range.setStartAfter(card);
+      range.collapse(true);
+      lastRange = range;
+      const strong = card.querySelector('strong');
+      const title = ((strong && strong.textContent) || card.textContent || '').replace(/^\\s*(figure|tableau|image)\\s+conseill[ée]e?\\s*:\\s*/i, '').trim();
+      post({ type: 'suggestion', kind: card.classList.contains('doc-suggest-table') ? 'table' : 'figure', title: title.slice(0, 160), text: (card.textContent || '').trim().slice(0, 400) });
+    });
+    function dismissSuggestion() {
+      if (pendingSuggestion && editor.contains(pendingSuggestion)) pendingSuggestion.remove();
+      pendingSuggestion = null;
+      notifyChange();
+    }
+    function insertSuggestedTable(title) {
+      const card = pendingSuggestion && editor.contains(pendingSuggestion) ? pendingSuggestion : null;
+      const caption = document.createElement('p');
+      caption.className = 'doc-table-caption';
+      caption.textContent = title || 'Titre du tableau';
+      const holder = document.createElement('div');
+      holder.appendChild(caption);
+      const html = holder.innerHTML + '<table><thead><tr>' + emptyCells('th', 3) + '</tr></thead><tbody><tr>' + emptyCells('td', 3) + '</tr><tr>' + emptyCells('td', 3) + '</tr></tbody></table><p><br></p>';
+      if (card) {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = html;
+        while (wrap.firstChild) card.parentNode.insertBefore(wrap.firstChild, card);
+        card.remove();
+        pendingSuggestion = null;
+        notifyChange();
+      } else {
+        insertHtmlAtCaret(html);
+      }
+    }
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) {}
     // Semantic tags (<b>, <i>…) rather than inline CSS spans.
     try { document.execCommand('styleWithCSS', false, false); } catch (e) {}
@@ -496,6 +579,14 @@ ${styleToCss(style, { cssNumbering: true })}
       figcaption.textContent = caption;
       figure.appendChild(img);
       figure.appendChild(figcaption);
+      const card = pendingSuggestion && editor.contains(pendingSuggestion) ? pendingSuggestion : null;
+      if (card) {
+        card.parentNode.insertBefore(figure, card);
+        card.remove();
+        pendingSuggestion = null;
+        notifyChange();
+        return;
+      }
       const holder = document.createElement('div');
       holder.appendChild(figure);
       insertHtmlAtCaret(holder.innerHTML + '<p><br></p>');
@@ -510,10 +601,12 @@ ${styleToCss(style, { cssNumbering: true })}
 
     function insertAiContent(html) {
       insertHtmlAtCaret(html);
+      prepareSuggestions();
     }
 
     function setEditorContent(html) {
       editor.innerHTML = html || '<p><br></p>';
+      prepareSuggestions();
       notifyChange();
     }
 
@@ -696,25 +789,53 @@ export function buildPreviewHtml(
 ): string {
   const cover = coverDataFrom(doc.cover_data, doc, style);
   const hf = style.headerFooter;
-  const visible = sections.filter((s) => classifySection(s.title).kind !== 'cover');
+  // Same numbering as the PDF export: headings, captions found automatically
+  // (tables and images without one included), AI suggestion cards removed.
+  const numbered = numberDocument(
+    sections.map((s, i) => ({ id: String(i), title: s.title, content_html: stripLegacyPlaceholder(s.html) })),
+    style,
+    { markers: false },
+  );
+  const visible = numbered.sections.filter((s) => s.kind !== 'cover');
+  const tocEntries = numbered.toc.filter((e) => {
+    const owner = numbered.sections.find((s) => s.sectionMarker === e.marker);
+    return !owner || owner.kind !== 'toc';
+  });
+  const todoCount = sections.reduce((n, s) => n + findTodoMarkers(s.html).length, 0);
 
-  const bodyTotal = visible.filter((s) => classifySection(s.title).kind === 'body').length;
+  const tocHtml = (entries: TocEntry[]) =>
+    `<div class="toc">${entries
+      .map((e) => `<div class="toc-line toc-l${e.level}${e.chapter ? ' toc-chapter' : ''}"><span class="toc-text">${e.label ? `${escapeHtml(e.label)} ` : ''}${escapeHtml(e.text)}</span><span class="toc-dots"></span><span class="toc-page">·</span></div>`)
+      .join('')}</div>`;
+  const captionList = (title: string, entries: CaptionEntry[], empty: string) => `
+    <h3 class="list-title">${escapeHtml(title)}</h3>
+    ${entries.length === 0
+      ? `<p class="auto-note">${escapeHtml(empty)}</p>`
+      : `<div class="toc">${entries.map((e) => `<div class="toc-line toc-l1"><span class="toc-text"><strong>${escapeHtml(e.label)}</strong> : ${escapeHtml(e.text)}</span><span class="toc-dots"></span><span class="toc-page">·</span></div>`).join('')}</div>`}`;
+
+  const bodyTotal = visible.filter((s) => s.kind === 'body').length;
   let prelimPage = 0;
   let bodyPage = 0;
   const body = visible
     .map((section) => {
-      const { kind } = classifySection(section.title);
+      const { kind } = section;
       const isBody = kind === 'body';
       if (isBody) bodyPage += 1;
       else prelimPage += 1;
-      let content = normalizeHeadings(stripLegacyPlaceholder(section.html)) || '<p class="empty-section">Section encore vide.</p>';
+      let content = highlightTodoMarkers(section.html) || '<p class="empty-section">Section encore vide.</p>';
       if (kind === 'toc') {
-        content = '<ol class="toc">' + visible
-          .filter((item) => classifySection(item.title).kind !== 'toc')
-          .map((item) => '<li>' + escapeHtml(item.title) + '</li>')
-          .join('') + '</ol><p class="auto-note">Les numéros de page sont ajoutés à l’export.</p>';
+        content = tocHtml(tocEntries) + '<p class="auto-note">Généré automatiquement depuis vos titres. Les numéros de page sont ajoutés à l’export.</p>';
       }
-      if (kind === 'lists') content = '<p class="auto-note">Liste générée automatiquement à l’export, à partir des légendes des figures et des tableaux.</p>';
+      if (kind === 'lists') {
+        const t = section.title.toLowerCase();
+        const wantsFigures = /figure|illustration/.test(t) || !/tableau/.test(t);
+        const wantsTables = /tableau/.test(t);
+        content = [
+          wantsFigures ? captionList('Liste des figures', numbered.figures, 'Aucune figure pour l’instant : ajoutez une image dans une section.') : '',
+          wantsTables ? captionList('Liste des tableaux', numbered.tables, 'Aucun tableau pour l’instant.') : '',
+          '<p class="auto-note">Détectées automatiquement dans vos sections. Les numéros de page sont ajoutés à l’export.</p>',
+        ].join('');
+      }
       const values: Record<HeaderFooterSlot, string> = {
         none: '',
         title: cover.title,
@@ -750,7 +871,7 @@ export function buildPreviewHtml(
   html, body { margin: 0; padding: 0; background: ${c.paperSoft}; color: ${c.ink}; }
   .pages { padding: 14px 10px 60px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 ${frameCss(style)}
-${styleToCss(style, { cssNumbering: true })}
+${styleToCss(style, { cssNumbering: false })}
 ${coverCss(style, 'auto', true)}
   .preview-page { min-height: auto; }
   .preview-page.cover-page { padding: 18px; }
@@ -760,12 +881,30 @@ ${coverCss(style, 'auto', true)}
   .run-band { background: var(--band); color: var(--band-text); font-weight: 700; text-transform: uppercase; text-align: center; font-size: 11px; letter-spacing: 0.04em; padding: 6px 8px; margin: -4px -4px 14px; overflow-wrap: anywhere; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
   .run-strip .num-box { border: 1px solid var(--accent); padding: 0 6px; }
   .empty-section, .auto-note { color: ${c.inkSubtle}; font-style: italic; text-indent: 0 !important; }
-  .toc { padding-left: 22px; }
-  .toc li { margin-bottom: 4px; }
+  .hn { margin-right: 0.3em; }
+  .cap-label { font-weight: 700; font-style: normal; }
+  .toc { margin-top: 0.4em; }
+  .toc-line { display: flex; align-items: baseline; gap: 4pt; margin: 0 0 0.35em; line-height: 1.35; }
+  .toc-text { flex: 0 1 auto; }
+  .toc-dots { flex: 1 1 auto; border-bottom: 1pt dotted ${c.outline}; transform: translateY(-3pt); min-width: 12pt; }
+  .toc-page { flex: 0 0 auto; min-width: 1.6em; text-align: right; color: ${c.inkSubtle}; }
+  .toc-l0, .toc-chapter { font-weight: 700; margin-top: 0.6em; }
+  .toc-l1 { padding-left: 1.2em; }
+  .toc-l2 { padding-left: 2.4em; font-size: 0.95em; }
+  .list-title { font-size: 1.05em; margin: 1em 0 0.4em; }
+  mark.doc-todo { background: ${c.warningBg}; color: ${c.warningDeep}; border-bottom: 2px solid ${c.warningTone}; border-radius: 3px; padding: 0 2px; font-weight: 600; }
+  .preview-banner { width: 100%; max-width: 820px; display: flex; flex-wrap: wrap; gap: 6px; font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+  .preview-chip { font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: ${c.surface}; border: 1px solid ${c.glassBorder}; color: ${c.inkSoft}; }
+  .preview-chip.warn { background: ${c.warningBg}; border-color: ${c.warningTone}; color: ${c.warningDeep}; }
 </style>
 </head>
 <body style="--band: ${style.page.bandColor}; --band-text: ${style.headerFooter.headerTextColor}; --accent: ${style.page.accentColor};">
   <div class="pages">
+    <div class="preview-banner">
+      ${todoCount > 0 ? `<span class="preview-chip warn">${todoCount} info${todoCount > 1 ? 's' : ''} à compléter (surlignées)</span>` : '<span class="preview-chip">Aucune info à compléter</span>'}
+      <span class="preview-chip">${numbered.tables.length} tableau${numbered.tables.length > 1 ? 'x' : ''}</span>
+      <span class="preview-chip">${numbered.figures.length} figure${numbered.figures.length > 1 ? 's' : ''}</span>
+    </div>
     ${doc.template_type === 'cv' || doc.template_type === 'lettre_motivation' ? '' : `<section class="document-sheet preview-page cover-page">${coverHtml(cover, style, logos)}</section>`}
     ${body}
   </div>

@@ -8,7 +8,7 @@ import { llmRewrite, outputTokensFor, modelRequestOptions, DRAFTING_MODELS } fro
 import { enforceRateLimit } from '@/lib/route-rate-limit';
 import { markCited, retrieveSourcesContext, stripHtml, type Citation } from '@/lib/source-context';
 import { sanitizeHtml, stripCodeFence } from '@/lib/sanitize-html';
-import { HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules } from '@/lib/writing-rules';
+import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules } from '@/lib/writing-rules';
 
 export const runtime = 'nodejs';
 
@@ -114,7 +114,9 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
       studentVoiceRules('je'),
       '',
       action === 'draft_section'
-        ? `L'étudiant te demande le contenu complet de la section « ${currentSectionTitle} », à partir des sources et de vos échanges. ${HTML_FORMAT_RULE}`
+        ? `L'étudiant te demande le contenu complet de la section « ${currentSectionTitle} », à partir des sources et de vos échanges.
+${ACADEMIC_VISUALS_RULE}
+${HTML_FORMAT_RULE}`
         : `Dans la conversation :
 - Réponds en français, simplement et précisément, en tutoyant l'étudiant.
 - Quand une information te manque pour bien écrire (dates, chiffres, missions, outils), pose-lui une ou deux questions précises au lieu de l'inventer.

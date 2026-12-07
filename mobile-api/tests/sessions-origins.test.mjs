@@ -54,10 +54,14 @@ test('garde de source : plus de jeton en URL ni de session par identifiant', () 
   assert.match(read('lib/route-rate-limit.ts'), /failMode: isFailClosedBucket/);
 });
 
-test('copies recruiter-web identiques', () => {
+test('copies recruiter-web identiques et middleware aligné sur origins.ts', () => {
   for (const file of ['origins.ts', 'client-ip.ts', 'db-ssl.ts', 'application-rules.ts']) {
     assert.equal(read(`../recruiter-web/lib/${file}`), read(`lib/${file}`), file);
   }
+  const adminMw = read('../recruiter-web/middleware.ts');
+  assert.match(adminMw, /isTrustedOrigin/);
+  assert.ok(!adminMw.includes('campus-360-hi97.vercel.app'), 'domaine preview hardcodé retiré');
+  assert.ok(!adminMw.includes("origin.startsWith('exp://')"), 'exp:// réservé au dev via origins.ts');
 });
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3002';

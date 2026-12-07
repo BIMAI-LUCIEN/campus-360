@@ -569,7 +569,7 @@ const buildAuthHeaders = async (base?: HeadersInit, json = true): Promise<Header
   }
 
   if (Platform.OS !== 'web') {
-    const cookie = authClient.getCookie();
+    const cookie = await authClient.getCookie();
     if (cookie) {
       headers.set('Cookie', cookie);
     } else if (token) {

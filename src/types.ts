@@ -70,6 +70,9 @@ export type StageJob = {
   matchBadgeColor?: string; // ex: '#10B981'
   matchReasons?: string[]; // Raisons clés du match
   matchingSkills?: string[];
+  matchMissingSkills?: string[];
+  matchAdvice?: string;
+  matchSource?: 'deterministic' | 'ai' | 'cache';
   flyerUrl?: string;
   videoUrl?: string;
   workspacePhotos?: string[];

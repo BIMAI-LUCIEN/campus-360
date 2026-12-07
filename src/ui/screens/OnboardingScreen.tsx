@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -9,7 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ArrowLeft, ArrowRight, Check, GraduationCap, Layers, Plus, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight, Check, GraduationCap, Info, Layers, Plus, Sparkles } from 'lucide-react-native';
 
 import {
   FACULTY_NAMES,
@@ -18,7 +18,7 @@ import {
   UNIVERSITIES,
   suggestedSkillsFor,
 } from '../../features/onboarding/academicCatalog';
-import { fontFamilies, stitchColors } from '../../theme/stitch';
+import { fontFamilies, stitchColors, stitchShadows } from '../../theme/stitch';
 import { SelectWithOther } from '../SelectWithOther';
 import { KeyboardSafeView } from '../KeyboardSafeView';
 
@@ -50,7 +50,7 @@ const STEP_TITLES: Record<Step, string> = {
 const STEP_HINTS: Record<Step, string> = {
   1: 'Elle nous sert à te proposer les stages et documents de ton campus.',
   2: 'On l’utilise pour trier les offres et pré-remplir ton CV.',
-  3: 'Choisis jusqu’à 8 compétences : ton score de correspondance en dépend.',
+  3: `Ajoute toutes tes compétences acquises (jusqu’à ${MAX_SKILLS}) : ton score de correspondance et ton CV en dépendent.`,
 };
 
 export function OnboardingScreen({
@@ -78,6 +78,16 @@ export function OnboardingScreen({
   }, [initialLevel]);
   const [skills, setSkills] = useState<string[]>([]);
   const [customSkill, setCustomSkill] = useState('');
+  const [skillsPopupVisible, setSkillsPopupVisible] = useState(false);
+  const hasShownSkillsPopupRef = useRef(false);
+
+  // Show the informative popup the first time the student reaches the skills step.
+  useEffect(() => {
+    if (step === 3 && !hasShownSkillsPopupRef.current) {
+      hasShownSkillsPopupRef.current = true;
+      setSkillsPopupVisible(true);
+    }
+  }, [step]);
 
   const suggestions = useMemo(() => {
     // Keep custom skills visible next to the suggestions so they can be removed.
@@ -194,6 +204,17 @@ export function OnboardingScreen({
 
           {step === 3 ? (
             <View style={styles.fields}>
+              <Pressable
+                onPress={() => setSkillsPopupVisible(true)}
+                style={styles.skillsTipBanner}
+                accessibilityRole="button"
+                accessibilityLabel="Conseil sur tes compétences"
+              >
+                <Info size={16} color={stitchColors.primary} />
+                <Text style={styles.skillsTipText}>
+                  Mets toutes tes compétences acquises (outils, langues, projets…), même hors filière.
+                </Text>
+              </Pressable>
               <View style={styles.chips}>
                 {suggestions.map((skill) => {
                   const selected = skills.includes(skill);
@@ -253,6 +274,46 @@ export function OnboardingScreen({
           <ArrowRight size={18} color={stitchColors.surface} />
         </Pressable>
       </View>
+
+      <Modal
+        visible={skillsPopupVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setSkillsPopupVisible(false)}
+      >
+        <View style={styles.popupBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setSkillsPopupVisible(false)}
+            accessibilityLabel="Fermer l’information"
+          />
+          <View style={styles.popupCard} accessibilityRole="alert">
+            <View style={styles.popupIconWrap}>
+              <Sparkles size={26} color={stitchColors.primary} />
+            </View>
+            <Text style={styles.popupTitle}>Ajoute toutes tes compétences acquises</Text>
+            <Text style={styles.popupBody}>
+              Ne te limite pas à ta filière principale : indique tous tes savoir-faire (logiciels, outils, langues, projets, stages ou compétences pratiques).
+            </Text>
+            <View style={styles.popupBullets}>
+              <Text style={styles.popupBullet}>• Un score de correspondance plus juste sur les stages et emplois</Text>
+              <Text style={styles.popupBullet}>• Des alertes ciblées dès qu’une offre correspond à ton profil</Text>
+              <Text style={styles.popupBullet}>• Un CV pré-rempli automatiquement pour postuler plus vite</Text>
+            </View>
+            <Text style={styles.popupNote}>
+              Tu pourras ajouter, modifier ou retirer tes compétences à tout moment dans Mon Profil → Paramètres.
+            </Text>
+            <Pressable
+              onPress={() => setSkillsPopupVisible(false)}
+              style={({ pressed }) => [styles.popupBtn, pressed && { opacity: 0.88 }]}
+              testID="btn-skills-popup-ok"
+            >
+              <Text style={styles.popupBtnText}>Compris, j’ajoute mes compétences</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </KeyboardSafeView>
   );
 }
@@ -371,4 +432,99 @@ const styles = StyleSheet.create({
   },
   nextText: { fontFamily: fontFamilies.inter, fontSize: 15, fontWeight: '700', color: stitchColors.surface },
   disabled: { opacity: 0.4 },
+  skillsTipBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: stitchColors.siennaBg,
+  },
+  skillsTipText: {
+    flex: 1,
+    fontFamily: fontFamilies.interMedium,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: stitchColors.primary,
+  },
+  popupBackdrop: {
+    flex: 1,
+    backgroundColor: stitchColors.glassOverlay,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  popupCard: {
+    width: '100%',
+    maxWidth: 390,
+    backgroundColor: stitchColors.paper,
+    borderRadius: 24,
+    paddingTop: 24,
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    alignItems: 'center',
+    gap: 12,
+    ...stitchShadows.floating,
+  },
+  popupIconWrap: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: stitchColors.siennaBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popupTitle: {
+    fontFamily: fontFamilies.display,
+    fontSize: 19,
+    fontWeight: '800',
+    color: stitchColors.ink,
+    textAlign: 'center',
+  },
+  popupBody: {
+    fontFamily: fontFamilies.inter,
+    fontSize: 14,
+    lineHeight: 20,
+    color: stitchColors.inkSoft,
+    textAlign: 'center',
+  },
+  popupBullets: {
+    alignSelf: 'stretch',
+    backgroundColor: stitchColors.background,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: stitchColors.glassBorder,
+    padding: 12,
+    gap: 6,
+  },
+  popupBullet: {
+    fontFamily: fontFamilies.interMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: stitchColors.ink,
+  },
+  popupNote: {
+    fontFamily: fontFamilies.inter,
+    fontSize: 12,
+    lineHeight: 17,
+    color: stitchColors.inkMuted,
+    textAlign: 'center',
+  },
+  popupBtn: {
+    alignSelf: 'stretch',
+    backgroundColor: stitchColors.primary,
+    borderRadius: 14,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  popupBtnText: {
+    fontFamily: fontFamilies.display,
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: stitchColors.white,
+  },
 });

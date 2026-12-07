@@ -8,6 +8,7 @@ import { CvEditor } from '../stages/CvEditor';
 import { CvTemplatePickerButton } from '../stages/CvTemplatePickerButton';
 import { CvStylePicker } from '../stages/CvStylePicker';
 import { CvTemplatePreview } from '../stages/CvTemplatePreview';
+import { CvExpandPill, CvFullPreviewModal } from '../stages/CvFullPreviewModal';
 import { mergeAiCv, missingCvFields, type CvStyle, type CvTemplateId } from '../stages/cvHtml';
 import { saveCvToLibrary, updateCvInLibrary, type SavedCv } from '../stages/cvLibrary';
 import { MAX_OFFER_IMAGES, pickOfferImages } from '../stages/externalOfferApi';
@@ -70,6 +71,7 @@ export function CvBuilderModal({
   const [review, setReview] = React.useState<CvReview | undefined>(undefined);
   const [previousScore, setPreviousScore] = React.useState<number | undefined>(undefined);
   const [cvStyle, setCvStyle] = React.useState<CvStyle>({});
+  const [fullPreview, setFullPreview] = React.useState(false);
   const [precisionQuestions, setPrecisionQuestions] = React.useState<PrecisionQuestion[]>([]);
   const [precisionAnswers, setPrecisionAnswers] = React.useState<Record<string, string>>({});
   const [precisionLoading, setPrecisionLoading] = React.useState(false);
@@ -487,7 +489,17 @@ export function CvBuilderModal({
                   <CvStylePicker value={cvStyle} onChange={setCvStyle} />
                   <View style={styles.previewBox}>
                     <CvTemplatePreview cv={cv} template={template} style={cvStyle} />
+                    <CvExpandPill testID="cv-builder-fullscreen" onPress={() => setFullPreview(true)} />
                   </View>
+                  <CvFullPreviewModal
+                    visible={fullPreview}
+                    onClose={() => setFullPreview(false)}
+                    cv={cv}
+                    template={template}
+                    style={cvStyle}
+                    onTemplateChange={setTemplate}
+                    onStyleChange={setCvStyle}
+                  />
                 </>
               )}
               <View style={styles.footer}>

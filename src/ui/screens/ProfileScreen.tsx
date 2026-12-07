@@ -67,6 +67,7 @@ interface ProfileScreenProps {
   purchasedDocumentsCount: number;
   syncingAccount: boolean;
   onEditProfile: () => void;
+  onManageSkills?: () => void;
   onOpenNotificationsSettings: () => void;
   onOpenSecuritySettings: () => void;
   onOpenSupport: () => void;
@@ -145,6 +146,7 @@ function ProfileScreenBase({
   purchasedDocumentsCount,
   syncingAccount,
   onEditProfile,
+  onManageSkills,
   onOpenNotificationsSettings,
   onOpenSecuritySettings,
   onOpenSupport,
@@ -233,9 +235,24 @@ function ProfileScreenBase({
       key: 'edit-profile',
       label: 'Mes informations personnelles',
       Icon: User,
-      iconBg: 'rgba(124, 58, 237, 0.1)',
+      iconBg: stitchColors.siennaBg,
       iconColor: stitchColors.primary,
       onPress: onEditProfile,
+    },
+    {
+      key: 'manage-skills',
+      label: 'Mes compétences',
+      Icon: Sparkles,
+      iconBg: stitchColors.siennaBg,
+      iconColor: stitchColors.primary,
+      onPress: onManageSkills || onEditProfile,
+      badge: (
+        <View style={styles.skillsCountBadge}>
+          <Text style={styles.skillsCountBadgeText}>
+            {studentProfile?.skills?.length ? `${studentProfile.skills.length}` : 'À compléter'}
+          </Text>
+        </View>
+      ),
     },
     {
       key: 'security',
@@ -793,6 +810,19 @@ const styles = StyleSheet.create({
   },
 
   // WhatsApp Status Badges
+  skillsCountBadge: {
+    backgroundColor: stitchColors.siennaBg,
+    borderRadius: stitchRadius.full,
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+    marginRight: 6,
+  },
+  skillsCountBadgeText: {
+    fontFamily: fontFamilies.interSemi,
+    fontSize: 11,
+    fontWeight: '700',
+    color: stitchColors.primary,
+  },
   whatsappConnectedBadge: {
     backgroundColor: 'rgba(16, 185, 129, 0.12)',
     borderWidth: 0.5,

@@ -23,31 +23,35 @@ const printPaddingFor = (template: CvTemplateId): string | undefined => {
   if (template === 'ats' || def.layoutFamily === 'ats-clean') return '14mm 17mm';
   return undefined;
 };
-const fitToWidth = (html: string, width: number, template: CvTemplateId): string => {
+const fitHtmlToWidth = (html: string, width: number, pad?: string): string => {
   const zoom = Math.max(0.2, Math.min(1, width / A4_WIDTH_PX)).toFixed(4);
-  const pad = printPaddingFor(template);
   const style = `<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html { zoom: ${zoom}; } body { width: 210mm; ${pad ? `padding: ${pad};` : ''} }</style>`;
   return html.replace('</head>', `${style}</head>`);
 };
 
-// Preview of the exact HTML that is exported to PDF, so what the student sees is what gets printed.
-export function CvTemplatePreview({ cv, template, style }: CvTemplatePreviewProps) {
+/** Any printable A4 HTML page (CV, cover letter), shrunk to the width it is given. */
+export function A4HtmlPreview({ html, padding, title = 'Aperçu' }: { html: string; padding?: string; title?: string }) {
   const [width, setWidth] = useState(0);
-  const html = width ? fitToWidth(generateOfficialCvHtml(cv, template, style), width, template) : '';
+  const fitted = width ? fitHtmlToWidth(html, width, padding) : '';
   return (
     <View
       style={{ flex: 1, backgroundColor: stitchColors.white }}
       onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
     >
-      {!html ? null : Platform.OS === 'web'
+      {!fitted ? null : Platform.OS === 'web'
         ? React.createElement('iframe', {
-            srcDoc: html,
+            srcDoc: fitted,
             sandbox: '',
-            title: 'Aperçu du CV',
+            title,
             style: { width: '100%', height: '100%', border: 0, backgroundColor: stitchColors.white },
           })
-        : <WebView originWhitelist={['*']} javaScriptEnabled={false} source={{ html }} style={{ flex: 1, backgroundColor: stitchColors.white }} />}
+        : <WebView originWhitelist={['*']} javaScriptEnabled={false} source={{ html: fitted }} style={{ flex: 1, backgroundColor: stitchColors.white }} />}
     </View>
   );
+}
+
+// Preview of the exact HTML that is exported to PDF, so what the student sees is what gets printed.
+export function CvTemplatePreview({ cv, template, style }: CvTemplatePreviewProps) {
+  return <A4HtmlPreview html={generateOfficialCvHtml(cv, template, style)} padding={printPaddingFor(template)} title="Aperçu du CV" />;
 }

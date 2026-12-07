@@ -214,13 +214,17 @@ class JobStore:
         cur.execute("select id, name from public.stage_companies")
         for company_id, existing_name in cur.fetchall():
             if normalize_company(existing_name) == normalized:
-                if kyb is not None:
+                email = (fields.get("contact_email") or "").strip()
+                whatsapp = (fields.get("contact_whatsapp") or "").strip() or None
+                if kyb is not None or email or whatsapp:
                     cur.execute(
                         """update public.stage_companies
-                              set kyb_score = greatest(kyb_score, %s),
-                                  status = case when %s and status = 'UNVERIFIED' then 'VERIFIED'::company_status else status end
+                              set kyb_score = case when %s is not null then greatest(kyb_score, %s) else kyb_score end,
+                                  status = case when %s and status = 'UNVERIFIED' then 'VERIFIED'::company_status else status end,
+                                  contact_email = case when coalesce(contact_email, '') = '' and %s <> '' then %s else contact_email end,
+                                  contact_whatsapp = case when coalesce(contact_whatsapp, '') = '' and %s is not null then %s else contact_whatsapp end
                             where id = %s""",
-                        (kyb, verified, company_id),
+                        (kyb, kyb or 0, verified, email, email, whatsapp, whatsapp, company_id),
                     )
                 return company_id
         cur.execute(

@@ -443,12 +443,13 @@ function AppShellInner() {
   // Stable object: StagesScreen re-scores its list whenever this identity changes.
   const stagesStudentProfile = React.useMemo(
     () => ({
-      // Real values only: these feed the CV / application sent to recruiters.
+      // Real values only: these feed the CV / application sent to recruiters and exact matching.
       fullName: studentProfile?.name || '',
       email: studentProfile?.email || '',
       phoneWhatsapp: studentProfile?.whatsappPhone || studentProfile?.phone,
       major: studentProfile?.faculty || '',
       educationLevel: studentProfile?.level || '',
+      university: studentProfile?.university || '',
       skills: studentProfile?.skills ?? [],
       tokens: iaCredits,
     }),

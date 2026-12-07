@@ -92,9 +92,16 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("introuvable en ligne", decision["reason"])
 
     def test_closed_offer_is_rejected(self):
-        page = Response(text="<p>No longer accepting applications</p>")
-        decision = agent(page=page).review(PUBLISHED, ITEM, offer(), NOW)
-        self.assertEqual(decision["status"], "rejected")
+        for body in (
+            "<p>No longer accepting applications</p>",
+            "<p>Les candidatures ne sont plus acceptées</p>",
+            "<p>L'annonce a été désactivée.</p>",
+            "<p>Stage Clôturée — La date limite de cette offre est dépassée</p>",
+            "<p>Cette offre date de plus de 6 mois : elle n'est plus active</p>",
+        ):
+            with self.subTest(body=body):
+                decision = agent(page=Response(text=body)).review(PUBLISHED, ITEM, offer(), NOW)
+                self.assertEqual(decision["status"], "rejected")
 
     def test_full_text_saying_expired_is_rejected(self):
         # emploi.cm blocks direct reads (403: link unknown) but its text, read at collection, says it.

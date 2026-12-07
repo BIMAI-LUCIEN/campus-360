@@ -98,6 +98,35 @@ class FilterPostTests(unittest.TestCase):
                 )
                 self.assertEqual((ok, reason), (False, "source vidéo non vérifiable"))
 
+    def test_directory_pages_rejected(self):
+        text = "Offres d'emploi et de stage chez CECAW FINANCE Cameroun à Douala." + LONG
+        for title, url in [
+            ("Offres d'emplois et recrutement chez CECAW FINANCE", "https://cameroun.minajobs.net/stages-emplois-a/cecaw/780"),
+            ("HORUS INVESTMENT CAPITAL Cameroun recrute : offres d'emploi", "https://cm.minajobs.net/entreprises/horus"),
+            ("05 Stagiaires Commerciaux", "https://cm.minajobs.net/entreprises/dexxys-cameroun-s-a-r-l"),
+        ]:
+            with self.subTest(url=url):
+                ok, reason = filter_post(title, text, "Entreprise", today=TODAY, source_url=url)
+                self.assertEqual((ok, reason), (False, "page annuaire d'entreprise (pas une offre individuelle)"))
+
+    def test_foreign_and_paid_training_and_spontaneous_tutorials_rejected(self):
+        self.assertEqual(
+            filter_post("ICT Intern", "Based in Kuala Lumpur, Malaysia, Bahasa Malaysia required." + LONG, "Maxis", today=TODAY),
+            (False, "hors Cameroun"),
+        )
+        self.assertEqual(
+            filter_post("Stage comptable", "Cabinet basé à Sabtoana, Ouagadougou, Burkina Faso." + LONG, "CimeUp", today=TODAY),
+            (False, "hors Cameroun"),
+        )
+        self.assertEqual(
+            filter_post("Stage encadré", "Internship training with registration fees required." + LONG, "T-PAT", today=TODAY),
+            (False, "formation payante"),
+        )
+        self.assertEqual(
+            filter_post("Comment déposer une candidature spontanée chez AFG", "Abonnez-vous ! Voici comment déposer une candidature spontanée." + LONG, "AFG", today=TODAY),
+            (False, "post personnel ou bruit"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

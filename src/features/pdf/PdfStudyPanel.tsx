@@ -117,7 +117,7 @@ export function PdfStudyPanel({ document, kind, onAllowance, onPassRequired }: P
   const emptyState = (
     <View style={styles.card}>
       <Text style={styles.body}>{KIND_LABEL[kind].intro}</Text>
-      <Text style={styles.meta}>Compte pour 1 action IA (3 gratuites par jour, illimité avec le Pass Révision).</Text>
+      <Text style={styles.meta}>Compte pour 1 action IA (3 gratuites par jour, jusqu'à 60 par jour avec le Pass Révision).</Text>
       {generateButton()}
       {loading ? <Text style={styles.meta}>{KIND_LABEL[kind].loading}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}

@@ -78,7 +78,7 @@ export type WritingVoice = 'je' | 'nous';
 // Placeholder rule: anything the student has not provided is left for them to fill.
 export const MISSING_INFO_RULE =
   "N'invente jamais un fait, un chiffre, une date, un nom de personne ou d'entreprise, une citation ou une référence. " +
-  "Si une information manque, écris-la entre crochets à l'endroit voulu, par exemple [nombre d'employés] ou [date d'arrivée], pour que l'étudiant la complète.";
+  "Si une information manque, écris-la entre crochets à l'endroit voulu, par exemple [À COMPLÉTER : nombre d'employés] ou [À COMPLÉTER : date d'arrivée], pour que l'étudiant la complète.";
 
 // The core rules, inserted as-is in every drafting prompt.
 export const studentVoiceRules = (voice: WritingVoice = 'je'): string =>
@@ -101,8 +101,22 @@ export const studentVoiceRules = (voice: WritingVoice = 'je'): string =>
 // inside a section (the section title itself is added by the document), and the
 // numbering is automatic.
 export const HTML_FORMAT_RULE =
-  'Réponds en HTML simple : <p>, <h1> pour un sous-titre, <h2> pour un sous-sous-titre, <strong>, <em>, <ul>, <ol>, <li>, <blockquote>, <table> si utile. ' +
+  'Réponds en HTML simple : <p>, <h1> pour un sous-titre, <h2> pour un sous-sous-titre, <strong>, <em>, <ul>, <ol>, <li>, <blockquote>, <table> si utile, <aside> pour un conseil de figure. ' +
   'N’écris pas de numéro devant les titres (la numérotation est automatique), ne répète pas le titre de la section, pas de balise <html> ni de bloc de code markdown.';
+
+// Tables, figures and gaps in a drafted academic section (report, thesis).
+// The model cannot add a real image: it places a suggestion card where a figure
+// would help. Cards are shown in the editor and never printed; tables carry a
+// caption paragraph so the lists of tables are built automatically.
+export const ACADEMIC_VISUALS_RULE = [
+  'Tableaux, figures et informations manquantes :',
+  '- Quand des données s’y prêtent (comparaison, planning, répartition des tâches, étapes, budget, résultats, matériel utilisé), présente-les dans un <table> avec <thead>, précédé de sa légende : <p class="doc-table-caption">Titre court du tableau</p>. Pas de numéro dans la légende : il est ajouté automatiquement.',
+  '- Une cellule ou une donnée inconnue contient un crochet du type [À COMPLÉTER : ce qu’il faut mettre].',
+  '- Tu ne peux pas insérer d’image. Là où une figure aiderait le lecteur (organigramme, plan de situation, photo du poste, capture d’écran, schéma, graphique, diagramme), place un conseil à l’endroit exact : <aside class="doc-ai-suggestion doc-suggest-figure"><strong>Figure conseillée : titre</strong> — ce qu’elle doit montrer et où la trouver.</aside>',
+  '- Pour un tableau que seul l’étudiant peut remplir : <aside class="doc-ai-suggestion doc-suggest-table"><strong>Tableau conseillé : titre</strong> — colonnes proposées.</aside>',
+  '- Au plus deux conseils par section, uniquement quand ils servent vraiment. Pas de conseil dans l’introduction ni dans la conclusion.',
+  '- Chaque information que tu ne connais pas reste un crochet à l’endroit exact du texte : l’application les rassemble dans une liste « À compléter » pour l’étudiant.',
+].join('\n');
 
 // Targeted rewrite asked when a generated text still contains blacklisted phrases.
 export const ticRewritePrompt = (html: string, tics: AiTic[]): string =>

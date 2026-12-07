@@ -24,12 +24,36 @@ const dirs = {
   app: path.join(KIT, '02-Logos/Icones-app'),
   colors: path.join(KIT, '03-Couleurs'),
   fonts: path.join(KIT, '04-Typographies'),
+  photos: path.join(KIT, '06-Photos-Compositing'),
+  slides: path.join(KIT, '07-Slides-Pitch'),
 };
 // On vide le dossier sans le supprimer (il peut être ouvert ailleurs, ce qui bloque rmdir).
 fs.mkdirSync(KIT, { recursive: true });
 for (const entry of fs.readdirSync(KIT)) fs.rmSync(path.join(KIT, entry), { recursive: true, force: true });
 Object.values(dirs).forEach((d) => fs.mkdirSync(d, { recursive: true }));
 fs.copyFileSync(path.join(HERE, 'LISEZMOI-kit.md'), path.join(KIT, 'LISEZMOI.md'));
+
+// ── Photos & Assets de compositing ──────────────────────────────────────────
+function copyDirContents(src, dst) {
+  if (!fs.existsSync(src)) return;
+  fs.mkdirSync(dst, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name), d = path.join(dst, entry.name);
+    if (entry.isDirectory()) copyDirContents(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+copyDirContents(path.join(ROOT, 'docs/brand/photos'), path.join(dirs.photos, 'Brandbook'));
+const ASSETS_LIB = path.join(process.env.USERPROFILE || process.env.HOME || '', 'Pictures/campus360-assets');
+const assetMap = {
+  '02_Personnages_Etudiants': 'Etudiants',
+  '03_Lieux_Backgrounds': 'Lieux-Backgrounds',
+  '04_Assets_PNG_3D': 'Assets-3D-PNG',
+  '01_Flyers_Inspiration': 'Inspirations-Flyers',
+};
+for (const [srcName, dstName] of Object.entries(assetMap)) {
+  copyDirContents(path.join(ASSETS_LIB, srcName), path.join(dirs.photos, dstName));
+}
 
 // ── Palette ──────────────────────────────────────────────────────────────────
 const palette = {
@@ -270,7 +294,8 @@ fs.writeFileSync(SOURCE_BOOK, sourceBook.replace(/<!-- LOGOTYPE:DEBUT[\s\S]*?<!-
 
 const bookHtml = fs.readFileSync(SOURCE_BOOK, 'utf8')
   .replace(/<link rel="preconnect"[^>]*>\n/g, '')
-  .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, `<style>\n${localFonts}\n</style>`);
+  .replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, `<style>\n${localFonts}\n</style>`)
+  .replace(/src="photos\//g, 'src="../06-Photos-Compositing/Brandbook/');
 if (bookHtml.includes('fonts.googleapis')) throw new Error('Google Fonts toujours présent dans le brandbook');
 fs.writeFileSync(path.join(dirs.book, 'Campus360-Brandbook.html'), bookHtml);
 await page.setViewportSize({ width: 1280, height: 1810 });
@@ -303,6 +328,13 @@ const audiences = {
     points: ['Offres vérifiées par notre équipe', 'Candidature directe sur WhatsApp', 'CV et lettre avec l’aide de l’IA'],
     vars: '--bg:#FFF0EB; --fg:#0F172A; --muted:#334155; --line:rgba(15,23,42,.14); --st-bg:#FF7A59; --st-fg:#0F172A; --dot1:#FFC9B8; --dot2:#FF9F85; --dot3:#FF7A59; --c1:#7C3AED; --c2:#0F172A; --t1:#0F172A; --t2:#7C3AED;',
     orbit: { c1: '#FF7A59', c2: '#FF7A59', opacity: 0.3 },
+  },
+  recruteurs: {
+    sticker: 'Recruteurs & Écoles', title: 'Des profils <em>prêts</em> sur WhatsApp.',
+    sub: 'Recevez des dossiers ciblés et des CV structurés, sans trier vos messages.',
+    points: ['Offres et profils vérifiés', 'Réception directe sur WhatsApp', 'Partenariats écoles et PME'],
+    vars: '--bg:#E7F8F1; --fg:#0F172A; --muted:#334155; --line:rgba(15,23,42,.14); --st-bg:#10B981; --st-fg:#0F172A; --dot1:#A7F3D0; --dot2:#34D399; --dot3:#10B981; --c1:#7C3AED; --c2:#0F172A; --t1:#0F172A; --t2:#7C3AED;',
+    orbit: { c1: '#10B981', c2: '#10B981', opacity: 0.28 },
   },
 };
 
@@ -381,6 +413,73 @@ for (const [aud, a] of Object.entries(audiences)) {
   }
 }
 fs.rmSync(tmpHtml, { force: true });
+
+// ── Slides Pitch 16:9 (4 pages vectorielles 1920x1080) ───────────────────────
+const slidesHtml = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Campus 360 — Pitch Deck 16:9</title><style>
+${localFonts}
+@page { size: 1920px 1080px; margin: 0; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+html, body { margin: 0; font-family: Inter, sans-serif; color: #0F172A; }
+.slide { width: 1920px; height: 1080px; padding: 96px 120px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; break-after: page; }
+.slide:last-child { break-after: auto; }
+.lk { height: 48px; width: auto; aspect-ratio: ${LK_RATIO}; align-self: flex-start; position: relative; }
+.orb { position: absolute; right: -220px; bottom: -220px; width: 920px; height: 920px; opacity: 0.16; pointer-events: none; }
+h1, h2 { font-family: Sora, sans-serif; margin: 0; letter-spacing: -3px; line-height: 1.02; position: relative; }
+h1 { font-size: 108px; max-width: 1280px; }
+h2 { font-size: 76px; max-width: 1240px; }
+em { font-family: 'Instrument Serif', serif; font-weight: 400; font-style: italic; letter-spacing: 0; }
+.sticker { align-self: flex-start; font: 600 24px/1 Inter, sans-serif; padding: 14px 26px; border-radius: 999px; transform: rotate(-3deg); }
+.s-violet { background: #7C3AED; color: #fff; --c1: #fff; --c2: #2E1065; --t1: #fff; --t2: #DDD6FE; }
+.s-ink { background: #0F172A; color: #fff; --c1: #A78BFA; --c2: #fff; --t1: #fff; --t2: #A78BFA; }
+.s-light { background: #FFFFFF; color: #0F172A; --c1: #7C3AED; --c2: #0F172A; --t1: #0F172A; --t2: #7C3AED; }
+.s-soft { background: #F5F3FF; color: #0F172A; --c1: #7C3AED; --c2: #0F172A; --t1: #0F172A; --t2: #7C3AED; }
+.lead { font-size: 32px; line-height: 1.4; max-width: 1120px; margin: 28px 0 0; opacity: 0.88; position: relative; }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; position: relative; }
+.card { background: #F8FAFC; border: 2px solid #E2E8F0; border-radius: 28px; padding: 36px; }
+.card b { display: block; font: 700 54px/1.05 Sora, sans-serif; color: #7C3AED; letter-spacing: -2px; margin-bottom: 12px; }
+.card span { font-size: 24px; color: #334155; line-height: 1.35; display: block; }
+.foot { display: flex; justify-content: space-between; font-size: 22px; opacity: 0.72; position: relative; }
+</style></head><body>
+<div class="slide s-violet">
+  <svg class="orb" viewBox="0 0 120 120"><g>${markPaths('#FFFFFF', '#FFFFFF')}</g></svg>
+  <svg class="lk" viewBox="${LOCKUP_VIEWBOX}">${lockupBody('var(--c1)', 'var(--c2)', 'var(--t1)', 'var(--t2)')}</svg>
+  <div><span class="sticker" style="background:#FFD43B;color:#0F172A;display:inline-block;margin-bottom:36px">Partenariats &amp; Campus</span><h1>De l’amphithéâtre au <em>premier contrat</em>.</h1><p class="lead">Stages vérifiés, studio CV assisté et atelier de rédaction académique pour les étudiants du Cameroun et d’Afrique centrale.</p></div>
+  <div class="foot"><span>Campus 360 · Présentation 2026</span><span>campus360b.site</span></div>
+</div>
+<div class="slide s-ink">
+  <svg class="orb" viewBox="0 0 120 120"><g>${markPaths('#A78BFA', '#FFFFFF')}</g></svg>
+  <svg class="lk" viewBox="${LOCKUP_VIEWBOX}">${lockupBody('var(--c1)', 'var(--c2)', 'var(--t1)', 'var(--t2)')}</svg>
+  <div><span class="sticker" style="background:#FF7A59;color:#0F172A;display:inline-block;margin-bottom:36px">01 · La promesse</span><h2>Des dossiers prêts en <em>10 minutes</em>, des offres vraiment vérifiées.</h2></div>
+  <div class="foot"><span>Apprendre · Postuler · Décrocher</span><span>02</span></div>
+</div>
+<div class="slide s-light">
+  <div style="display:flex;justify-content:space-between;align-items:center"><svg class="lk" viewBox="${LOCKUP_VIEWBOX}">${lockupBody('var(--c1)', 'var(--c2)', 'var(--t1)', 'var(--t2)')}</svg><span class="sticker" style="background:#E7F8F1;color:#047857">Modèle à l’acte en FCFA</span></div>
+  <div><h2>Une super-app pensée pour le <em>réel local</em>.</h2>
+    <div class="cards" style="margin-top:48px">
+      <div class="card"><b>50+</b><span>Offres actives vérifiées avec contact direct</span></div>
+      <div class="card"><b>300 FCFA</b><span>Candidature stage avec CV et lettre adaptés</span></div>
+      <div class="card"><b>200 FCFA</b><span>Audit complet par le Jury ATS 7 juges</span></div>
+      <div class="card"><b>2 000 FCFA</b><span>Rapport de stage guidé, export PDF &amp; DOCX</span></div>
+    </div>
+  </div>
+  <div class="foot"><span>Paiement MTN MoMo &amp; Orange Money dès 500 FCFA</span><span>03</span></div>
+</div>
+<div class="slide s-soft">
+  <svg class="orb" viewBox="0 0 120 120"><g>${markPaths('#7C3AED', '#0F172A')}</g></svg>
+  <svg class="lk" viewBox="${LOCKUP_VIEWBOX}">${lockupBody('var(--c1)', 'var(--c2)', 'var(--t1)', 'var(--t2)')}</svg>
+  <div><span class="sticker" style="background:#7C3AED;color:#FFFFFF;display:inline-block;margin-bottom:36px">Passons à l’action</span><h2>Merci. Parlons de vos <em>étudiants</em>.</h2><p class="lead">Web : campus360b.site · Espace recruteurs : admin.campus360b.site · Douala, Cameroun</p></div>
+  <div class="foot"><span>Campus 360 · Ton parcours, à 360°</span><span>04</span></div>
+</div>
+</body></html>`;
+const slidesHtmlPath = path.join(dirs.slides, 'Campus360-Slides-16x9.html');
+fs.writeFileSync(slidesHtmlPath, slidesHtml);
+const slideCtx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+const slidePage = await slideCtx.newPage();
+await slidePage.goto('file:///' + slidesHtmlPath.replace(/\\/g, '/'), { waitUntil: 'networkidle' });
+await slidePage.evaluate(() => document.fonts.ready);
+await slidePage.pdf({ path: path.join(dirs.slides, 'Campus360-Slides-16x9.pdf'), width: '1920px', height: '1080px', printBackground: true, margin: { top: '0', bottom: '0', left: '0', right: '0' } });
+await slideCtx.close();
+
 await browser.close();
 
 console.log('Kit généré :', KIT);

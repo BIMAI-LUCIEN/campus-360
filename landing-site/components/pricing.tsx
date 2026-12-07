@@ -59,7 +59,7 @@ const plans = [
     name: "Pass Révision",
     icon: Zap,
     price: "200 FCFA",
-    description: "IA illimitée sur tous les PDF pendant 24 h",
+    description: "L'IA sur tous tes PDF pendant 24 h, jusqu'à 60 requêtes par jour",
     period: "1 000 FCFA les 7 jours",
     features: [
       "Résumés, fiches, quiz et questions sur chaque PDF",

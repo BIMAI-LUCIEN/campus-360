@@ -18,6 +18,7 @@ NOISE_PATTERNS = [
     r"je\s*cherche\s*un\s*(stage|emploi)", r"en\s*recherche\s*(active\s*)?de\s*stage",
     r"demande\s*de\s*rapport\s*de\s*stage", r"cherche\s*rapport\s*de\s*stage",
     r"nouvelle\s*aventure\s*commence",
+    r"comment\s+d[ée]poser\s+(sa|votre|une)\s+candidature\s+spontan[ée]e",
 ]
 # Public competitive exams are not offers.
 EXAM_PATTERNS = [
@@ -27,9 +28,23 @@ EXAM_PATTERNS = [
 # Paid trainings dressed up as offers.
 TRAINING_PATTERNS = [
     r"formation\s*(payante|en\s*\w+\s*avec\s*immersion)", r"frais\s*de\s*(formation|inscription)",
-    r"inscription\s*:\s*\d", r"co[uû]t\s*de\s*la\s*formation",
+    r"inscription\s*:\s*\d", r"co[uû]t\s*de\s*la\s*formation", r"\bregistration\s+fees?\b",
 ]
-FOREIGN_PATTERNS = [r"\bmadagascar\b", r"\bambositra\b", r"\bc[ôo]te\s*d'ivoire\b", r"\babidjan\b", r"\bdakar\b", r"\bs[ée]n[ée]gal\b"]
+FOREIGN_PATTERNS = [
+    r"\bmadagascar\b", r"\bambositra\b", r"\bc[ôo]te\s*d'ivoire\b", r"\babidjan\b", r"\bdakar\b", r"\bs[ée]n[ée]gal\b",
+    r"\bmalaysia\b", r"\bmalaisie\b", r"\bkuala\s*lumpur\b", r"\bbahasa\s+malaysia\b",
+    r"\bburkina\s*faso\b", r"\bouagadougou\b", r"\bsabtoana\b",
+    r"\bhauts[- ]de[- ]france\b", r"\bbilly[- ]berclau\b", r"\bdouvrin\b",
+]
+# Company directory / index pages on job boards (not an individual job posting).
+DIRECTORY_URL_PATTERNS = [
+    r"minajobs\.net/stages-emplois-a/",
+    r"minajobs\.net/entreprises/",
+]
+DIRECTORY_TITLE_PATTERNS = [
+    r"^offres?\s+d['’]emplois?\s+et\s+recrutement\s+chez\b",
+    r"\brecrute\s*:\s*offres?\s+d['’]emploi\b",
+]
 CONTACT_PATTERNS = [
     r"[\w.+-]+@[\w-]+\.[\w.]+", r"(\+?237)?\s*6[\d\s]{8,}", r"https?://", r"postuler", r"candidature",
     r"envoy(er|ez)\s*(votre\s*)?(cv|dossier)", r"whatsapp",
@@ -87,6 +102,8 @@ def filter_post(
     """has_contact: the collector already found a link, email or WhatsApp number for this post."""
     if is_video_source(source_url=source_url, platform=platform):
         return False, "source vidéo non vérifiable"
+    if (source_url and _matches(DIRECTORY_URL_PATTERNS, source_url)) or (title and _matches(DIRECTORY_TITLE_PATTERNS, title.strip())):
+        return False, "page annuaire d'entreprise (pas une offre individuelle)"
     today = today or date.today()
     # NFKC turns the decorative bold letters of social posts back into plain letters.
     full = unicodedata.normalize("NFKC", f"{title or ''}\n{text or ''}")

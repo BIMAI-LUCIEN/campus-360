@@ -6,7 +6,7 @@
 import { z } from 'zod';
 
 import type { StudyField } from './document-outlines';
-import { HTML_FORMAT_RULE, studentVoiceRules } from './writing-rules';
+import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, studentVoiceRules } from './writing-rules';
 
 export type InterviewQuestion = { id: string; question: string; hint: string };
 export type InterviewAnswers = Record<string, string>;
@@ -232,6 +232,7 @@ export const buildDraftMessages = (input: DraftPromptInput): { role: 'system' | 
     markGaps
       ? `- Pour chaque question sans réponse, et chaque fois que l'étudiant dit ne pas savoir, écris à l'endroit voulu un court repère entre crochets qui dit ce qu'il doit ajouter, par exemple [chiffre d'affaires 2025] ou [position de l'entreprise face à ses concurrents]. Ne comble jamais ces manques toi-même.`
       : `- S'il manque une information, n'en parle pas : ne remercie ou ne cite que les personnes nommées.`,
+    markGaps && !isDedication ? ACADEMIC_VISUALS_RULE : '',
     '',
     HTML_FORMAT_RULE,
   ]

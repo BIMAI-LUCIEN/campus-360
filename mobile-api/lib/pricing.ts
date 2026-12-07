@@ -43,7 +43,7 @@ export const OFFERS: readonly Offer[] = [
     priceCoins: 200,
     credits: 0,
     passHours: 24,
-    description: 'IA illimitée sur tous les PDF pendant 24 h.',
+    description: "L'IA sur tous tes PDF pendant 24 h, jusqu'à 60 requêtes par jour.",
   },
   {
     code: 'PASS_7J',
@@ -52,7 +52,7 @@ export const OFFERS: readonly Offer[] = [
     priceCoins: 1000,
     credits: 0,
     passHours: 7 * 24,
-    description: 'IA illimitée sur tous les PDF pendant 7 jours.',
+    description: "L'IA sur tous tes PDF pendant 7 jours, jusqu'à 60 requêtes par jour.",
   },
 ];
 

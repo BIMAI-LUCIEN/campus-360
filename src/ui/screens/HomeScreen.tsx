@@ -62,6 +62,12 @@ import {
 import { getRotatingJobBanner } from './StagesScreen';
 import { hasCustomFlyer } from '../AdaptiveOfferImage';
 import { analyzeJobMatch } from '../../features/stages/aiMatchEngine';
+import {
+  fetchAiRankMatches,
+  peekAiRankMatches,
+  profileMatchSignature,
+  type AiMatchResult,
+} from '../../features/stages/aiMatchApi';
 
 interface HomeScreenProps {
   studentProfile?: StudentProfile | null;
@@ -108,9 +114,31 @@ function HomeScreenBase({
   const carouselCardWidth = width < 500 ? Math.min(268, Math.max(222, Math.round(width * 0.68))) : 260;
 
   // Data already loaded in this session is shown at once when coming back to the tab.
-  const [jobs, setJobs] = useState<StageJob[]>(() => peekStageJobs({ userSkills: studentSkills }) ?? []);
+  const [jobs, setJobs] = useState<StageJob[]>(
+    () =>
+      peekStageJobs({
+        userSkills: studentSkills,
+        studentProfile: {
+          major: studentProfile?.faculty,
+          educationLevel: studentProfile?.level,
+          university: studentProfile?.university,
+          skills: studentSkills,
+        },
+      }) ?? [],
+  );
   const [_recentApp, setRecentApp] = useState<StageApplication | null>(() => peekStudentApplications()?.[0] ?? null);
-  const [loading, setLoading] = useState(() => peekStageJobs({ userSkills: studentSkills }) === null);
+  const [loading, setLoading] = useState(
+    () =>
+      peekStageJobs({
+        userSkills: studentSkills,
+        studentProfile: {
+          major: studentProfile?.faculty,
+          educationLevel: studentProfile?.level,
+          university: studentProfile?.university,
+          skills: studentSkills,
+        },
+      }) === null,
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [applyingJob, setApplyingJob] = useState<StageJob | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
@@ -132,23 +160,36 @@ function HomeScreenBase({
     return [];
   }, [studentSkills, studentProfile]);
 
-  const skillsKey = effectiveSkills.join('|');
+  const matchProfile = useMemo(
+    () => ({
+      major: studentProfile?.faculty || '',
+      educationLevel: studentProfile?.level || '',
+      university: studentProfile?.university || '',
+      skills: effectiveSkills,
+    }),
+    [studentProfile?.faculty, studentProfile?.level, studentProfile?.university, effectiveSkills],
+  );
+  const profileSig = profileMatchSignature(matchProfile);
+  const [aiMatches, setAiMatches] = useState<Record<string, AiMatchResult>>(
+    () => peekAiRankMatches(matchProfile) ?? {},
+  );
 
   const loadData = useCallback(async (force = false) => {
-    const cached = peekStageJobs({ userSkills: effectiveSkills });
+    const queryParams = { userSkills: effectiveSkills, studentProfile: matchProfile };
+    const cached = peekStageJobs(queryParams);
     const cachedApps = peekStudentApplications();
     if (cached) setJobs(cached);
     if (cachedApps && cachedApps.length > 0) setRecentApp(cachedApps[0]);
     setLoading(!cached);
 
-    if (!force && cached && isStageJobsCacheFresh({ userSkills: effectiveSkills }) && cachedApps !== null) {
+    if (!force && cached && isStageJobsCacheFresh(queryParams) && cachedApps !== null) {
       setRefreshing(false);
       return;
     }
 
     try {
       const [jobsRes, appsRes] = await Promise.allSettled([
-        fetchStageJobs({ userSkills: effectiveSkills, force }),
+        fetchStageJobs({ ...queryParams, force }),
         !force && cachedApps !== null ? Promise.resolve(cachedApps) : fetchStudentApplications(),
       ]);
 
@@ -164,34 +205,69 @@ function HomeScreenBase({
       setLoading(false);
       setRefreshing(false);
     }
-  }, [skillsKey]);
+  }, [profileSig]);
 
   useEffect(() => {
     void loadData(false);
   }, [loadData]);
 
+  useEffect(() => {
+    let active = true;
+    const cachedAi = peekAiRankMatches(matchProfile);
+    if (cachedAi) {
+      setAiMatches(cachedAi);
+      return;
+    }
+    setAiMatches({});
+    if (jobs.length === 0) return;
+    void fetchAiRankMatches(matchProfile).then((next) => {
+      if (active && Object.keys(next).length > 0) setAiMatches(next);
+    });
+    return () => { active = false; };
+  }, [profileSig, jobs.length]);
+
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     void loadData(true);
-  }, [loadData]);
+    void fetchAiRankMatches(matchProfile, true).then((next) => {
+      if (Object.keys(next).length > 0) setAiMatches(next);
+    });
+  }, [loadData, profileSig]);
 
-  // Same profile mapping as the Stages tab, so both screens show the same score.
-  const matchProfile = useMemo(
-    () => ({
-      major: studentProfile?.faculty || '',
-      educationLevel: studentProfile?.level || '',
-      skills: effectiveSkills,
-    }),
-    [studentProfile?.faculty, studentProfile?.level, effectiveSkills],
-  );
-  // Real match score per offer (same engine as the Stages tab), best first.
+  // Real match score per offer (strict deterministic baseline + AI semantic calibration), best first.
   const recommendedJobs = useMemo(() => {
     if (!jobs || jobs.length === 0) return [];
     return jobs
-      .map((job) => ({ ...job, matchScore: analyzeJobMatch(job, matchProfile).score }))
+      .map((job) => {
+        const ai = aiMatches[job.id];
+        if (ai) {
+          return {
+            ...job,
+            matchScore: ai.score,
+            matchHeadline: `${ai.verdict} (${ai.score}%)`,
+            matchReasons: ai.reasons.length > 0 ? ai.reasons : job.matchReasons,
+            matchingSkills: ai.matchedSkills.length > 0 ? ai.matchedSkills : job.matchingSkills,
+            matchMissingSkills: ai.missingSkills,
+            matchAdvice: ai.advice,
+            matchSource: ai.source,
+          };
+        }
+        const det = analyzeJobMatch(job, matchProfile);
+        return {
+          ...job,
+          matchScore: det.score,
+          matchHeadline: det.headline,
+          matchBadgeColor: det.badgeColor,
+          matchReasons: det.matchedPoints,
+          matchingSkills: det.keyStrengths,
+          matchMissingSkills: det.missingSkills,
+          matchAdvice: det.strategicAdvice,
+          matchSource: det.source,
+        };
+      })
       .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0))
       .slice(0, 6);
-  }, [jobs, matchProfile]);
+  }, [jobs, matchProfile, aiMatches]);
   const recoReason = studentProfile?.faculty
     ? `Classées selon ta filière : ${studentProfile.faculty}`
     : 'Classées selon ton profil et tes compétences';
@@ -364,7 +440,10 @@ function HomeScreenBase({
                         </View>
                         <View style={[styles.carouselFlyerMatchBadge, { backgroundColor: matchTone(job.matchScore ?? 0) }]}>
                           <Zap size={10} color={stitchColors.white} fill={stitchColors.white} />
-                          <Text style={styles.carouselMatchText}>{job.matchScore ?? 0}% de correspondance</Text>
+                          <Text style={styles.carouselMatchText}>
+                            {job.matchSource === 'ai' || job.matchSource === 'cache' ? 'IA · ' : ''}
+                            {job.matchScore ?? 0}% de correspondance
+                          </Text>
                         </View>
                       </View>
                       <View style={styles.carouselFlyerWrap}>
@@ -399,7 +478,10 @@ function HomeScreenBase({
                       )}
                       <View style={[styles.carouselMatchBadge, { backgroundColor: matchTone(job.matchScore ?? 0) }]}>
                         <Zap size={10} color={stitchColors.white} fill={stitchColors.white} />
-                        <Text style={styles.carouselMatchText}>{job.matchScore ?? 0}% de correspondance</Text>
+                        <Text style={styles.carouselMatchText}>
+                          {job.matchSource === 'ai' || job.matchSource === 'cache' ? 'IA · ' : ''}
+                          {job.matchScore ?? 0}% de correspondance
+                        </Text>
                       </View>
                     </View>
                   )}

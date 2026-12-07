@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Campus 360 Brandbook</title>
+<title>Campus 360 Brandbook · v2</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
@@ -26,152 +26,211 @@
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.55; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.5; }
   main { max-width: 1120px; margin: 0 auto; padding: 0 16px 96px; }
-  section { padding: 72px 0 0; }
-  .kicker { font: 600 12px/1 var(--sans); letter-spacing: 2px; text-transform: uppercase; color: var(--brand); margin: 0 0 12px; }
-  h1, h2, h3 { font-family: var(--display); margin: 0; }
-  h2 { font-size: clamp(28px, 4vw, 40px); font-weight: 700; letter-spacing: -1.2px; line-height: 1.1; margin-bottom: 12px; }
-  h3 { font-size: 20px; font-weight: 600; letter-spacing: -0.4px; margin-bottom: 8px; }
+  section { padding: 64px 0 0; }
+  .kicker { font: 600 12px/1 var(--sans); letter-spacing: 2px; text-transform: uppercase; color: var(--brand); margin: 0 0 10px; }
+  h1, h2, h3, h4 { font-family: var(--display); margin: 0; }
+  h2 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; letter-spacing: -1.2px; line-height: 1.1; margin-bottom: 10px; }
+  h3 { font-size: 18px; font-weight: 600; letter-spacing: -0.4px; margin-bottom: 8px; }
   em.s { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: 0; }
-  p.lead { color: var(--muted); max-width: 680px; margin: 0 0 32px; font-size: 17px; }
+  p.lead { color: var(--muted); max-width: 720px; margin: 0 0 24px; font-size: 16px; }
   .grid { display: grid; gap: 16px; }
   .g2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
   .g3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
-  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .g4 { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14px; }
+  .card p + p { margin-top: 8px; }
+  .card b.label { color: var(--text); font-weight: 600; }
   ul.clean { margin: 8px 0 0; padding: 0; list-style: none; }
-  ul.clean li { padding: 6px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  ul.clean li { padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--n700); }
   ul.clean li:first-child { border-top: 0; }
 
   /* Couverture */
-  .cover { position: relative; overflow: hidden; padding: 96px 0 72px; }
+  .cover { position: relative; overflow: hidden; padding: 88px 0 64px; }
   .cover .orbit-bg { position: absolute; right: -140px; top: -60px; width: 560px; height: 560px; opacity: 0.9; pointer-events: none; }
-  .cover h1 { font-size: clamp(44px, 8vw, 88px); font-weight: 700; letter-spacing: -3px; line-height: 0.98; max-width: 760px; position: relative; }
+  .cover h1 { font-size: clamp(44px, 8vw, 84px); font-weight: 700; letter-spacing: -3px; line-height: 0.98; max-width: 760px; position: relative; }
   .cover h1 .num { color: var(--brand); font-weight: 400; }
-  .cover p { position: relative; color: var(--muted); font-size: 18px; max-width: 520px; margin: 24px 0 0; }
-  .logo-line { display: flex; align-items: center; gap: 12px; margin-bottom: 48px; position: relative; }
-  .logo-line svg { width: 44px; height: 44px; flex: none; }
-  /* Logotype vectorisé (symbole #lockup généré par outils/generer-kit.mjs).
-     --c1/--c2 : monogramme ; --t1/--t2 : « Campus » / « 360 ». */
+  .cover p.sub { position: relative; color: var(--muted); font-size: 18px; max-width: 560px; margin: 22px 0 0; }
+  .cover-strip { position: relative; display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 12px; margin-top: 36px; max-width: 760px; }
+  .cover-shot { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); height: 220px; position: relative; background: var(--v50); }
+  .cover-shot img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+  .cover-shot .tag { position: absolute; left: 12px; bottom: 12px; background: rgba(15, 23, 42, 0.86); color: #fff; font: 600 12px/1 var(--sans); padding: 7px 11px; border-radius: 999px; }
+  .logo-line { display: flex; align-items: center; gap: 12px; margin-bottom: 44px; position: relative; }
   body { --c1: var(--v600); --c2: var(--n900); --t1: var(--n900); --t2: var(--v600); }
-  .lk { display: block; height: 34px; width: auto; aspect-ratio: var(--lk-ratio, 5.4); flex: none; }
+  .lk { display: block; height: 34px; width: auto; aspect-ratio: var(--lk-ratio, 6.3726); flex: none; }
 
-  /* Publics */
-  .aud { border-radius: 24px; padding: 28px; position: relative; overflow: hidden; }
+  /* Histoire & Valeurs */
+  .story-box { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; align-items: center; }
+  .essence-box { background: var(--v50); border: 1px solid var(--v200); border-radius: 20px; padding: 20px 24px; margin-top: 16px; }
+  .val-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .val-card h4 { font-size: 17px; font-weight: 700; margin-bottom: 8px; color: var(--v700); }
+  .val-card p { font-size: 13.5px; color: var(--n700); margin: 0; }
+  .val-card p + p { margin-top: 6px; color: var(--muted); }
+
+  /* Publics & Voix */
+  .aud { border-radius: 22px; padding: 22px; position: relative; overflow: hidden; }
   .aud.etu { background: var(--soleil-50); }
   .aud.emp { background: var(--corail-50); }
-  .aud h3 { font-size: 24px; }
-  .aud .quote { font-family: var(--display); font-size: 22px; font-weight: 600; letter-spacing: -0.6px; margin: 16px 0; line-height: 1.25; }
+  .aud.rec { background: var(--menthe-50); }
+  .aud .quote { font-family: var(--display); font-size: 20px; font-weight: 600; letter-spacing: -0.5px; margin: 14px 0 10px; line-height: 1.22; }
   .aud .quote em { font-family: var(--serif); font-weight: 400; font-style: italic; }
-  .aud p { color: var(--n700); margin: 0; }
-  .sticker { display: inline-block; font: 600 13px/1 var(--sans); padding: 8px 14px; border-radius: 999px; transform: rotate(-3deg); }
+  .aud p { color: var(--n700); margin: 0; font-size: 14px; }
+  .sticker { display: inline-block; font: 600 12px/1 var(--sans); padding: 7px 12px; border-radius: 999px; transform: rotate(-3deg); }
   .st-soleil { background: var(--soleil); color: var(--n900); }
   .st-corail { background: var(--corail); color: var(--n900); }
   .st-violet { background: var(--v600); color: #fff; }
   .st-menthe { background: var(--menthe); color: var(--n900); }
   .st-ink { background: var(--n900); color: #fff; }
 
-  .voice td, .voice th { text-align: left; padding: 12px 14px; border-top: 1px solid var(--line); vertical-align: top; font-size: 15px; }
-  .voice { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
-  .voice th { font: 600 12px/1.2 var(--sans); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); border-top: 0; background: var(--n50); }
+  .voice, .tbl { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .voice td, .voice th, .tbl td, .tbl th { text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); vertical-align: top; font-size: 13.5px; }
+  .voice th, .tbl th { font: 600 11px/1.2 var(--sans); letter-spacing: 1.4px; text-transform: uppercase; color: var(--muted); border-top: 0; background: var(--n50); }
   .yes { color: var(--menthe-ink); } .no { color: var(--corail-ink); }
+  .copy-sample { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .copy-sample .tag { font: 600 11px/1 var(--sans); letter-spacing: 1.2px; text-transform: uppercase; color: var(--v700); margin-bottom: 8px; }
+  .copy-sample blockquote { margin: 0; padding: 10px 12px; background: var(--n50); border-left: 3px solid var(--v600); border-radius: 8px; font-size: 13.5px; color: var(--n900); }
+
+  /* Architecture & Co-branding */
+  .pillar { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .pillar .badge { display: inline-block; font: 600 11px/1 var(--sans); padding: 5px 10px; border-radius: 999px; margin-bottom: 10px; }
+  .pillar h4 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .pillar .price { font: 600 13px/1.3 var(--sans); color: var(--v700); margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .cobrand { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; margin-top: 16px; }
+  .cobrand-lockup { display: flex; align-items: center; gap: 20px; padding: 16px 22px; background: var(--n50); border: 1px dashed var(--v300); border-radius: 16px; }
+  .cobrand-sep { width: 1px; height: 34px; background: var(--n300); }
+  .cobrand-partner { font: 700 15px/1.2 var(--display); color: var(--n700); padding: 6px 12px; border: 1px solid var(--n200); border-radius: 10px; background: var(--n0); }
 
   /* Logo */
-  .logo-tile { border-radius: 20px; min-height: 180px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 24px; }
-  .logo-tile svg { width: 40px; height: 40px; flex: none; }
-  .logo-tile .lk { height: 36px; width: auto; max-width: 100%; }
-  .logo-line .lk { height: 34px; width: auto; }
+  .logo-tile { border-radius: 18px; min-height: 128px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 18px; }
+  .logo-tile .lk { height: 32px; width: auto; max-width: 100%; }
   .t-light { background: var(--n0); border: 1px solid var(--line); }
   .t-soft { background: var(--v50); }
   .t-dark { background: var(--n900); --c1: var(--v400); --c2: #fff; --t1: #fff; --t2: var(--v400); }
   .t-violet { background: var(--v600); --c1: #fff; --c2: var(--v950); --t1: #fff; --t2: var(--v200); }
   .t-mono { background: var(--n0); border: 1px solid var(--line); --c1: var(--n900); --c2: var(--n900); --t2: var(--n900); }
-  .tile-cap { font-size: 13px; color: var(--muted); margin-top: 8px; }
-  .clear { position: relative; display: inline-flex; padding: 28px; border: 1.5px dashed var(--v300); border-radius: 8px; --c1: var(--v600); --c2: var(--n900); }
-  .clear svg { width: 112px; height: 112px; display: block; outline: 1px solid var(--v200); }
-  .sizes { display: flex; align-items: flex-end; gap: 24px; --c1: var(--v600); --c2: var(--n900); }
+  .tile-cap { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .clear { position: relative; display: inline-flex; padding: 22px; border: 1.5px dashed var(--v300); border-radius: 8px; --c1: var(--v600); --c2: var(--n900); }
+  .clear svg { width: 88px; height: 88px; display: block; outline: 1px solid var(--v200); }
+  .sizes { display: flex; align-items: flex-end; gap: 20px; --c1: var(--v600); --c2: var(--n900); }
   .sizes div { text-align: center; font-size: 12px; color: var(--muted); }
   .dont { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .dont .card { padding: 16px; text-align: center; }
-  .dont .card svg { width: 64px; height: 64px; --c1: var(--v600); --c2: var(--n900); }
-  .dont .card p { font-size: 13px; margin-top: 8px; }
+  .dont .card { padding: 14px; text-align: center; }
+  .dont .card svg { width: 54px; height: 54px; --c1: var(--v600); --c2: var(--n900); }
+  .dont .card p { font-size: 12.5px; margin-top: 6px; }
   .dont .x { color: var(--corail-ink); font-weight: 600; }
 
   /* Couleurs */
-  .ramp { display: grid; grid-template-columns: repeat(11, 1fr); border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
+  .ramp { display: grid; grid-template-columns: repeat(11, 1fr); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
   .ramp.n { grid-template-columns: repeat(9, 1fr); }
-  .ramp div { min-height: 96px; padding: 10px 8px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 11px; line-height: 1.3; }
+  .ramp div { min-height: 76px; padding: 8px 6px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 10.5px; line-height: 1.25; }
   .ramp b { font-weight: 600; }
   @media (max-width: 720px) { .ramp, .ramp.n { grid-template-columns: repeat(4, 1fr); } }
-  .swatch { border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
-  .swatch .big { height: 120px; padding: 16px; display: flex; align-items: flex-end; font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: -0.6px; }
-  .swatch .meta { padding: 14px 16px; font-size: 13px; color: var(--muted); }
+  .swatch { border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: var(--surface); }
+  .swatch .big { height: 76px; padding: 12px 14px; display: flex; align-items: flex-end; font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: -0.5px; }
+  .swatch .meta { padding: 12px 14px; font-size: 12.5px; color: var(--muted); }
   .swatch .meta b { color: var(--text); font-weight: 600; }
   .swatch .trio { display: flex; }
-  .swatch .trio span { flex: 1; height: 28px; }
-  .ratio { display: flex; height: 56px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  .swatch .trio span { flex: 1; height: 22px; }
+  .ratio { display: flex; height: 46px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
   .ratio div { display: flex; align-items: center; padding: 0 12px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; }
-  .pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .pair { border-radius: 14px; padding: 16px; font-weight: 600; }
-  .pair small { display: block; font-weight: 400; font-size: 12px; opacity: 0.8; margin-top: 4px; }
+  .pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .pair { border-radius: 12px; padding: 12px; font-weight: 600; font-size: 13.5px; }
+  .pair small { display: block; font-weight: 400; font-size: 11.5px; opacity: 0.82; margin-top: 2px; }
 
   /* Typo */
-  .spec { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; align-items: center; }
+  .spec { display: grid; grid-template-columns: 1fr 2.2fr; gap: 20px; align-items: center; padding: 18px 22px; }
   @media (max-width: 720px) { .spec { grid-template-columns: 1fr; } }
-  .spec .glyph { font-size: 120px; line-height: 1; }
-  .spec .name { font-size: 13px; color: var(--muted); margin-top: 8px; }
-  .scale { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
-  .scale td { padding: 14px 16px; border-top: 1px solid var(--line); vertical-align: middle; }
+  .spec .glyph { font-size: 96px; line-height: 1; }
+  .spec .name { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .scale { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .scale td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-align: middle; }
   .scale tr:first-child td { border-top: 0; }
-  .scale td:first-child { width: 160px; font-size: 12px; color: var(--muted); }
+  .scale td:first-child { width: 130px; font-size: 12px; color: var(--muted); }
   .scale td:last-child { width: 220px; font-size: 12px; color: var(--muted); text-align: right; }
-  @media (max-width: 720px) { .scale td:last-child { display: none; } .scale td:first-child { width: 90px; } }
 
-  /* Éléments graphiques */
-  .motif { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 24px; text-align: center; }
-  .motif svg { width: 100%; max-width: 200px; height: 140px; }
-  .motif p { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  /* Éléments graphiques & Iconographie */
+  .motif { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; text-align: center; }
+  .motif svg { width: 100%; max-width: 180px; height: 112px; }
+  .motif p { font-size: 12.5px; color: var(--muted); margin: 6px 0 0; }
+  .icon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 10px; margin-top: 16px; }
+  .icon-cell { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 10px; text-align: center; }
+  .icon-cell svg { width: 32px; height: 32px; display: block; margin: 0 auto 8px; }
+  .icon-cell span { font-size: 12px; font-weight: 500; color: var(--n700); display: block; }
+
+  /* Photo & Compositing */
+  .photo-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+  .photo-frame { position: relative; height: 220px; overflow: hidden; background: var(--n100); }
+  .photo-frame img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+  .photo-frame .orbit-mask { position: absolute; right: -45px; top: -45px; width: 160px; height: 160px; pointer-events: none; }
+  .photo-frame .safe-zone { position: absolute; left: 14px; top: 14px; bottom: 14px; width: 42%; background: rgba(15, 23, 42, 0.72); border: 1px dashed #A78BFA; border-radius: 14px; padding: 12px; color: #fff; display: flex; flex-direction: column; justify-content: space-between; }
+  .photo-frame .safe-zone b { font: 700 15px/1.15 var(--display); }
+  .photo-frame .safe-zone span { font-size: 11px; color: var(--v200); }
+  .photo-cap { padding: 14px 16px; }
+  .photo-cap h4 { font-size: 15px; margin-bottom: 4px; }
+  .photo-cap p { font-size: 13px; color: var(--muted); margin: 0; }
+  .layers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
+  .layer { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .layer b { display: block; font: 700 12px/1 var(--sans); color: var(--v700); margin-bottom: 4px; }
+  .layer span { font-size: 12.5px; color: var(--n700); }
 
   /* Applications */
-  .offer { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; max-width: 380px; }
-  .offer .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-  .offer .co { width: 44px; height: 44px; border-radius: 12px; background: var(--v100); color: var(--v700); display: grid; place-items: center; font: 700 16px var(--display); }
-  .offer h4 { font: 600 19px/1.25 var(--display); letter-spacing: -0.4px; margin: 0 0 4px; }
-  .offer .where { color: var(--muted); font-size: 14px; margin-bottom: 14px; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
-  .chip { font-size: 12px; font-weight: 500; padding: 6px 10px; border-radius: 999px; background: var(--n100); color: var(--n700); }
+  .offer { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .offer .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .offer .co { width: 40px; height: 40px; border-radius: 12px; background: var(--v100); color: var(--v700); display: grid; place-items: center; font: 700 15px var(--display); }
+  .offer h4 { font: 600 17px/1.25 var(--display); letter-spacing: -0.4px; margin: 0 0 4px; }
+  .offer .where { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .chip { font-size: 11.5px; font-weight: 500; padding: 5px 9px; border-radius: 999px; background: var(--n100); color: var(--n700); }
   .chip.ok { background: var(--menthe-50); color: var(--menthe-ink); }
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 600 15px var(--sans); border-radius: 14px; padding: 14px 20px; border: 0; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 600 14px var(--sans); border-radius: 12px; padding: 11px 16px; border: 0; }
   .btn.p { background: var(--v600); color: #fff; }
   .btn.s { background: var(--v50); color: var(--v700); }
   .btn.g { background: transparent; color: var(--n900); border: 1px solid var(--n200); }
   .btn.w { width: 100%; }
-  .post { aspect-ratio: 1; max-width: 380px; border-radius: 20px; overflow: hidden; position: relative; padding: 28px; display: flex; flex-direction: column; justify-content: space-between; }
-  .post.a { background: var(--v600); color: #fff; --c1: #fff; --c2: var(--v950); }
+  .post { aspect-ratio: 1; border-radius: 18px; overflow: hidden; position: relative; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; }
+  .post.a { background: var(--v600); color: #fff; --c1: #fff; --c2: var(--v950); --t1: #fff; --t2: var(--v200); }
   .post.b { background: var(--soleil-50); color: var(--n900); --c1: var(--v600); --c2: var(--n900); }
-  .post .orb { position: absolute; right: -60px; bottom: -60px; width: 260px; height: 260px; opacity: 0.25; }
-  .post.b .orb { opacity: 1; }
-  .post .t { font: 700 34px/1.05 var(--display); letter-spacing: -1.2px; position: relative; }
+  .post.c { background: var(--menthe-50); color: var(--n900); --c1: var(--v600); --c2: var(--n900); }
+  .post .orb { position: absolute; right: -55px; bottom: -55px; width: 220px; height: 220px; opacity: 0.25; }
+  .post.b .orb, .post.c .orb { opacity: 0.9; }
+  .post .t { font: 700 28px/1.05 var(--display); letter-spacing: -1px; position: relative; }
   .post .t em { font-family: var(--serif); font-weight: 400; }
   .post .brand { display: flex; align-items: center; gap: 8px; position: relative; }
-  .post .brand svg { width: 26px; height: 26px; flex: none; }
-  .post .brand .lk { height: 22px; width: auto; }
-  .post.a { --t1: #fff; --t2: var(--v200); }
-  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 40px; position: relative; }
-  .toc a { color: var(--n700); text-decoration: none; font-size: 14px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
+  .post .brand .lk { height: 20px; width: auto; }
+
+  /* Corporate : Slides 16:9 & Papeterie */
+  .slide-mock { aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); padding: 20px 22px; display: flex; flex-direction: column; justify-content: space-between; position: relative; }
+  .slide-mock.s-cover { background: var(--v600); color: #fff; --c1: #fff; --c2: var(--v950); --t1: #fff; --t2: var(--v200); }
+  .slide-mock.s-sec { background: var(--n900); color: #fff; --c1: var(--v400); --c2: #fff; --t1: #fff; --t2: var(--v400); }
+  .slide-mock.s-data { background: var(--n0); color: var(--n900); }
+  .slide-mock.s-end { background: var(--v50); color: var(--n900); }
+  .slide-mock .lk { height: 18px; }
+  .slide-mock h4 { font-size: 20px; line-height: 1.12; letter-spacing: -0.6px; }
+  .slide-mock p { font-size: 12px; margin: 0; opacity: 0.85; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat-pill { background: var(--n50); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+  .stat-pill b { display: block; font: 700 16px/1.1 var(--display); color: var(--v700); }
+  .stat-pill span { font-size: 10.5px; color: var(--muted); }
+  .biz-card { aspect-ratio: 85 / 55; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid var(--line); }
+  .biz-card.front { background: var(--v600); color: #fff; align-items: center; justify-content: center; gap: 10px; --c1: #fff; --c2: var(--v950); }
+  .biz-card.back { background: var(--n0); color: var(--n900); }
+  .biz-card .lk { height: 22px; }
+
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 32px; position: relative; }
+  .toc a { color: var(--n700); text-decoration: none; font-size: 13.5px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); }
   .toc a:hover { border-color: var(--v300); color: var(--v700); }
-  footer { margin-top: 96px; color: var(--muted); font-size: 13px; }
+  footer { margin-top: 72px; color: var(--muted); font-size: 13px; }
 
   /* Export PDF : une section par page, rien de coupé */
   @media print {
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    main { padding: 64px 80px; max-width: none; }
+    main { padding: 48px 68px; max-width: none; }
     .toc { display: none; }
-    .cover { min-height: 1650px; padding-top: 240px; }
-    /* Chaque section ouvre une page : la marge haute du haut de page vient d'ici */
-    section { break-before: page; padding-top: 120px; }
-    .card, .aud, .swatch, .motif, .logo-tile, .offer, .post, .ramp, .pairs, .voice, .scale, .ratio, .dont, h3 { break-inside: avoid; }
+    .cover { min-height: 1680px; padding-top: 170px; }
+    section { break-before: page; padding-top: 76px; }
+    .card, .aud, .swatch, .motif, .logo-tile, .offer, .post, .ramp, .pairs, .voice, .tbl, .scale, .ratio, .dont, .story-box, .essence-box, .val-card, .pillar, .cobrand, .photo-card, .slide-mock, .biz-card, .icon-grid, .layers, h3 { break-inside: avoid; }
     h3 { break-after: avoid; }
   }
 </style>
@@ -212,57 +271,183 @@
       <circle cx="66" cy="66" r="7" fill="#FF7A59"/>
     </svg>
     <div class="logo-line"><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div>
-    <p class="kicker">Brandbook · v1 · octobre 2026</p>
+    <p class="kicker">Brandbook · v2 · novembre 2026</p>
     <h1>Ton <em class="s">parcours</em>, à <span class="num">360°</span>.</h1>
-    <p>Un univers raffiné, minimaliste et ludique, pour les étudiants et pour celles et ceux qui cherchent leur emploi.</p>
+    <p class="sub">Système complet de marque, de voix, de compositing et de supports pour les étudiants, les jeunes diplômés et les recruteurs au Cameroun et en Afrique centrale.</p>
+    <div class="cover-strip">
+      <div class="cover-shot"><img src="photos/etudiante-violet.jpg" alt="Étudiante avec ordinateur portable"><span class="tag">Étudiants · Stages &amp; Rapports</span></div>
+      <div class="cover-shot"><img src="photos/etudiante-campus.jpg" alt="Jeune diplômée sur le campus"><span class="tag">Emploi · Kit CV</span></div>
+      <div class="cover-shot"><img src="photos/campus-moderne.jpg" alt="Campus universitaire moderne"><span class="tag">Campus &amp; Écoles</span></div>
+    </div>
     <nav class="toc">
-      <a href="#plateforme">Plateforme</a><a href="#logo-s">Logo</a><a href="#couleurs">Couleurs</a>
-      <a href="#typo">Typographie</a><a href="#elements">Éléments graphiques</a><a href="#applications">Applications</a>
+      <a href="#identite">01 Identité</a><a href="#voix">02 Publics &amp; Voix</a><a href="#architecture">03 Architecture</a>
+      <a href="#logo-s">04 Logo</a><a href="#couleurs">05 Couleurs</a><a href="#typo">06 Typographie</a>
+      <a href="#elements">07 Graphisme</a><a href="#photo">08 Photo &amp; Compositing</a><a href="#applications">09 Applications</a><a href="#corporate">10 Corporate</a>
     </nav>
   </header>
 
-  <!-- 1. Plateforme -->
-  <section id="plateforme">
-    <p class="kicker">01 · Plateforme de marque</p>
-    <h2>Du campus à l'emploi, <em class="s">tout le parcours</em>.</h2>
-    <p class="lead">Campus 360 accompagne chaque étape : apprendre, postuler, décrocher. Le logo raconte ces trois étapes, et toute la marque en découle.</p>
+  <!-- 1. Identité, Histoire & Valeurs -->
+  <section id="identite">
+    <p class="kicker">01 · Identité, Histoire &amp; Valeurs</p>
+    <h2>Du campus à l'emploi, <em class="s">sans détour</em>.</h2>
+    <p class="lead">Campus 360 accompagne l'étudiant sur toute la ligne : réviser ses cours, rédiger un dossier normé, postuler à des offres vérifiées.</p>
 
-    <div class="grid g3">
-      <div class="card"><h3>Raffiné</h3><p>Beaucoup de blanc, une typographie soignée, un seul violet. On fait moins, mais mieux.</p></div>
-      <div class="card"><h3>Minimaliste</h3><p>Une idée par écran, une action principale. Rien qui ne serve pas l'utilisateur.</p></div>
-      <div class="card"><h3>Ludique</h3><p>Des pastilles inclinées, des touches de soleil et de corail, des mots en italique. Le jeu se glisse dans les détails, jamais dans le bruit.</p></div>
+    <div class="story-box">
+      <div>
+        <h3>Notre histoire · née à Douala</h3>
+        <p style="font-size:14px;color:var(--n700);margin:0">Au Cameroun et en Afrique centrale, trouver un vrai stage ou préparer un mémoire conforme aux normes universitaires prend souvent des semaines d'attente et de fausses pistes. Né à Douala, Campus 360 rassemble dans une seule application mobile légère les offres contrôlées par notre équipe, un atelier de rédaction académique et un studio CV calibré sur les attentes des recruteurs locaux.</p>
+      </div>
+      <div class="grid" style="gap:10px">
+        <div style="background:var(--n50);border-radius:14px;padding:14px"><b style="font-size:13px;color:var(--v700);display:block;margin-bottom:4px">VISION</b><span style="font-size:13.5px;color:var(--n900)">Devenir le compagnon quotidien de chaque étudiant d'Afrique francophone, des bancs de l'université au premier contrat.</span></div>
+        <div style="background:var(--n50);border-radius:14px;padding:14px"><b style="font-size:13px;color:var(--v700);display:block;margin-bottom:4px">MISSION</b><span style="font-size:13.5px;color:var(--n900)">Offrir à l'acte, sans abonnement forcé et via Mobile Money, des opportunités vérifiées et des outils IA fiables.</span></div>
+      </div>
     </div>
 
-    <h3 style="margin-top:40px">Deux publics, une même orbite</h3>
-    <p class="lead" style="margin-bottom:16px">Le violet ne change jamais. Chaque public a son accent : il permet de parler à l'un ou à l'autre sans créer deux marques.</p>
+    <div class="essence-box">
+      <div class="grid g2">
+        <div>
+          <h3>Bénéfice émotionnel</h3>
+          <p style="font-size:14px;color:var(--n700);margin:0">La fierté d'envoyer un dossier propre et structuré, et la sérénité de postuler à une offre dont le contact répond vraiment.</p>
+        </div>
+        <div>
+          <h3>Bénéfice rationnel</h3>
+          <p style="font-size:14px;color:var(--n700);margin:0">Plus de 50 offres vérifiées actives, candidature directe sur WhatsApp, CV préparé en 10 minutes avec revue Jury ATS à 7 critères, export PDF/DOCX prêt à imprimer.</p>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:24px">Nos 4 valeurs</h3>
     <div class="grid g2">
+      <div class="val-card">
+        <h4>01 · Véracité terrain</h4>
+        <p><b>Ce que ça veut dire :</b> Zéro fausse offre, zéro promesse gonflée. Chaque annonce publiée comporte un contact ou un lien contrôlé.</p>
+        <p><b>Comment on l'applique :</b> Les offres douteuses ou expirées sont retirées du catalogue avant d'arriver sur l'écran de l'étudiant.</p>
+      </div>
+      <div class="val-card">
+        <h4>02 · Clarté radicale</h4>
+        <p><b>Ce que ça veut dire :</b> Une idée par écran, une action principale visible, un français direct sans jargon administratif.</p>
+        <p><b>Comment on l'applique :</b> Beaucoup de blanc, un seul bouton violet plein par écran, des tarifs affichés en francs CFA nets.</p>
+      </div>
+      <div class="val-card">
+        <h4>03 · Accessibilité locale</h4>
+        <p><b>Ce que ça veut dire :</b> Chacun paie uniquement ce qu'il utilise, quand il en a besoin, par MTN MoMo ou Orange Money dès 500 FCFA.</p>
+        <p><b>Comment on l'applique :</b> Pas d'abonnement récurrent obligatoire, lecture gratuite du catalogue PDF et application rapide sur Android d'entrée de gamme.</p>
+      </div>
+      <div class="val-card">
+        <h4>04 · Élan &amp; Fierté</h4>
+        <p><b>Ce que ça veut dire :</b> Donner aux étudiants de nos campus des livrables dignes des meilleurs cabinets, sans perdre leur authenticité.</p>
+        <p><b>Comment on l'applique :</b> Le logo en orbite symbolise trois étapes qui montent : apprendre, postuler, décrocher.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Publics, Ton & Copywriting -->
+  <section id="voix">
+    <p class="kicker">02 · Publics, Ton &amp; Copywriting</p>
+    <h2>Trois publics, <em class="s">une même orbite</em>.</h2>
+    <p class="lead">Le violet porte toute la marque. Chaque public garde son accent couleur et son registre de langue pour toucher juste sans diviser l'identité.</p>
+
+    <div class="grid g3">
       <div class="aud etu">
         <span class="sticker st-soleil">Étudiants · public principal</span>
         <div class="quote">Ton <em>premier</em> stage commence ici.</div>
-        <p>18–25 ans, mobile, en licence ou master. Ils veulent un stage, des cours fiables et un coup de main pour leur CV. Accent : <b>Soleil</b>, l'énergie du début.</p>
+        <p>18–25 ans (BTS, DUT, Licence, Master). Besoin de cours fiables, d'un rapport de stage ou mémoire normé et d'un premier stage. Accent : <b>Soleil</b> · Tutoiement direct.</p>
       </div>
       <div class="aud emp">
         <span class="sticker st-corail">En recherche d'emploi</span>
         <div class="quote">Remets ton parcours <em>en mouvement</em>.</div>
-        <p>Jeunes diplômés et personnes sans emploi qui veulent rebondir. Ils ont besoin d'offres vérifiées et de confiance. Accent : <b>Corail</b>, la chaleur et l'élan.</p>
+        <p>Jeunes diplômés et actifs en transition. Besoin d'offres vérifiées, d'un CV passé au Jury ATS et d'un kit pour postuler vite. Accent : <b>Corail</b> · Tutoiement bienveillant.</p>
+      </div>
+      <div class="aud rec">
+        <span class="sticker st-menthe">Recruteurs &amp; Écoles</span>
+        <div class="quote">Des candidats <em>prêts</em> sur WhatsApp.</div>
+        <p>PME locales, cabinets RH, universités et instituts. Besoin de profils qualifiés et de dossiers lisibles. Accent : <b>Menthe</b> · Vouvoiement professionnel.</p>
       </div>
     </div>
 
-    <h3 style="margin-top:40px">Ton de voix</h3>
+    <h3 style="margin-top:24px">Ton de voix · Règles d'écriture</h3>
     <table class="voice">
       <tr><th>On dit</th><th>On évite</th></tr>
-      <tr><td class="yes">Tu, ton parcours, ton prochain pas</td><td class="no">Vous, l'utilisateur, le candidat</td></tr>
-      <tr><td class="yes">« En recherche d'emploi », « entre deux postes »</td><td class="no">« Chômeur », « sans emploi » dans les titres</td></tr>
-      <tr><td class="yes">Des phrases courtes, un verbe d'action</td><td class="no">Le jargon RH, les promesses vagues (« boostez votre carrière »)</td></tr>
-      <tr><td class="yes">Un clin d'œil de temps en temps (« Encore un tour et c'est bon »)</td><td class="no">Des emojis à chaque phrase, des blagues sur la galère</td></tr>
+      <tr><td class="yes">Tu, ton parcours, ton prochain stage (côté étudiants/candidats)</td><td class="no">Vous (côté étudiant), l'utilisateur, le candidat générique</td></tr>
+      <tr><td class="yes">Vous, vos équipes, vos offres (côté recruteurs/écoles)</td><td class="no">Tutoyer un DRH ou un chef d'établissement</td></tr>
+      <tr><td class="yes">« En recherche d'emploi », « entre deux postes »</td><td class="no">« Chômeur », « sans emploi » dans les titres et visuels</td></tr>
+      <tr><td class="yes">Montants nets en FCFA sans centimes (« 300 FCFA », « dès 500 FCFA »)</td><td class="no">« 300.00 XAF », prix flous, promesses de gratuité totale</td></tr>
+      <tr><td class="yes">Des phrases courtes, un verbe d'action concret</td><td class="no">Jargon IA/RH (« catalyser votre employabilité », « solution révolutionnaire »)</td></tr>
     </table>
+
+    <h3 style="margin-top:22px">Copywriting prêt à l'emploi</h3>
+    <div class="grid g3">
+      <div class="copy-sample">
+        <div class="tag">Post Social · Étudiants</div>
+        <blockquote><b>Titre :</b> Ton rapport de stage fini ce soir.<br>Plan gratuit dans l'app, rédaction guidée et export PDF/DOCX prêt à imprimer. Recharge à partir de 500 FCFA par MoMo ou OM.</blockquote>
+      </div>
+      <div class="copy-sample">
+        <div class="tag">Annonce Pub · Emploi</div>
+        <blockquote><b>Accroche :</b> 50+ offres vérifiées au Cameroun.<br>Prépare ton CV en 10 min, fais-le noter par le Jury ATS (200 FCFA) et envoie ta candidature directement sur WhatsApp.</blockquote>
+      </div>
+      <div class="copy-sample">
+        <div class="tag">Règles de CTA (Call-to-Action)</div>
+        <p style="font-size:13px;color:var(--n700);margin:0 0 8px">Toujours : <b>Verbe d'action + bénéfice ou canal</b>.</p>
+        <ul class="clean">
+          <li>✓ Postuler sur WhatsApp</li>
+          <li>✓ Télécharger l'app sur campus360b.site</li>
+          <li>✓ Tester mon CV au Jury (200 FCFA)</li>
+        </ul>
+      </div>
+    </div>
   </section>
 
-  <!-- 2. Logo -->
+  <!-- 3. Architecture de marque & Co-branding -->
+  <section id="architecture">
+    <p class="kicker">03 · Architecture &amp; Co-branding</p>
+    <h2>Quatre piliers sous <em class="s">un seul nom</em>.</h2>
+    <p class="lead">Campus 360 est la marque mère. Ses 4 lignes produits gardent le monogramme Orbite et le violet ; seul le libellé d'activité les distingue.</p>
+
+    <div class="grid g2">
+      <div class="pillar">
+        <span class="badge st-soleil">Stages &amp; Emplois</span>
+        <h4>Campus 360 Stages</h4>
+        <p>Offres de stages et d'emplois vérifiées au Cameroun, candidature WhatsApp/Email en 1 clic et Kit complet pour les offres à lien externe.</p>
+        <div class="price">300 FCFA (non rémunéré) · 500 FCFA (rémunéré/emploi) · Packs 1 000 FCFA (5 crédits) &amp; 2 000 FCFA (12 crédits)</div>
+      </div>
+      <div class="pillar">
+        <span class="badge st-corail">Candidature assistée</span>
+        <h4>Campus 360 Studio CV &amp; Jury</h4>
+        <p>Rédaction guidée du CV en 5–10 minutes, templates ATS &amp; Prestige, et audit complet par un jury de 7 recruteurs avec correction incluse.</p>
+        <div class="price">CV inclus dans la candidature · Revue Jury + réécriture : 200 FCFA</div>
+      </div>
+      <div class="pillar">
+        <span class="badge st-violet">Rédaction académique</span>
+        <h4>Campus 360 Mémoires</h4>
+        <p>Cadrage du plan, rédaction chapitre par chapitre avec bibliographie et schémas vectoriels SVG, export PDF et DOCX prêts à soutenir.</p>
+        <div class="price">Plan gratuit · Rapport de stage : 2 000 FCFA · Mémoire : 4 000 FCFA ou 1 000 FCFA/chapitre</div>
+      </div>
+      <div class="pillar">
+        <span class="badge st-menthe">Ressources PDF</span>
+        <h4>Campus 360 Bibliothèque</h4>
+        <p>Cours, TD, épreuves et annales en lecture libre, assistant IA de révision sur les documents et récompense aux étudiants contributeurs.</p>
+        <div class="price">Lecture gratuite · 3 actions IA/jour offertes · Pass 200 FCFA/24h ou 1 000 FCFA/7j · +50 coins / PDF publié</div>
+      </div>
+    </div>
+
+    <div class="cobrand">
+      <div style="flex:1;min-width:260px">
+        <h3>Co-branding partenaires (écoles, IUT, entreprises)</h3>
+        <p style="font-size:14px;color:var(--n700);margin:0">Sur les affiches d'événements campus, salons ou conventions avec des entreprises locales, les deux logos restent à la même hauteur optique, séparés par un filet vertical Neutre 300 (<code>1 px</code> / <code>0,3 pt</code>) et un espace de chaque côté égal à la moitié du monogramme.</p>
+      </div>
+      <div class="cobrand-lockup">
+        <svg class="lk" style="height:28px" role="img" aria-label="Campus 360"><use href="#lockup"/></svg>
+        <span class="cobrand-sep" aria-hidden="true"></span>
+        <span class="cobrand-partner">Partenaire · IUT / Entreprise</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Logo -->
   <section id="logo-s">
-    <p class="kicker">02 · Logo</p>
+    <p class="kicker">04 · Logo</p>
     <h2>L'orbite en <em class="s">trois étapes</em>.</h2>
-    <p class="lead">Trois segments de plus en plus intenses (apprendre, postuler, décrocher) tournent autour de l'étudiant et finissent en flèche montante. Le logo se pose toujours directement sur le fond, jamais dans une forme.</p>
+    <p class="lead">Trois segments de plus en plus intenses (apprendre, postuler, décrocher) tournent autour de l'étudiant et finissent en flèche montante. Le logo se pose toujours directement sur le fond, jamais enfermé dans une forme.</p>
 
     <div class="grid g3">
       <div><div class="logo-tile t-light"><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div><div class="tile-cap">Principal · sur blanc</div></div>
@@ -270,42 +455,51 @@
       <div><div class="logo-tile t-dark"><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div><div class="tile-cap">Sur Ink · violet éclairci</div></div>
       <div><div class="logo-tile t-violet"><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div><div class="tile-cap">Sur violet · version blanche</div></div>
       <div><div class="logo-tile t-mono"><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div><div class="tile-cap">Monochrome · tampon, impression 1 couleur</div></div>
-      <div><div class="logo-tile t-light"><svg style="width:96px;height:96px"><use href="#logo"/></svg></div><div class="tile-cap">Monogramme seul · avatar, icône, favicon</div></div>
+      <div><div class="logo-tile t-light"><svg style="width:76px;height:76px"><use href="#logo"/></svg></div><div class="tile-cap">Monogramme seul · avatar, icône, favicon</div></div>
     </div>
 
-    <div class="grid g2" style="margin-top:24px">
+    <div class="grid g3" style="margin-top:18px;align-items:stretch">
       <div class="card">
         <h3>Zone de protection</h3>
-        <p style="margin-bottom:16px">Laisser autour du monogramme un espace égal au quart de sa largeur.</p>
+        <p style="margin-bottom:12px">Laisser autour du monogramme un espace libre égal à ¼ de sa largeur.</p>
         <div class="clear"><svg><use href="#logo"/></svg></div>
       </div>
       <div class="card">
         <h3>Tailles minimales</h3>
-        <p style="margin-bottom:16px">Monogramme : 20 px à l'écran, 6 mm à l'impression. Logotype complet : 96 px de large.</p>
+        <p style="margin-bottom:12px">Monogramme : 20 px écran / 6 mm print. Logotype : 96 px de large min.</p>
         <div class="sizes">
-          <div><svg width="64" height="64"><use href="#logo"/></svg><br>64</div>
-          <div><svg width="40" height="40"><use href="#logo"/></svg><br>40</div>
-          <div><svg width="28" height="28"><use href="#logo"/></svg><br>28</div>
+          <div><svg width="56" height="56"><use href="#logo"/></svg><br>56</div>
+          <div><svg width="36" height="36"><use href="#logo"/></svg><br>36</div>
+          <div><svg width="24" height="24"><use href="#logo"/></svg><br>24</div>
           <div><svg width="20" height="20"><use href="#logo"/></svg><br>20</div>
         </div>
       </div>
+      <div class="card">
+        <h3>Positionnement Print</h3>
+        <table class="tbl" style="margin-top:8px">
+          <tr><th>Format</th><th>Marge bord</th><th>Hauteur logo</th></tr>
+          <tr><td>A4 (210 mm)</td><td>12 mm</td><td>10 mm</td></tr>
+          <tr><td>A5 (148 mm)</td><td>9 mm</td><td>7,5 mm</td></tr>
+          <tr><td>A6 (105 mm)</td><td>6 mm</td><td>5,5 mm</td></tr>
+        </table>
+      </div>
     </div>
 
-    <h3 style="margin-top:32px">À ne pas faire</h3>
+    <h3 style="margin-top:20px">À ne pas faire</h3>
     <div class="dont">
       <div class="card"><svg style="transform:scaleX(1.5)"><use href="#logo"/></svg><p><span class="x">✕</span> Déformer</p></div>
       <div class="card"><svg style="--c1:#FF7A59"><use href="#logo"/></svg><p><span class="x">✕</span> Changer la couleur</p></div>
-      <div class="card"><svg style="background:var(--v600);border-radius:16px;padding:6px;--c1:#fff"><use href="#logo"/></svg><p><span class="x">✕</span> Enfermer dans une forme</p></div>
+      <div class="card"><svg style="background:var(--v600);border-radius:14px;padding:6px;--c1:#fff"><use href="#logo"/></svg><p><span class="x">✕</span> Enfermer dans un bloc</p></div>
       <div class="card"><svg style="filter:drop-shadow(0 6px 6px rgba(0,0,0,.35))"><use href="#logo"/></svg><p><span class="x">✕</span> Ajouter une ombre</p></div>
       <div class="card"><svg style="transform:rotate(90deg)"><use href="#logo"/></svg><p><span class="x">✕</span> Pivoter</p></div>
     </div>
   </section>
 
-  <!-- 3. Couleurs -->
+  <!-- 5. Couleurs Écran & Print -->
   <section id="couleurs">
-    <p class="kicker">03 · Couleurs</p>
+    <p class="kicker">05 · Couleurs Écran &amp; Impression</p>
     <h2>Un violet, des neutres, <em class="s">trois</em> touches de jeu.</h2>
-    <p class="lead">Le violet porte la marque. Les neutres font respirer. Soleil, Corail et Menthe apportent le côté ludique, en petites doses.</p>
+    <p class="lead">Le violet porte la marque. Les neutres font respirer. Soleil, Corail et Menthe apportent le jeu, avec équivalents CMJN vérifiés pour les imprimeurs.</p>
 
     <h3>Violet · couleur de marque</h3>
     <div class="ramp">
@@ -321,9 +515,8 @@
       <div style="background:#4C1D95;color:#fff"><b>900</b>#4C1D95</div>
       <div style="background:#2E1065;color:#fff"><b>950</b>#2E1065</div>
     </div>
-    <p class="tile-cap">★ Violet 600 = couleur de marque, celle des boutons et du logo. 50–100 pour les fonds, 700 pour le texte violet sur fond clair, 400 pour le violet sur fond sombre.</p>
 
-    <h3 style="margin-top:32px">Neutres · Ink et Paper</h3>
+    <h3 style="margin-top:20px">Neutres · Ink et Paper</h3>
     <div class="ramp n">
       <div style="background:#FFFFFF"><b>Paper</b>#FFFFFF</div>
       <div style="background:#F8FAFC"><b>50</b>#F8FAFC</div>
@@ -335,123 +528,179 @@
       <div style="background:#334155;color:#fff"><b>700</b>#334155</div>
       <div style="background:#0F172A;color:#fff"><b>Ink</b>#0F172A</div>
     </div>
-    <p class="tile-cap">Ink pour le texte, 500 pour le texte secondaire, 200 pour les bordures, 50 pour les fonds de page.</p>
 
-    <h3 style="margin-top:32px">Accents ludiques</h3>
+    <h3 style="margin-top:20px">Accents ludiques</h3>
     <div class="grid g3">
       <div class="swatch">
         <div class="big" style="background:#FFD43B;color:#0F172A">Soleil</div>
         <div class="trio"><span style="background:#FFF8DB"></span><span style="background:#FFD43B"></span><span style="background:#7A5600"></span></div>
-        <div class="meta"><b>#FFD43B</b> · fond #FFF8DB · texte #7A5600<br>Public étudiant, nouveautés, pastilles « Nouveau ». Jamais pour du texte sur blanc.</div>
+        <div class="meta"><b>#FFD43B</b> · fond #FFF8DB · texte #7A5600<br>Étudiants, « Nouveau ». Jamais en texte sur blanc.</div>
       </div>
       <div class="swatch">
         <div class="big" style="background:#FF7A59;color:#0F172A">Corail</div>
         <div class="trio"><span style="background:#FFF0EB"></span><span style="background:#FF7A59"></span><span style="background:#B4401F"></span></div>
-        <div class="meta"><b>#FF7A59</b> · fond #FFF0EB · texte #B4401F<br>Public en recherche d'emploi, urgence douce (« clôture demain »). Texte en #B4401F seulement.</div>
+        <div class="meta"><b>#FF7A59</b> · fond #FFF0EB · texte #B4401F<br>Emploi, urgence douce (« clôture demain »).</div>
       </div>
       <div class="swatch">
         <div class="big" style="background:#10B981;color:#0F172A">Menthe</div>
         <div class="trio"><span style="background:#E7F8F1"></span><span style="background:#10B981"></span><span style="background:#047857"></span></div>
-        <div class="meta"><b>#10B981</b> · fond #E7F8F1 · texte #047857<br>Succès, offre vérifiée, rémunération, candidature envoyée.</div>
+        <div class="meta"><b>#10B981</b> · fond #E7F8F1 · texte #047857<br>Recruteurs, offre vérifiée, succès.</div>
       </div>
     </div>
 
-    <h3 style="margin-top:32px">Proportions</h3>
-    <div class="ratio">
-      <div style="flex:60;background:#FFFFFF">Paper 60 %</div>
-      <div style="flex:22;background:#0F172A;color:#fff">Ink 22 %</div>
-      <div style="flex:12;background:#7C3AED;color:#fff">Violet 12 %</div>
-      <div style="flex:3;background:#FFD43B"></div>
-      <div style="flex:2;background:#FF7A59"></div>
-      <div style="flex:1;background:#10B981"></div>
-    </div>
-    <p class="tile-cap">Accents : 6 % au total, et un seul accent ludique par écran ou par visuel.</p>
-
-    <h3 style="margin-top:32px">Associations lisibles (contraste AA)</h3>
-    <div class="pairs">
-      <div class="pair" style="background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0">Ink sur Paper<small>17,9 : 1 · texte courant</small></div>
-      <div class="pair" style="background:#7C3AED;color:#FFFFFF">Blanc sur Violet 600<small>5,7 : 1 · boutons</small></div>
-      <div class="pair" style="background:#F5F3FF;color:#6D28D9">Violet 700 sur Violet 50<small>6,5 : 1 · liens, onglets</small></div>
-      <div class="pair" style="background:#FFD43B;color:#0F172A">Ink sur Soleil<small>12,5 : 1 · pastilles</small></div>
-      <div class="pair" style="background:#FF7A59;color:#0F172A">Ink sur Corail<small>7,0 : 1 · pastilles</small></div>
-      <div class="pair" style="background:#0F172A;color:#A78BFA">Violet 400 sur Ink<small>6,6 : 1 · mode sombre</small></div>
+    <div class="grid g2" style="margin-top:20px">
+      <div>
+        <h3>Correspondances Impression (CMJN)</h3>
+        <table class="tbl">
+          <tr><th>Couleur</th><th>Hex (Écran)</th><th>CMJN (Print)</th></tr>
+          <tr><td>Violet 600 ★</td><td><code>#7C3AED</code></td><td>C:72 M:78 Y:0 K:0</td></tr>
+          <tr><td>Violet 950</td><td><code>#2E1065</code></td><td>C:88 M:96 Y:18 K:52</td></tr>
+          <tr><td>Ink</td><td><code>#0F172A</code></td><td>C:85 M:73 Y:52 K:70</td></tr>
+          <tr><td>Soleil</td><td><code>#FFD43B</code></td><td>C:0 M:15 Y:85 K:0</td></tr>
+          <tr><td>Corail</td><td><code>#FF7A59</code></td><td>C:0 M:62 Y:68 K:0</td></tr>
+          <tr><td>Menthe</td><td><code>#10B981</code></td><td>C:78 M:0 Y:62 K:0</td></tr>
+        </table>
+      </div>
+      <div>
+        <h3>Proportions &amp; Contrastes AA</h3>
+        <div class="ratio">
+          <div style="flex:60;background:#FFFFFF">Paper 60 %</div>
+          <div style="flex:22;background:#0F172A;color:#fff">Ink 22 %</div>
+          <div style="flex:12;background:#7C3AED;color:#fff">Violet 12 %</div>
+          <div style="flex:3;background:#FFD43B"></div>
+          <div style="flex:2;background:#FF7A59"></div>
+          <div style="flex:1;background:#10B981"></div>
+        </div>
+        <p class="tile-cap" style="margin-bottom:12px">Accents : 6 % max, un seul accent ludique par écran ou visuel.</p>
+        <div class="pairs">
+          <div class="pair" style="background:#FFFFFF;color:#0F172A;border:1px solid #E2E8F0">Ink / Paper<small>17,9 : 1</small></div>
+          <div class="pair" style="background:#7C3AED;color:#FFFFFF">Blanc / V600<small>5,7 : 1</small></div>
+          <div class="pair" style="background:#F5F3FF;color:#6D28D9">V700 / V50<small>6,5 : 1</small></div>
+          <div class="pair" style="background:#FFD43B;color:#0F172A">Ink / Soleil<small>12,5 : 1</small></div>
+        </div>
+      </div>
     </div>
   </section>
 
-  <!-- 4. Typographie -->
+  <!-- 6. Typographie -->
   <section id="typo">
-    <p class="kicker">04 · Typographie</p>
+    <p class="kicker">06 · Typographie</p>
     <h2>Une voix nette, <em class="s">un brin de poésie</em>.</h2>
-    <p class="lead">Trois familles gratuites (Google Fonts), chacune avec un rôle précis. Le contraste entre la géométrie de Sora et l'italique d'Instrument Serif crée le côté raffiné et joueur.</p>
+    <p class="lead">Trois familles libres sous licence OFL, chacune avec un rôle précis. Le contraste entre la géométrie de Sora et l'italique d'Instrument Serif crée le raffinement.</p>
 
     <div class="card spec">
       <div><div class="glyph" style="font-family:var(--display);font-weight:700;letter-spacing:-4px">Aa</div><div class="name">Sora · 400, 600, 700</div></div>
-      <div><h3>Sora : titres et logotype</h3><p>Géométrique, ronde, moderne. Pour le logotype, les titres, les chiffres clés et les boutons de campagne. Toujours resserrée (−2 à −3 % d'interlettrage) en grande taille.</p></div>
+      <div><h3>Sora : titres, logotype et chiffres clés</h3><p>Géométrique, ronde, moderne. Pour le logotype, les grands titres d'affiches, les chiffres et les boutons de campagne. Toujours resserrée (−2 à −3 % d'interlettrage) en grande taille.</p></div>
     </div>
-    <div class="card spec" style="margin-top:16px">
+    <div class="card spec" style="margin-top:12px">
       <div><div class="glyph" style="font-family:var(--sans);font-weight:500">Aa</div><div class="name">Inter · 400, 500, 600</div></div>
-      <div><h3>Inter : texte et interface</h3><p>Très lisible sur petit écran, même avec une connexion lente (déjà dans l'app). Pour les paragraphes, les formulaires, les libellés, les boutons d'interface.</p></div>
+      <div><h3>Inter : texte et interface mobile</h3><p>Très lisible sur petit écran. Pour les paragraphes, les fiches d'offres, les formulaires, les libellés et les mentions sur flyers.</p></div>
     </div>
-    <div class="card spec" style="margin-top:16px">
+    <div class="card spec" style="margin-top:12px">
       <div><div class="glyph" style="font-family:var(--serif);font-style:italic">Aa</div><div class="name">Instrument Serif Italic · 400</div></div>
       <div><h3>Instrument Serif : le mot qui compte</h3><p>Un seul mot en italique dans un titre, pour l'émotion : « Ton <em class="s">premier</em> stage ». Jamais pour une phrase entière, jamais en dessous de 20 px.</p></div>
     </div>
 
-    <h3 style="margin-top:32px">Échelle</h3>
+    <h3 style="margin-top:24px">Échelle typographique</h3>
     <table class="scale">
-      <tr><td>Display</td><td style="font:700 48px/1.05 var(--display);letter-spacing:-1.6px">Décroche <em class="s">ton</em> stage</td><td>Sora 700 · 48/52 · −1,6</td></tr>
-      <tr><td>Titre 1</td><td style="font:700 32px/1.15 var(--display);letter-spacing:-1px">Stages vérifiés près de toi</td><td>Sora 700 · 32/36 · −1</td></tr>
-      <tr><td>Titre 2</td><td style="font:600 24px/1.25 var(--display);letter-spacing:-0.6px">Développeur web junior</td><td>Sora 600 · 24/30 · −0,6</td></tr>
+      <tr><td>Display</td><td style="font:700 44px/1.05 var(--display);letter-spacing:-1.5px">Décroche <em class="s">ton</em> stage</td><td>Sora 700 · 48/52 · −1,6</td></tr>
+      <tr><td>Titre 1</td><td style="font:700 30px/1.15 var(--display);letter-spacing:-1px">Stages vérifiés près de toi</td><td>Sora 700 · 32/36 · −1</td></tr>
+      <tr><td>Titre 2</td><td style="font:600 22px/1.25 var(--display);letter-spacing:-0.6px">Développeur web junior</td><td>Sora 600 · 24/30 · −0,6</td></tr>
       <tr><td>Titre 3</td><td style="font:600 18px/1.3 var(--display);letter-spacing:-0.3px">Candidature envoyée</td><td>Sora 600 · 18/24 · −0,3</td></tr>
-      <tr><td>Texte</td><td style="font:400 16px/1.5 var(--sans)">L'entreprise reçoit ton profil directement sur WhatsApp.</td><td>Inter 400 · 16/24</td></tr>
-      <tr><td>Petit texte</td><td style="font:400 14px/1.45 var(--sans);color:var(--muted)">Publié il y a 2 jours · Douala</td><td>Inter 400 · 14/20</td></tr>
+      <tr><td>Texte</td><td style="font:400 15px/1.5 var(--sans)">L'entreprise reçoit ton profil directement sur WhatsApp.</td><td>Inter 400 · 16/24</td></tr>
+      <tr><td>Petit texte</td><td style="font:400 13.5px/1.45 var(--sans);color:var(--muted)">Publié il y a 2 jours · Douala</td><td>Inter 400 · 14/20</td></tr>
       <tr><td>Libellé</td><td style="font:600 12px/1.3 var(--sans);letter-spacing:1.5px;text-transform:uppercase;color:var(--v700)">Offre vérifiée</td><td>Inter 600 · 12 · capitales +1,5</td></tr>
     </table>
   </section>
 
-  <!-- 5. Éléments graphiques -->
+  <!-- 7. Éléments graphiques & Iconographie -->
   <section id="elements">
-    <p class="kicker">05 · Éléments graphiques</p>
+    <p class="kicker">07 · Éléments graphiques &amp; Iconographie</p>
     <h2>Le jeu est <em class="s">dans les détails</em>.</h2>
-    <p class="lead">Tous les éléments viennent du logo : des arcs, des points, une flèche. On les utilise pour habiller, jamais pour remplir.</p>
+    <p class="lead">Tous les éléments viennent du logo : des arcs, des points, une flèche. On les utilise pour habiller les compositions sans surcharger.</p>
 
     <div class="grid g3">
       <div class="motif">
         <svg viewBox="0 0 200 140"><path d="M60 40 A50 50 0 0 1 140 40" fill="none" stroke="#DDD6FE" stroke-width="14" stroke-linecap="round"/><path d="M150 58 A50 50 0 0 1 120 118" fill="none" stroke="#A78BFA" stroke-width="14" stroke-linecap="round"/><path d="M100 124 A50 50 0 0 1 52 92" fill="none" stroke="#7C3AED" stroke-width="14" stroke-linecap="round"/><circle cx="100" cy="76" r="8" fill="#0F172A"/></svg>
-        <p><b>Arcs d'orbite</b> · en grand, coupés par le bord d'un visuel ou d'un écran d'accueil.</p>
+        <p><b>Arcs d'orbite</b> · en grand, coupés par le bord d'un flyer ou d'un visuel.</p>
       </div>
       <div class="motif">
         <svg viewBox="0 0 200 140"><line x1="30" y1="70" x2="170" y2="70" stroke="#E2E8F0" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round"/><circle cx="40" cy="70" r="12" fill="#DDD6FE"/><circle cx="100" cy="70" r="12" fill="#A78BFA"/><circle cx="160" cy="70" r="14" fill="#7C3AED"/><path d="M154 70 l5 5 l9 -10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <p><b>Les trois étapes</b> · fil de progression pour le suivi des candidatures et l'onboarding.</p>
+        <p><b>Les trois étapes</b> · fil de progression pour candidatures et onboarding.</p>
       </div>
       <div class="motif">
         <svg viewBox="0 0 200 140"><g transform="rotate(-4 100 70)"><rect x="28" y="30" width="96" height="30" rx="15" fill="#FFD43B"/><text x="76" y="50" font-family="Inter, sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#0F172A">Nouveau</text></g><g transform="rotate(3 100 70)"><rect x="76" y="78" width="104" height="30" rx="15" fill="#10B981"/><text x="128" y="98" font-family="Inter, sans-serif" font-size="13" font-weight="600" text-anchor="middle" fill="#0F172A">Vérifiée ✓</text></g></svg>
-        <p><b>Pastilles inclinées</b> · ±3°, une ou deux par visuel. C'est la signature ludique.</p>
+        <p><b>Pastilles inclinées</b> · ±3°, une ou deux max par visuel. Signature ludique.</p>
       </div>
-      <div class="motif">
-        <svg viewBox="0 0 200 140" fill="none" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="30" y="48" width="36" height="28" rx="6"/><path d="M41 48 v-5 a4 4 0 0 1 4 -4 h6 a4 4 0 0 1 4 4 v5"/><path d="M90 76 v-26 l14 -8 l14 8 v26"/><path d="M98 76 v-10 h12 v10"/><circle cx="154" cy="56" r="14"/><path d="M147 56 l5 5 l9 -9" stroke="#7C3AED"/></svg>
-        <p><b>Icônes au trait</b> · 2 px, bouts arrondis, style Lucide ou Phosphor. Ink, avec le violet pour un seul détail.</p>
-      </div>
-      <div class="motif">
-        <svg viewBox="0 0 200 140"><rect x="40" y="20" width="120" height="100" rx="20" fill="#F1F5F9"/><circle cx="100" cy="62" r="20" fill="#CBD5E1"/><path d="M64 120 a36 30 0 0 1 72 0" fill="#CBD5E1"/><path d="M120 20 A60 60 0 0 1 160 70" fill="none" stroke="#7C3AED" stroke-width="10" stroke-linecap="round"/><circle cx="160" cy="88" r="7" fill="#FF7A59"/></svg>
-        <p><b>Photos</b> · étudiants et jeunes actifs d'Afrique centrale, lumière naturelle, vrais lieux. Un arc violet peut déborder du cadre.</p>
-      </div>
-      <div class="motif">
-        <svg viewBox="0 0 200 140"><rect x="30" y="34" width="140" height="72" rx="20" fill="#fff" stroke="#E2E8F0"/><rect x="46" y="52" width="60" height="10" rx="5" fill="#0F172A"/><rect x="46" y="72" width="90" height="8" rx="4" fill="#CBD5E1"/><rect x="46" y="86" width="40" height="8" rx="4" fill="#DDD6FE"/></svg>
-        <p><b>Formes</b> · rayons généreux (12 à 24 px), bordures fines, ombres presque invisibles.</p>
-      </div>
+    </div>
+
+    <h3 style="margin-top:24px">Iconographie métier · trait 2 px Ink + détail Violet 600</h3>
+    <p style="font-size:14px;color:var(--muted);margin:0">Style Lucide / Phosphor à bouts arrondis. Toujours en Ink (<code>#0F172A</code>) avec un seul accent en Violet 600 (<code>#7C3AED</code>).</p>
+    <div class="icon-grid">
+      <div class="icon-cell"><svg viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" stroke="#7C3AED"/></svg><span>Stages</span></div>
+      <div class="icon-cell"><svg viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6" stroke="#7C3AED"/><path d="M8 13h8M8 17h5"/></svg><span>Studio CV</span></div>
+      <div class="icon-cell"><svg viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5" stroke="#7C3AED"/></svg><span>Jury ATS</span></div>
+      <div class="icon-cell"><svg viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9 7h7" stroke="#7C3AED"/></svg><span>Mémoires</span></div>
+      <div class="icon-cell"><svg viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5V20M3 5a9 9 0 0 1 9 1.5A9 9 0 0 1 21 5v14a9 9 0 0 0-9 1.5A9 9 0 0 0 3 19z"/><circle cx="12" cy="4" r="1.5" fill="#7C3AED" stroke="none"/></svg><span>Bibliothèque</span></div>
+      <div class="icon-cell"><svg viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.7A8.4 8.4 0 1 1 21 11.5z"/><path d="M9.5 10.5c1 2.5 2.5 4 5 5" stroke="#7C3AED"/></svg><span>WhatsApp</span></div>
+      <div class="icon-cell"><svg viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="3"/><circle cx="16" cy="12" r="2" stroke="#7C3AED"/></svg><span>MoMo / Coins</span></div>
+      <div class="icon-cell"><svg viewBox="0 0 24 24" fill="none" stroke="#0F172A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10l-10-5L2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5" stroke="#7C3AED"/></svg><span>Diplômés</span></div>
     </div>
   </section>
 
-  <!-- 6. Applications -->
-  <section id="applications">
-    <p class="kicker">06 · Applications</p>
-    <h2>La marque <em class="s">en action</em>.</h2>
-    <p class="lead">Quelques exemples pour montrer l'équilibre : sobre dans le produit, plus joueur dans la communication.</p>
+  <!-- 8. Direction Photo & Compositing -->
+  <section id="photo">
+    <p class="kicker">08 · Direction Photo &amp; Compositing</p>
+    <h2>Des visages <em class="s">d'ici</em>, jamais posés de travers.</h2>
+    <p class="lead">Privilégier des étudiants et jeunes actifs d'Afrique centrale en lumière naturelle, avec une zone libre pour le texte sur tous les supports de campagne.</p>
 
-    <div class="grid g3" style="align-items:start">
+    <div class="grid g3">
+      <div class="photo-card">
+        <div class="photo-frame">
+          <img src="photos/etudiante-laptop.jpg" alt="Cadrage avec zone libre pour le texte">
+          <div class="safe-zone"><span style="color:#FFD43B;font-weight:600">Zone texte 35 %</span><b>Décroche <em>ton</em> stage.</b><span>Visage dégagé</span></div>
+          <svg class="orbit-mask" viewBox="0 0 120 120"><use href="#logo" style="--c1:#7C3AED;--c2:#FF7A59"/></svg>
+        </div>
+        <div class="photo-cap"><h4>1 · Flyer &amp; Bannière (zone libre)</h4><p>Laisser au moins 35 % de marge libre (fond uni ou assombri) pour le titre Sora. Ne jamais couvrir le visage ou l'ordinateur.</p></div>
+      </div>
+      <div class="photo-card">
+        <div class="photo-frame">
+          <img src="photos/etudiante-violet.jpg" alt="Portrait lumineux pour post social">
+          <svg class="orbit-mask" viewBox="0 0 120 120"><use href="#logo" style="--c1:#A78BFA;--c2:#FFD43B"/></svg>
+        </div>
+        <div class="photo-cap"><h4>2 · Post Social &amp; Portrait</h4><p>Photo pleine largeur avec regard direct, sourire naturel et tenue cohérente avec la palette violette. Le texte va en légende.</p></div>
+      </div>
+      <div class="photo-card">
+        <div class="photo-frame">
+          <img src="photos/campus-moderne.jpg" alt="Campus universitaire en lumière chaude">
+        </div>
+        <div class="photo-cap"><h4>3 · Lieux &amp; Campus</h4><p>Architecture universitaire, bibliothèque ou coworking lumineux en arrière-plan flouté ou en diptyque avec l'étudiant.</p></div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:22px">Recette de compositing en 4 calques</h3>
+    <div class="layers">
+      <div class="layer"><b>Calque 1 · Fond</b><span>Paper <code>#FFFFFF</code>, Violet 600, ou lieu campus assombri Ink 75 %.</span></div>
+      <div class="layer"><b>Calque 2 · Orbite</b><span>Un arc géant coupé par le bord (opacité 16 à 30 %) pour guider le regard.</span></div>
+      <div class="layer"><b>Calque 3 · Sujet</b><span>Étudiant détouré (PNG sans damier) ou encadré avec rayon 20 px.</span></div>
+      <div class="layer"><b>Calque 4 · Message</b><span>1 pastille inclinée ±3° + titre Sora (1 mot Instrument Serif) + QR/CTA.</span></div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>Spécifications techniques</h3>
+      <p><b>Web &amp; App mobile :</b> export WebP ou PNG optimisé à 72 dpi ; les affiches d'offres dans l'app gardent leur ratio naturel entre <code>0,45</code> et <code>2,5</code> (aucun recadrage qui coupe le texte). <b>Impression (flyers, roll-up) :</b> images minimum <b>300 dpi</b> à taille réelle, <b>fond perdu 3 mm</b> sur chaque bord et textes à 5 mm minimum du bord de coupe.</p>
+    </div>
+  </section>
+
+  <!-- 9. Applications -->
+  <section id="applications">
+    <p class="kicker">09 · Applications</p>
+    <h2>La marque <em class="s">en action</em>.</h2>
+    <p class="lead">L'équilibre Campus 360 : sobre et lisible dans l'application mobile, franc et coloré sur les visuels de campagne et flyers.</p>
+
+    <div class="grid g4" style="align-items:start">
       <div class="offer">
-        <div class="top"><div class="co">KD</div><span class="sticker st-soleil" style="font-size:12px">Nouveau</span></div>
+        <div class="top"><div class="co">KD</div><span class="sticker st-soleil">Nouveau</span></div>
         <h4>Stage assistant marketing digital</h4>
         <div class="where">Kribi Digital (exemple) · Douala · 3 mois</div>
         <div class="chips"><span class="chip ok">✓ Vérifiée</span><span class="chip">Rémunéré</span><span class="chip">Bac+3</span></div>
@@ -464,25 +713,81 @@
         <div class="brand"><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div>
       </div>
       <div class="post b">
-        <svg class="orb" viewBox="0 0 120 120"><path d="M83.1 32.4 A36 36 0 0 0 36.9 32.4" fill="none" stroke="#FF7A59" stroke-width="6" opacity="0.5"/><path d="M30.5 39.3 A36 36 0 0 0 34.5 85.5" fill="none" stroke="#FF7A59" stroke-width="6" opacity="0.75"/><path d="M42 91.2 A36 36 0 0 0 87.6 83.1" fill="none" stroke="#FF7A59" stroke-width="6"/></svg>
+        <svg class="orb" viewBox="0 0 120 120"><path d="M83.1 32.4 A36 36 0 0 0 36.9 32.4" fill="none" stroke="#FF7A59" stroke-width="8" opacity="0.5"/><path d="M30.5 39.3 A36 36 0 0 0 34.5 85.5" fill="none" stroke="#FF7A59" stroke-width="8" opacity="0.75"/><path d="M42 91.2 A36 36 0 0 0 87.6 83.1" fill="none" stroke="#FF7A59" stroke-width="8"/></svg>
         <span class="sticker st-corail" style="align-self:flex-start">En recherche d'emploi</span>
         <div class="t">Remets ton parcours <em>en mouvement</em>.</div>
         <div class="brand"><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div>
       </div>
+      <div class="post c">
+        <svg class="orb" viewBox="0 0 120 120"><path d="M83.1 32.4 A36 36 0 0 0 36.9 32.4" fill="none" stroke="#10B981" stroke-width="8" opacity="0.5"/><path d="M30.5 39.3 A36 36 0 0 0 34.5 85.5" fill="none" stroke="#10B981" stroke-width="8" opacity="0.75"/><path d="M42 91.2 A36 36 0 0 0 87.6 83.1" fill="none" stroke="#10B981" stroke-width="8"/></svg>
+        <span class="sticker st-menthe" style="align-self:flex-start">Recruteurs</span>
+        <div class="t">Des candidats <em>prêts</em> sur WhatsApp.</div>
+        <div class="brand"><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div>
+      </div>
     </div>
 
-    <div class="card" style="margin-top:16px">
-      <h3>Boutons</h3>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
-        <button class="btn p">Postuler</button>
-        <button class="btn s">Enregistrer l'offre</button>
+    <div class="card" style="margin-top:20px">
+      <h3>Hiérarchie des boutons UI</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn p">Postuler sur WhatsApp</button>
+        <button class="btn s">Tester mon CV (200 FCFA)</button>
         <button class="btn g">Voir l'entreprise</button>
       </div>
-      <p style="margin-top:12px">Un seul bouton violet plein par écran. Les autres actions passent en Violet 50 ou en contour.</p>
+      <p style="margin-top:10px">Un seul bouton Violet 600 plein par écran. Les actions secondaires passent en Violet 50 (<code>#F5F3FF</code>) ou en contour Neutre 200.</p>
     </div>
   </section>
 
-  <footer>Campus 360 · Brandbook v1 · fichiers sources dans <code>docs/brand/</code></footer>
+  <!-- 10. Supports Corporate : Pitch Deck & Papeterie -->
+  <section id="corporate">
+    <p class="kicker">10 · Supports Corporate &amp; Pitch Deck</p>
+    <h2>Présentations <em class="s">16:9</em> et papeterie.</h2>
+    <p class="lead">Gabarits prêts pour les rendez-vous universités, écoles partenaires et entreprises (fichiers vectoriels modifiables dans <code>07-Slides-Pitch/</code>).</p>
+
+    <div class="grid g2">
+      <div class="slide-mock s-cover">
+        <svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg>
+        <div><h4>De l'amphithéâtre au <em class="s">premier contrat</em>.</h4><p style="margin-top:6px">Présentation partenaires · campus360b.site</p></div>
+        <span style="font-size:11px;opacity:.75">Slide 01 · Couverture</span>
+      </div>
+      <div class="slide-mock s-sec">
+        <span class="sticker st-soleil" style="align-self:flex-start">01 · Le constat</span>
+        <h4>Des dossiers complets en <em class="s">10 minutes</em>.</h4>
+        <span style="font-size:11px;color:var(--v300)">Slide 02 · Ouverture de section</span>
+      </div>
+      <div class="slide-mock s-data">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>Résultats &amp; Offre</b><svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg></div>
+        <div class="stat-row">
+          <div class="stat-pill"><b>50+</b><span>Offres vérifiées</span></div>
+          <div class="stat-pill"><b>300 FCFA</b><span>Candidature stage</span></div>
+          <div class="stat-pill"><b>200 FCFA</b><span>Jury ATS 7 juges</span></div>
+        </div>
+        <span style="font-size:11px;color:var(--muted)">Slide 03 · Données produit</span>
+      </div>
+      <div class="slide-mock s-end">
+        <svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg>
+        <div><h4>Merci. Parlons de vos <em class="s">étudiants</em>.</h4><p style="margin-top:6px;color:var(--n700)">campus360b.site · Douala, Cameroun</p></div>
+        <span style="font-size:11px;color:var(--v700)">Slide 04 · Clôture</span>
+      </div>
+    </div>
+
+    <h3 style="margin-top:22px">Carte de visite · 85 × 55 mm</h3>
+    <div class="grid g2">
+      <div class="biz-card front">
+        <svg style="width:60px;height:60px"><use href="#logo"/></svg>
+        <div style="font:600 13px/1 var(--display);letter-spacing:-0.2px">campus360b.site</div>
+      </div>
+      <div class="biz-card back">
+        <svg class="lk" role="img" aria-label="Campus 360"><use href="#lockup"/></svg>
+        <div>
+          <b style="font:700 16px/1.2 var(--display);display:block">Prénom Nom</b>
+          <span style="font-size:13px;color:var(--v700);display:block;margin-bottom:8px">Partenariats &amp; Campus</span>
+          <span style="font-size:12.5px;color:var(--muted);display:block">Douala, Cameroun · campus360b.site · admin.campus360b.site</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>Campus 360 · Brandbook v2 · novembre 2026 · fichiers sources dans <code>docs/brand/</code></footer>
 </main>
 </body>
 </html>

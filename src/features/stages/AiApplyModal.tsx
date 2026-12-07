@@ -26,7 +26,10 @@ import {
   Zap,
   AlertCircle,
   MessageSquare,
+  Eye,
+  Maximize2,
 } from 'lucide-react-native';
+import { CvFullPreviewModal } from './CvFullPreviewModal';
 import type { OfficialCvData, StageJob } from '../../types';
 import {
   generateIaApplication,
@@ -37,11 +40,12 @@ import {
   type GeneratedApplicationResult,
 } from './stagesApi';
 import { analyzeJobMatch, type MatchAnalysis } from './aiMatchEngine';
+import { fetchAiDetailMatch, peekAiDetailMatch, type AiMatchResult } from './aiMatchApi';
 import { APPLY_LINK_NO_REFUND_NOTICE, isLinkApply } from './applyTarget';
 import { ApplyKitPanel } from './ApplyKitPanel';
 import { useApplyOnSite } from './useApplyOnSite';
 import { exportApplicationPdf, buildWhatsAppPitch, generateCvPdfBase64 } from './pdfExportService';
-import { mergeAiCv, missingCvFields, normalizeCv, type CvStyle, type CvTemplateId } from './cvHtml';
+import { buildCoverLetterHtml, mergeAiCv, missingCvFields, normalizeCv, type CvStyle, type CvTemplateId } from './cvHtml';
 import { CvTemplatePickerButton } from './CvTemplatePickerButton';
 import { CvStylePicker } from './CvStylePicker';
 import { CvTemplatePreview } from './CvTemplatePreview';
@@ -126,6 +130,8 @@ export function AiApplyModal({
   const [cvTemplate, setCvTemplate] = useState<CvTemplateId>('classic');
   const [cvStyle, setCvStyle] = useState<CvStyle>({});
   const [correctTab, setCorrectTab] = useState<'cv' | 'letter'>('cv');
+  // Full-screen preview of the generated CV or letter (null: closed).
+  const [fullPreview, setFullPreview] = useState<'cv' | 'letter' | null>(null);
   const progressTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [progressMsg, setProgressMsg] = useState("Analyse de l'offre et correspondance des compétences...");
   const [result, setResult] = useState<GeneratedApplicationResult | null>(null);
@@ -202,11 +208,42 @@ export function AiApplyModal({
     }
   }, [visible, job]);
 
-  // Compute Match Analysis
+  const [aiDetailMatch, setAiDetailMatch] = useState<AiMatchResult | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!visible || !job) {
+      setAiDetailMatch(null);
+      return;
+    }
+    const cached = peekAiDetailMatch(job.id, currentProfile);
+    if (cached) {
+      setAiDetailMatch(cached);
+      return;
+    }
+    void fetchAiDetailMatch(job.id, currentProfile).then((next) => {
+      if (active && next) setAiDetailMatch(next);
+    });
+    return () => { active = false; };
+  }, [visible, job?.id, currentProfile]);
+
+  // Compute Match Analysis (strict deterministic baseline + AI semantic calibration)
   const matchAnalysis: MatchAnalysis | null = useMemo(() => {
     if (!job) return null;
-    return analyzeJobMatch(job, currentProfile);
-  }, [job, currentProfile]);
+    const base = analyzeJobMatch(job, currentProfile);
+    if (!aiDetailMatch || aiDetailMatch.jobId !== job.id) return base;
+    return {
+      ...base,
+      score: aiDetailMatch.score,
+      headline: `${aiDetailMatch.verdict} (${aiDetailMatch.score}%)`,
+      matchedPoints: aiDetailMatch.reasons.length > 0 ? aiDetailMatch.reasons : base.matchedPoints,
+      strategicAdvice: aiDetailMatch.advice || base.strategicAdvice,
+      keyStrengths: aiDetailMatch.matchedSkills.length > 0 ? aiDetailMatch.matchedSkills : base.keyStrengths,
+      matchedSkills: aiDetailMatch.matchedSkills.length > 0 ? aiDetailMatch.matchedSkills : base.matchedSkills,
+      missingSkills: aiDetailMatch.missingSkills,
+      source: aiDetailMatch.source,
+    };
+  }, [job, currentProfile, aiDetailMatch]);
 
   // Check if profile is missing essentials (WhatsApp is first asked here, at the first application)
   const isProfileIncomplete = useMemo(() => {
@@ -671,6 +708,23 @@ export function AiApplyModal({
     }
   };
 
+  // Printed cover letter, for the full-screen preview.
+  const letterPreviewHtml = fullPreview && job && editableLetter.trim()
+    ? buildCoverLetterHtml({
+        studentName: currentProfile.fullName,
+        studentEmail: currentProfile.email,
+        studentPhone: currentProfile.phoneWhatsapp,
+        major: currentProfile.major,
+        educationLevel: currentProfile.educationLevel,
+        jobTitle: job.title,
+        companyName: job.company?.name || "L'Entreprise",
+        letterText: editableLetter,
+        cvText: editableCv,
+        officialCv: result?.officialCv,
+        cvTemplate,
+      })
+    : null;
+
   // Aliases for compatibility
   const handleOpenWhatsapp = handleManualWhatsAppApply;
   const handleOpenEmail = handleManualEmailApply;
@@ -859,6 +913,16 @@ export function AiApplyModal({
                 </ScrollView>
 
                 <View style={styles.stepFooter}>
+                  <Pressable
+                    testID="btn-correct-preview"
+                    style={({ pressed }) => [styles.footerSecondaryBtn, pressed && { opacity: 0.85 }]}
+                    onPress={() => setFullPreview(correctTab)}
+                    accessibilityRole="button"
+                    accessibilityLabel={correctTab === 'cv' ? 'Prévisualiser le CV' : 'Prévisualiser la lettre'}
+                  >
+                    <Eye size={16} color={stitchColors.primary} />
+                    <Text style={styles.footerSecondaryBtnText}>Prévisualiser</Text>
+                  </Pressable>
                   <Pressable
                     testID="btn-go-jury"
                     style={({ pressed }) => [styles.primaryOneClickBtn, styles.footerPrimaryBtn, pressed && { opacity: 0.9 }]}
@@ -1073,6 +1137,17 @@ export function AiApplyModal({
                       <Text style={styles.editToggleText}>Corriger</Text>
                     </Pressable>
                   )}
+                  {activePreviewTab === 'letter' && (
+                    <Pressable
+                      testID="verify-letter-fullscreen"
+                      style={styles.editToggleBtn}
+                      onPress={() => setFullPreview('letter')}
+                      accessibilityLabel="Voir la lettre en entier"
+                    >
+                      <Eye size={13} color={stitchColors.primary} />
+                      <Text style={styles.editToggleText}>Aperçu</Text>
+                    </Pressable>
+                  )}
                 </View>
 
                 {result.officialCv && missingCvFields(result.officialCv).length > 0 ? (
@@ -1091,6 +1166,16 @@ export function AiApplyModal({
                     <CvStylePicker value={cvStyle} onChange={setCvStyle} />
                     <View style={styles.cvPreviewPage}>
                       <CvTemplatePreview cv={result.officialCv} template={cvTemplate} style={cvStyle} />
+                      <Pressable
+                        testID="verify-cv-fullscreen"
+                        style={({ pressed }) => [styles.expandPill, pressed && { opacity: 0.85 }]}
+                        onPress={() => setFullPreview('cv')}
+                        accessibilityRole="button"
+                        accessibilityLabel="Voir le CV en entier"
+                      >
+                        <Maximize2 size={14} color={stitchColors.white} />
+                        <Text style={styles.expandPillText}>Voir en entier</Text>
+                      </Pressable>
                     </View>
                   </View>
                 ) : (
@@ -1137,7 +1222,10 @@ export function AiApplyModal({
                     <View style={styles.matchTabCard}>
                       <View style={styles.matchHeaderScore}>
                         <Text style={styles.matchScoreBig}>{matchAnalysis.score}%</Text>
-                        <Text style={styles.matchScoreHeadline}>{matchAnalysis.headline}</Text>
+                        <Text style={styles.matchScoreHeadline}>
+                          {matchAnalysis.source === 'ai' || matchAnalysis.source === 'cache' ? '✨ IA · ' : ''}
+                          {matchAnalysis.headline}
+                        </Text>
                       </View>
 
                       <View style={styles.divider} />
@@ -1149,6 +1237,24 @@ export function AiApplyModal({
                           <Text style={styles.matchPointItemText}>{p}</Text>
                         </View>
                       ))}
+
+                      {matchAnalysis.matchedSkills && matchAnalysis.matchedSkills.length > 0 && (
+                        <View style={{ marginTop: 8 }}>
+                          <Text style={styles.matchSectionTitle}>Compétences alignées :</Text>
+                          <Text style={styles.matchPointItemText}>
+                            {matchAnalysis.matchedSkills.join(' · ')}
+                          </Text>
+                        </View>
+                      )}
+
+                      {matchAnalysis.missingSkills && matchAnalysis.missingSkills.length > 0 && (
+                        <View style={{ marginTop: 8 }}>
+                          <Text style={styles.matchSectionTitle}>Compétences à renforcer :</Text>
+                          <Text style={styles.matchPointItemText}>
+                            {matchAnalysis.missingSkills.join(' · ')}
+                          </Text>
+                        </View>
+                      )}
 
                       <View style={styles.strategicBox}>
                         <Text style={styles.strategicTitle}>Stratégie recommandée</Text>
@@ -1548,6 +1654,18 @@ export function AiApplyModal({
             }}
           />
         </KeyboardSafeView>
+        {/* Plein écran : CV ou lettre, au-dessus de la candidature */}
+        <CvFullPreviewModal
+          visible={fullPreview !== null}
+          onClose={() => setFullPreview(null)}
+          cv={result?.officialCv}
+          template={cvTemplate}
+          style={cvStyle}
+          letterHtml={letterPreviewHtml}
+          initialTab={fullPreview ?? 'cv'}
+          onTemplateChange={setCvTemplate}
+          onStyleChange={setCvStyle}
+        />
       </Modal>
 
       {/* Modal Express si profil incomplet */}
@@ -1927,6 +2045,24 @@ const styles = StyleSheet.create({
   },
   footerSecondaryBtnText: { color: stitchColors.primary, fontSize: 14, fontWeight: '700' },
   footerPrimaryBtn: { flex: 1, minHeight: 50, marginTop: 0 },
+  expandPill: {
+    position: 'absolute',
+    right: 10,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: stitchColors.primary,
+    shadowColor: stitchColors.ink,
+    shadowOpacity: 0.18,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  expandPillText: { color: stitchColors.white, fontSize: 13, fontWeight: '800' },
   sendStepContent: { padding: 16, paddingBottom: 24 },
   backLink: { alignSelf: 'flex-start', paddingVertical: 6, marginBottom: 8 },
   backLinkText: { color: stitchColors.primary, fontSize: 14, fontWeight: '600' },

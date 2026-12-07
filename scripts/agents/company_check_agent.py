@@ -46,7 +46,13 @@ AGGREGATOR_DOMAINS = (
 # Phrases a job page shows once the offer is closed.
 CLOSED_MARKERS = (
     "no longer accepting applications", "n'accepte plus de candidatures", "this job is no longer available",
+    "les candidatures ne sont plus acceptées", "les candidatures ne sont plus acceptees",
+    "l'annonce a été désactivée", "l'annonce a ete desactivee",
+    "annonce expirée", "annonce expiree",
     "offre expirée", "offre expiree", "cette offre n'est plus disponible", "job has expired", "poste pourvu",
+    "stage clôturée", "stage cloturee", "emploi clôturée", "emploi cloturee",
+    "la date limite de cette offre est dépassée", "la date limite de cette offre est depassee",
+    "cette offre date de plus de 6 mois",
 )
 FREE_MAIL_DOMAINS = {"gmail.com", "yahoo.com", "yahoo.fr", "hotmail.com", "hotmail.fr", "outlook.com", "outlook.fr", "live.fr", "icloud.com"}
 EMAIL_RE = re.compile(r"^[\w.+-]+@([\w-]+\.)+[a-z]{2,}$", re.IGNORECASE)

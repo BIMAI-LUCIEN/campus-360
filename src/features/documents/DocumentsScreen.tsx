@@ -28,10 +28,11 @@ import { addUrlSource, uploadDocumentFile } from './documentFilesApi';
 import { TemplateGallery } from './TemplateGallery';
 import type { TemplateCard } from './templatesApi';
 import { CvTemplatePreview } from '../stages/CvTemplatePreview';
+import { CvExpandPill, CvFullPreviewModal } from '../stages/CvFullPreviewModal';
 import { CvTemplatePickerButton } from '../stages/CvTemplatePickerButton';
 import { exportOfficialCvPdf } from '../stages/pdfExportService';
 import { loadCvLibrary, removeCvFromLibrary, saveCvToLibrary, savedCvTitle, updateCvInLibrary, type SavedCv } from '../stages/cvLibrary';
-import { findCvTemplate, missingCvFields, type CvTemplateId } from '../stages/cvHtml';
+import { findCvTemplate, missingCvFields, type CvStyle, type CvTemplateId } from '../stages/cvHtml';
 import { deleteCvPhoto, fetchCvPhoto, pickCvPhoto, saveCvPhoto } from '../stages/cvPhoto';
 import type { OfficialCvData } from '../../types';
 import { isFreeLaunch } from '../../config/launch';
@@ -205,6 +206,8 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
   // CV library: every CV generated for a job, plus the one being previewed.
   const [savedCvs, setSavedCvs] = useState<SavedCv[]>(() => cachedSavedCvsList ?? []);
   const [selectedSavedCv, setSelectedSavedCv] = useState<SavedCv | null>(null);
+  // Full-screen preview of a CV, opened from the saved-CV sheet or the official-CV sheet.
+  const [cvFullPreview, setCvFullPreview] = useState<{ source: 'saved' | 'official'; cv: OfficialCvData; template: CvTemplateId; style: CvStyle | null } | null>(null);
   const [savedCvTab, setSavedCvTab] = useState<'preview' | 'jury'>('preview');
 
   // Jury verdicts and corrections are kept in "Mes CV" at once (local library).
@@ -826,6 +829,13 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
         transparent
         onRequestClose={() => setSelectedSavedCv(null)}
       >
+        <CvFullPreviewModal
+          visible={cvFullPreview?.source === 'saved'}
+          onClose={() => setCvFullPreview(null)}
+          cv={cvFullPreview?.cv}
+          template={cvFullPreview?.template ?? 'classic'}
+          style={cvFullPreview?.style}
+        />
         <View style={styles.officialCvModalOverlay}>
           <View style={styles.officialCvModalSheet}>
             <View style={styles.officialCvModalHeader}>
@@ -876,6 +886,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
                 ) : (
                   <View style={styles.officialCvPreviewBox}>
                     <CvTemplatePreview cv={selectedSavedCv.officialCv} template={selectedSavedCv.templateId} style={selectedSavedCv.style} />
+                    <CvExpandPill testID="saved-cv-fullscreen" onPress={() => setCvFullPreview({ source: 'saved', cv: selectedSavedCv.officialCv, template: selectedSavedCv.templateId, style: selectedSavedCv.style ?? null })} />
                   </View>
                 )}
                 <View style={styles.officialCvFooter}>
@@ -1204,6 +1215,13 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
         transparent
         onRequestClose={() => setCvPreviewVisible(false)}
       >
+        <CvFullPreviewModal
+          visible={cvFullPreview?.source === 'official'}
+          onClose={() => setCvFullPreview(null)}
+          cv={cvFullPreview?.cv}
+          template={cvFullPreview?.template ?? 'classic'}
+          style={cvFullPreview?.style}
+        />
         <View style={styles.officialCvModalOverlay}>
           <View style={styles.officialCvModalSheet}>
             <View style={styles.officialCvModalHeader}>
@@ -1226,6 +1244,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
 
             <View style={styles.officialCvPreviewBox}>
               <CvTemplatePreview cv={officialCvData} template={cvTemplate} />
+              <CvExpandPill testID="official-cv-fullscreen" onPress={() => setCvFullPreview({ source: 'official', cv: officialCvData, template: cvTemplate, style: null })} />
             </View>
 
             <View style={styles.officialCvFooter}>

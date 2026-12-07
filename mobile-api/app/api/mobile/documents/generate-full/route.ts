@@ -10,7 +10,7 @@ import { sendPushToUser } from '@/lib/push';
 import { isStudyField, outlineFor } from '@/lib/document-outlines';
 import { escapeHtml, normalizeHeadings } from '@/lib/document-render';
 import { llmRewrite, outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
-import { HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules } from '@/lib/writing-rules';
+import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules } from '@/lib/writing-rules';
 import { listDocumentFiles } from '@/lib/document-files-db';
 import { retrieveSourcesContext, SOURCES_GROUNDING_RULES } from '@/lib/source-context';
 import {
@@ -381,6 +381,8 @@ export async function POST(request: NextRequest) {
           : `- Utilise uniquement ce que l'étudiant a dit dans la discussion. Une piste non confirmée porte la mention « à vérifier ».`,
         ...(retrieved ? [SOURCES_GROUNDING_RULES] : []),
         `- Longueur adaptée à ce que tu sais : mieux vaut une section courte et vraie, avec des crochets, qu'une section longue et vague.`,
+        '',
+        /introduction|conclusion|résumé|abstract|dédicace|remerciement|avant-propos/i.test(section.title) ? '' : ACADEMIC_VISUALS_RULE,
         '',
         HTML_FORMAT_RULE,
       ].join('\n');

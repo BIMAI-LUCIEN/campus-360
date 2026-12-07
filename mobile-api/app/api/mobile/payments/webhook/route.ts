@@ -19,7 +19,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(result.body, { status: result.status });
   } catch (error) {
     console.error('[Payment Webhook Error]', error);
-    const message = error instanceof Error ? error.message : 'Erreur interne de traitement';
-    return NextResponse.json({ error: message, success: false }, { status: 500 });
+    return NextResponse.json({ error: 'Erreur interne de traitement.', success: false }, { status: 500 });
   }
 }

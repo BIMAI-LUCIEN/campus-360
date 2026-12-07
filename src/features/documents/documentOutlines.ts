@@ -1,4 +1,5 @@
-// Default outlines of internship reports and theses, by field of study. Every
+// Default outlines of internship reports and theses, by field of study. The
+// order of the pages follows the reference report (IUT de Douala, 2026). Every
 // outline shares the same frame (cover, preliminary pages, introduction,
 // chapters, conclusion, references, appendices); only the chapters change, and
 // the section titles are what `classifySection` recognises for the layout.
@@ -37,11 +38,9 @@ export const fieldFromProfile = (...hints: (string | null | undefined)[]): Study
 
 const REPORT_CHAPTERS: Record<StudyField, string[]> = {
   informatique: [
-    'Chapitre 1 : Présentation de la structure d’accueil',
-    'Chapitre 2 : Déroulement du stage et missions',
-    'Chapitre 3 : Analyse du besoin et conception',
-    'Chapitre 4 : Réalisation, tests et résultats',
-    'Chapitre 5 : Bilan du stage et recommandations',
+    'Chapitre 1 : Présentation de l’entreprise et déroulement du stage',
+    'Chapitre 2 : Analyse et conception de la solution technique',
+    'Chapitre 3 : Mise en œuvre, résultats et difficultés rencontrées',
   ],
   gestion: [
     'Chapitre 1 : Présentation de la structure d’accueil',
@@ -115,15 +114,17 @@ export const outlineFor = (kind: OutlineKind, field: StudyField): string[] => {
     'Page de garde',
     'Dédicace',
     'Remerciements',
-    ...(memoir ? ['Résumé', 'Abstract'] : ['Avant-propos']),
     'Sommaire',
+    'Résumé',
+    'Abstract',
+    'Liste des figures',
+    'Liste des tableaux',
     'Liste des abréviations',
-    'Liste des figures et tableaux',
-    ...(memoir ? [] : ['Fiche d’identification du stage']),
     'Introduction générale',
     ...(memoir ? MEMOIR_CHAPTERS[field] : REPORT_CHAPTERS[field]),
     'Conclusion générale',
-    'Bibliographie',
+    'Références bibliographiques',
     'Annexes',
+    'Table des matières',
   ];
 };

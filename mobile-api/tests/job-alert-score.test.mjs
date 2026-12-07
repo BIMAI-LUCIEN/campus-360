@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { loadTs } from './helpers/load-ts.mjs';
+import { loadTsWithPackages } from './helpers/load-ts.mjs';
 
-const { scoreJobForStudent, fieldMatches, STRONG_MATCH } = await loadTs('lib/job-alert-score.ts');
+const { scoreJobForStudent, fieldMatches, STRONG_MATCH } = await loadTsWithPackages('lib/job-alert-score.ts', [
+  'lib/stage-matching-core.ts',
+]);
 
 const devJob = {
   title: 'Stagiaire Développeur Web',

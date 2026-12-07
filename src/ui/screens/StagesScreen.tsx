@@ -45,7 +45,16 @@ import type { StageJob } from '../../types';
 import { fetchStageJobs, isStageJobsCacheFresh, peekStageJobs } from '../../features/stages/stagesApi';
 import { AiApplyModal, type ApplicationProfilePatch } from '../../features/stages/AiApplyModal';
 import { ExternalOfferModal } from '../../features/stages/ExternalOfferModal';
-import { analyzeJobMatch } from '../../features/stages/aiMatchEngine';
+import { analyzeJobMatch, isSkillCoveredByStudent } from '../../features/stages/aiMatchEngine';
+import {
+  fetchAiDetailMatch,
+  fetchAiRankMatches,
+  mergeAiMatchIntoJobs,
+  peekAiDetailMatch,
+  peekAiRankMatches,
+  profileMatchSignature,
+  type AiMatchResult,
+} from '../../features/stages/aiMatchApi';
 import { cleanPhoneNumber } from '../../features/whatsapp/whatsappService';
 import { SearchFilterBar } from '../GlassComponents';
 import { AdaptiveOfferImage, hasCustomFlyer } from '../AdaptiveOfferImage';
@@ -79,6 +88,7 @@ interface StagesScreenProps {
     phoneWhatsapp?: string;
     major: string;
     educationLevel: string;
+    university?: string;
     skills: string[];
     portfolioUrl?: string;
     tokens?: number;
@@ -278,6 +288,7 @@ const StageJobCard = React.memo(function StageJobCard({
             <View style={styles.floatingMatchBadge}>
               <Star size={11} color={stitchColors.emeraldTone} fill={stitchColors.emeraldTone} />
               <Text style={styles.floatingMatchText}>
+                {job.matchSource === 'ai' || job.matchSource === 'cache' ? 'IA · ' : ''}
                 {matchScore}% Match
               </Text>
             </View>
@@ -312,6 +323,7 @@ const StageJobCard = React.memo(function StageJobCard({
             <View style={styles.floatingMatchBadge}>
               <Star size={11} color={stitchColors.emeraldTone} fill={stitchColors.emeraldTone} />
               <Text style={styles.floatingMatchText}>
+                {job.matchSource === 'ai' || job.matchSource === 'cache' ? 'IA · ' : ''}
                 {matchScore}% Match
               </Text>
             </View>
@@ -501,8 +513,23 @@ function StagesScreenBase({
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // The parent rebuilds the skills array on every render: depend on its content, not its identity.
+  // The parent rebuilds arrays/objects on render: depend on a stable profile signature.
   const skillsKey = (studentProfile.skills ?? []).join('|');
+  const matchProfile = useMemo(
+    () => ({
+      major: studentProfile.major,
+      educationLevel: studentProfile.educationLevel,
+      university: studentProfile.university,
+      skills: studentProfile.skills,
+    }),
+    [studentProfile.major, studentProfile.educationLevel, studentProfile.university, skillsKey],
+  );
+  const profileSig = profileMatchSignature(matchProfile);
+  const [aiRankMatches, setAiRankMatches] = useState<Record<string, AiMatchResult>>(
+    () => peekAiRankMatches(matchProfile) ?? {},
+  );
+  const [detailAiMatch, setDetailAiMatch] = useState<AiMatchResult | null>(null);
+  const [detailAiLoading, setDetailAiLoading] = useState(false);
   const { openOnSite, trackOnSite } = useApplyOnSite();
   const requestId = React.useRef(0);
 
@@ -512,7 +539,7 @@ function StagesScreenBase({
       sector: activeSector,
       kind: activeKind,
       userSkills: studentProfile.skills,
-      studentProfile,
+      studentProfile: matchProfile,
     };
     const cached = peekStageJobs(params);
     if (cached) {
@@ -548,11 +575,52 @@ function StagesScreenBase({
 
   useEffect(() => {
     loadData();
-  }, [debouncedQuery, activeSector, activeKind, skillsKey]);
+  }, [debouncedQuery, activeSector, activeKind, profileSig]);
+
+  useEffect(() => {
+    let active = true;
+    const cached = peekAiRankMatches(matchProfile);
+    if (cached) {
+      setAiRankMatches(cached);
+      return;
+    }
+    setAiRankMatches({});
+    if (jobs.length === 0) return;
+    void fetchAiRankMatches(matchProfile).then((next) => {
+      if (active && Object.keys(next).length > 0) setAiRankMatches(next);
+    });
+    return () => { active = false; };
+  }, [profileSig, jobs.length]);
+
+  useEffect(() => {
+    let active = true;
+    if (!selectedDetailJob) {
+      setDetailAiMatch(null);
+      setDetailAiLoading(false);
+      return;
+    }
+    const cached = peekAiDetailMatch(selectedDetailJob.id, matchProfile);
+    if (cached) {
+      setDetailAiMatch(cached);
+      setDetailAiLoading(false);
+      return;
+    }
+    setDetailAiMatch(null);
+    setDetailAiLoading(true);
+    void fetchAiDetailMatch(selectedDetailJob.id, matchProfile).then((next) => {
+      if (!active) return;
+      if (next) setDetailAiMatch(next);
+      setDetailAiLoading(false);
+    });
+    return () => { active = false; };
+  }, [selectedDetailJob?.id, profileSig]);
 
   const onRefresh = () => {
     setRefreshing(true);
     loadData(true);
+    void fetchAiRankMatches(matchProfile, true).then((next) => {
+      if (Object.keys(next).length > 0) setAiRankMatches(next);
+    });
   };
 
   const toggleFavorite = (jobId: string) => {
@@ -652,21 +720,38 @@ function StagesScreenBase({
     onFocusHandled?.();
   }, [focusJobId, jobs]);
 
-  // `jobs` already carries the match fields (computed in stagesApi with the same profile):
-  // recomputing them on every render made each tap re-score the whole list.
+  const mergedJobs = useMemo(
+    () => mergeAiMatchIntoJobs(jobs, aiRankMatches),
+    [jobs, aiRankMatches],
+  );
+
   const displayedJobs = useMemo(() => {
     if (showTopThreeOnly) {
-      return [...jobs].sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0)).slice(0, 3);
+      return [...mergedJobs].sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0)).slice(0, 3);
     }
-    return jobs;
-  }, [jobs, showTopThreeOnly]);
+    return mergedJobs;
+  }, [mergedJobs, showTopThreeOnly]);
 
   // One clock reading per list refresh, shared by every card's "added X ago" label.
   const listNow = useMemo(() => new Date(), [displayedJobs]);
 
   const detailMatch = useMemo(() => {
-    return selectedDetailJob ? analyzeJobMatch(selectedDetailJob, studentProfile) : null;
-  }, [selectedDetailJob, studentProfile]);
+    if (!selectedDetailJob) return null;
+    const base = analyzeJobMatch(selectedDetailJob, matchProfile);
+    const ai = detailAiMatch ?? aiRankMatches[selectedDetailJob.id];
+    if (!ai) return base;
+    return {
+      ...base,
+      score: ai.score,
+      headline: `${ai.verdict} (${ai.score}%)`,
+      matchedPoints: ai.reasons.length > 0 ? ai.reasons : base.matchedPoints,
+      strategicAdvice: ai.advice || base.strategicAdvice,
+      keyStrengths: ai.matchedSkills.length > 0 ? ai.matchedSkills : base.keyStrengths,
+      matchedSkills: ai.matchedSkills.length > 0 ? ai.matchedSkills : base.matchedSkills,
+      missingSkills: ai.missingSkills,
+      source: ai.source,
+    };
+  }, [selectedDetailJob, matchProfile, detailAiMatch, aiRankMatches]);
 
   const handleSelectJob = useCallback((job: StageJob) => {
     setSelectedDetailJob(job);
@@ -1052,7 +1137,8 @@ function StagesScreenBase({
                   <View style={styles.aiMatchPill}>
                     <Star size={12} color={stitchColors.emeraldTone} fill={stitchColors.emeraldTone} style={{ marginRight: 4 }} />
                     <Text style={styles.aiMatchPillText}>
-                      {selectedDetailJob.matchScore || detailMatch?.score || 0}% Match
+                      {detailMatch?.source === 'ai' || detailMatch?.source === 'cache' ? 'IA · ' : ''}
+                      {detailMatch?.score ?? selectedDetailJob.matchScore ?? 0}% Match
                     </Text>
                   </View>
                 </View>
@@ -1212,9 +1298,9 @@ function StagesScreenBase({
                       <Text style={styles.detailSectionTitle}>Compétences &amp; Technologies requises</Text>
                       <View style={styles.skillsTagWrap}>
                         {selectedDetailJob.requirements.map((req, rIdx) => {
-                          const isUserSkill = studentProfile.skills?.some(
-                            (s) => s.toLowerCase() === req.toLowerCase()
-                          );
+                          const isUserSkill =
+                            isSkillCoveredByStudent(studentProfile.skills ?? [], req) ||
+                            Boolean(detailMatch?.matchedSkills?.some((ms) => isSkillCoveredByStudent([ms], req)));
                           return (
                             <View
                               key={rIdx}
@@ -1292,16 +1378,48 @@ function StagesScreenBase({
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                           <Sparkles size={16} color={stitchColors.emeraldTone} />
-                          <Text style={styles.aiAdviceBannerTitle}>Analyse d'Affinité IA</Text>
+                          <Text style={styles.aiAdviceBannerTitle}>
+                            {detailMatch?.source === 'ai' || detailMatch?.source === 'cache'
+                              ? "Analyse d'Affinité IA"
+                              : "Analyse de Compatibilité"}
+                          </Text>
                         </View>
                         <Text style={styles.aiAdviceScoreBadge}>
+                          {detailAiLoading ? 'Analyse IA… · ' : ''}
                           {detailMatch?.score ?? 0}% de compatibilité
                         </Text>
                       </View>
                       <Text style={styles.aiAdviceHeadline}>
-                        {detailMatch?.headline || 'Profil hautement recommandé pour ce poste'}
+                        {detailMatch?.headline || 'Analyse selon ton profil et tes compétences'}
                       </Text>
                     </View>
+
+                    {detailMatch?.matchedSkills && detailMatch.matchedSkills.length > 0 && (
+                      <View style={styles.detailSection}>
+                        <Text style={styles.detailSectionTitle}>Compétences alignées</Text>
+                        <View style={styles.skillsTagWrap}>
+                          {detailMatch.matchedSkills.map((skill, idx) => (
+                            <View key={`m-${idx}`} style={[styles.detailSkillChip, styles.detailSkillChipMatched]}>
+                              <CheckCircle2 size={11} color={stitchColors.sienna} style={{ marginRight: 4 }} />
+                              <Text style={[styles.detailSkillChipText, styles.detailSkillChipTextMatched]}>{skill}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+
+                    {detailMatch?.missingSkills && detailMatch.missingSkills.length > 0 && (
+                      <View style={styles.detailSection}>
+                        <Text style={styles.detailSectionTitle}>Compétences à renforcer pour cette offre</Text>
+                        <View style={styles.skillsTagWrap}>
+                          {detailMatch.missingSkills.map((skill, idx) => (
+                            <View key={`miss-${idx}`} style={styles.detailSkillChip}>
+                              <Text style={styles.detailSkillChipText}>{skill}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
 
                     {detailMatch && detailMatch.matchedPoints.length > 0 && (
                       <View style={styles.detailSection}>
