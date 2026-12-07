@@ -49,6 +49,8 @@ type DocumentImagesModalProps = {
   documentId: string;
   onInsertFigure: (figure: InsertFigurePayload) => void;
   onImagesUpdated?: (count: number) => void;
+  /** Figure suggested by the AI in the section: shown above the picker. */
+  suggestion?: string | null;
 };
 
 type PendingUpload = {
@@ -57,7 +59,7 @@ type PendingUpload = {
   error: string | null;
 };
 
-export function DocumentImagesModal({ visible, onClose, documentId, onInsertFigure, onImagesUpdated }: DocumentImagesModalProps) {
+export function DocumentImagesModal({ visible, onClose, documentId, onInsertFigure, onImagesUpdated, suggestion }: DocumentImagesModalProps) {
   const [images, setImages] = useState<DocumentImageRecord[]>([]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [captions, setCaptions] = useState<Record<string, string>>({});
@@ -172,6 +174,12 @@ export function DocumentImagesModal({ visible, onClose, documentId, onInsertFigu
           </View>
 
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
+            {suggestion ? (
+              <View style={styles.suggestionBox} accessibilityRole="text">
+                <Text style={styles.suggestionLabel}>Figure conseillée par l’IA</Text>
+                <Text style={styles.suggestionText}>{suggestion}</Text>
+              </View>
+            ) : null}
             <Pressable
               style={[styles.pickBtn, busy && styles.disabled]}
               onPress={handlePick}
@@ -405,4 +413,15 @@ const styles = StyleSheet.create({
   widthChipText: { color: stitchColors.inkSoft, fontSize: 12.5 },
   widthChipTextActive: { color: stitchColors.siennaDeep, fontWeight: '800' },
   ghostBtnText: { color: stitchColors.primary, fontSize: 12.5, fontWeight: '700' },
+  suggestionBox: {
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: stitchColors.sienna,
+    backgroundColor: stitchColors.siennaBg,
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+  },
+  suggestionLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.4, textTransform: 'uppercase', color: stitchColors.siennaDeep },
+  suggestionText: { fontSize: 14, lineHeight: 20, color: stitchColors.ink },
 });

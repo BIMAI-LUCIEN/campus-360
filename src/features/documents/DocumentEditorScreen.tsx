@@ -32,8 +32,12 @@ import { classifySection } from './documentRender';
 import { documentDownloadName } from './documentFileName';
 import { DocumentStylePanel } from './DocumentStylePanel';
 import { EditorSurface, type EditorSurfaceHandle } from './EditorSurface';
+import { fillTodoMarker, findTodoMarkers, numberDocument } from './documentNumbering';
+import { DocumentTodoPanel, type TodoGroup } from './DocumentTodoPanel';
+import { DocumentOutlineView } from './DocumentOutlineView';
+import { DefenseCoachModal } from '../../ui/screens/DefenseCoachModal';
 import {
-  Sparkles, Send, ArrowLeft, Plus, Trash2, FileText, Image as ImageIcon, BookOpen, Eye
+  Sparkles, Send, ArrowLeft, Plus, Trash2, FileText, Image as ImageIcon, BookOpen, Eye, ClipboardList, AlertCircle, School, GraduationCap,
 } from 'lucide-react-native';
 import { stitchColors } from '../../theme/stitch';
 import { AppAlert } from '../../ui/AppAlert';
@@ -138,6 +142,10 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
   const [coverLogoUrls, setCoverLogoUrls] = useState<{ school?: string | null; company?: string | null; department?: string | null }>({});
   const [exportVisible, setExportVisible] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
+  const [todoVisible, setTodoVisible] = useState(false);
+  const [coachVisible, setCoachVisible] = useState(false);
+  // Figure suggested by the AI card the student tapped, shown in the images sheet.
+  const [imageSuggestion, setImageSuggestion] = useState<string | null>(null);
   const previewSurfaceRef = useRef<EditorSurfaceHandle | null>(null);
 
   const editorSurfaceRef = useRef<EditorSurfaceHandle | null>(null);
@@ -258,6 +266,26 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
       }
       if (data.type === 'stats') {
         setWordCount(data.wordCount || 0);
+        return;
+      }
+      if (data.type === 'suggestion') {
+        const isTable = data.kind === 'table';
+        const title = typeof data.title === 'string' ? data.title : '';
+        AppAlert.alert(isTable ? 'Tableau conseillé' : 'Figure conseillée', typeof data.text === 'string' ? data.text : '', [
+          {
+            text: isTable ? 'Insérer le tableau' : 'Ajouter l’image',
+            onPress: () => {
+              if (isTable) {
+                editorSurfaceRef.current?.injectJavaScript(`insertSuggestedTable(${JSON.stringify(title)}); true;`);
+              } else {
+                setImageSuggestion(typeof data.text === 'string' ? data.text : title);
+                setImagesModalVisible(true);
+              }
+            },
+          },
+          { text: 'Retirer le conseil', style: 'destructive', onPress: () => editorSurfaceRef.current?.injectJavaScript('dismissSuggestion(); true;') },
+          { text: 'Plus tard', style: 'cancel' },
+        ]);
         return;
       }
       if (data.type === 'change') {
@@ -567,9 +595,67 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
   };
 
   const insertAtCursor = (html: string) => runInEditor(`insertAiContent(${JSON.stringify(html)}); true;`);
+
+  // Every section at its latest state (the one being edited included).
+  const liveSections = useMemo(
+    () => sections.map((s) => (s.id === currentSectionId ? { ...s, content_html: currentHtml } : s)),
+    [sections, currentSectionId, currentHtml],
+  );
+  // What the defense coach needs, read from the cover and the sections as they stand now.
+  const coachInput = useMemo(() => {
+    const cover = report?.cover_data || {};
+    const text = (key: string) => (typeof cover[key] === 'string' ? (cover[key] as string).trim() : '');
+    const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+    const summary =
+      liveSections.find((s) => /^(résumé|resume|abstract)/i.test(s.title.trim())) ||
+      liveSections.find((s) => /introduction/i.test(s.title));
+    return {
+      title: text('title') || report?.title || '',
+      field: text('specialty') || undefined,
+      company: report?.template_type === 'stage' ? text('company') || undefined : undefined,
+      level: text('degree') || undefined,
+      abstract: summary ? plain(summary.content_html || '').slice(0, 3000) || undefined : undefined,
+      tableOfContents: liveSections
+        .map((s) => s.title.trim())
+        .filter((t) => t && !/^(page de garde|sommaire|table des matières|liste)/i.test(t))
+        .slice(0, 30),
+    };
+  }, [report, liveSections]);
+  // Gaps the AI left between brackets, section by section.
+  const todoGroups = useMemo<TodoGroup[]>(
+    () => liveSections
+      .map((s) => ({ sectionId: s.id, title: s.title, todos: findTodoMarkers(s.content_html || '') }))
+      .filter((g) => g.todos.length > 0),
+    [liveSections],
+  );
+  const todoTotal = todoGroups.reduce((n, g) => n + g.todos.length, 0);
+  const todoCountBySection = useMemo(() => new Map(todoGroups.map((g) => [g.sectionId, g.todos.length])), [todoGroups]);
+
+  // Replaces one gap with the student's answer, in the editor or in another section.
+  const fillTodo = (sectionId: string, raw: string, value: string): boolean => {
+    const section = liveSections.find((s) => s.id === sectionId);
+    if (!section) return false;
+    const next = fillTodoMarker(section.content_html || '', raw, value);
+    if (next === (section.content_html || '')) return false;
+    if (sectionId === currentSectionId) {
+      setCurrentHtml(next);
+      editorSurfaceRef.current?.injectJavaScript(`setEditorContent(${JSON.stringify(next)}); true;`);
+    } else {
+      setSections((prev) => prev.map((s) => (s.id === sectionId ? { ...s, content_html: next } : s)));
+    }
+    saveSectionContent(sectionId, next);
+    return true;
+  };
   const isCoverSection = currentTitle.toLowerCase().includes('page de garde');
   const isTocSection = currentTitle.toLowerCase().includes('sommaire');
   const isListsSection = classifySection(currentTitle).kind === 'lists';
+  // Table of contents and lists of figures/tables, as the export will build them.
+  const outline = useMemo(
+    () => (isTocSection || isListsSection)
+      ? numberDocument(liveSections.map((s) => ({ id: s.id, title: s.title, content_html: s.content_html || '' })), style, { markers: false })
+      : null,
+    [isTocSection, isListsSection, liveSections, style],
+  );
   // Sections written through the interview: everything the student writes in
   // prose (not the cover, the generated pages, references or appendices).
   const interviewSectionId =
@@ -600,7 +686,8 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
           </Pressable>
         </View>
         <View style={styles.centered}>
-          <Text style={styles.errorText}>❌ {error}</Text>
+          <AlertCircle size={28} color={stitchColors.error} />
+          <Text style={styles.errorText}>{error}</Text>
           <Pressable style={styles.retryBtn} onPress={loadReport}>
             <Text style={styles.retryBtnText}>Réessayer</Text>
           </Pressable>
@@ -651,6 +738,7 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
             accessibilityLabel="Aperçu du document"
           >
             <Eye size={16} color={stitchColors.siennaDeep} />
+            <Text style={styles.previewBtnText}>Aperçu</Text>
           </Pressable>
           <Pressable
             style={[styles.headerActionBtn, styles.pdfBtn]}
@@ -689,6 +777,11 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
                 >
                   {sec.title}
                 </Text>
+                {todoCountBySection.get(sec.id) ? (
+                  <View style={styles.tabTodoDot} accessibilityLabel={`${todoCountBySection.get(sec.id)} infos à compléter`}>
+                    <Text style={styles.tabTodoDotText}>{todoCountBySection.get(sec.id)}</Text>
+                  </View>
+                ) : null}
                 {!sec.is_system && active && (
                   <Pressable
                     hitSlop={8}
@@ -723,7 +816,10 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>📄 Page de Garde</Text>
+              <View style={styles.cardTitleRow}>
+                <School size={18} color={stitchColors.primary} />
+                <Text style={styles.cardTitle}>Page de garde</Text>
+              </View>
               <Text style={styles.cardSubtitle}>
                 Renseignez les informations officielles de présentation de votre établissement.
               </Text>
@@ -757,46 +853,32 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
               <Text style={styles.coverStyleBtnText}>Modèle de page de garde, logos et lignes du jury →</Text>
             </Pressable>
           </ScrollView>
-        ) : isListsSection ? (
-          <ScrollView style={styles.scrollContent} contentContainerStyle={styles.formContainer}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>Listes des figures et des tableaux</Text>
-              <Text style={styles.cardSubtitle}>
-                Générées automatiquement à l’export, avec les numéros de page, à partir des légendes de vos images et de vos tableaux.
-                Pour ajouter une légende à un tableau : placez le curseur dans le tableau, puis « + Légende ».
-              </Text>
-            </View>
-          </ScrollView>
-        ) : isTocSection ? (
-          /* ── 2. TABLE DES MATIÈRES (SOMMAIRE) ────────────────────────── */
-          <ScrollView style={styles.scrollContent} contentContainerStyle={styles.formContainer}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>📑 Sommaire du Document</Text>
-              <Text style={styles.cardSubtitle}>
-                Cliquez sur une section pour y accéder et rédiger son contenu directement.
-              </Text>
-            </View>
-
-            <View style={styles.tocList}>
-              {sections.map((sec, index) => (
-                <Pressable
-                  key={sec.id}
-                  style={styles.tocItem}
-                  onPress={() => handleSelectSection(sec.id)}
-                >
-                  <Text style={styles.tocItemNumber}>{index + 1}.</Text>
-                  <Text style={styles.tocItemTitle}>{sec.title}</Text>
-                  <Text style={styles.tocItemArrow}>Ouvrir →</Text>
-                </Pressable>
-              ))}
-            </View>
-          </ScrollView>
+        ) : (isListsSection || isTocSection) && outline ? (
+          /* ── 2. SOMMAIRE ET LISTES, générés en direct ─────────────────── */
+          <DocumentOutlineView
+            mode={isTocSection ? 'toc' : 'lists'}
+            sectionTitle={currentTitle}
+            numbered={outline}
+            onOpenSection={handleSelectSection}
+          />
         ) : (
           /* ── 3. WORD-LIKE WYSIWYG SHEET EDITOR ────────────────────────── */
           <View style={styles.editorFlex}>
             {/* Meta info: Section title & Word count */}
             <View style={styles.editorMetaRow}>
-              <Text style={styles.currentSectionTitle}>{currentTitle}</Text>
+              <Text style={styles.currentSectionTitle} numberOfLines={1}>{currentTitle}</Text>
+              {todoCountBySection.get(currentSectionId || '') ? (
+                <Pressable
+                  style={styles.todoChip}
+                  onPress={() => setTodoVisible(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Voir les informations à compléter"
+                  hitSlop={8}
+                >
+                  <ClipboardList size={13} color={stitchColors.warningDeep} />
+                  <Text style={styles.todoChipText}>{todoCountBySection.get(currentSectionId || '')} à compléter</Text>
+                </Pressable>
+              ) : null}
               <Text style={styles.wordCountBadge}>{wordCount} mots</Text>
             </View>
 
@@ -816,14 +898,33 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
                 <Plus size={14} color={stitchColors.primary} />
                 <Text style={styles.docActionText}>Section</Text>
               </Pressable>
-              <Pressable style={styles.docActionBtn} onPress={() => setImagesModalVisible(true)}>
+              <Pressable style={styles.docActionBtn} onPress={() => { setImageSuggestion(null); setImagesModalVisible(true); }}>
                 <ImageIcon size={14} color={stitchColors.primary} />
                 <Text style={styles.docActionText}>Image{imagesCount > 0 ? ` (${imagesCount})` : ''}</Text>
               </Pressable>
-              <Pressable style={styles.docActionBtn} onPress={() => setEditorTab('assistant')}>
-                <Sparkles size={14} color={stitchColors.primary} />
-                <Text style={styles.docActionText}>Assistant</Text>
+              <Pressable
+                style={[styles.docActionBtn, todoTotal > 0 && styles.docActionWarn]}
+                onPress={() => setTodoVisible(true)}
+                accessibilityLabel="Informations à compléter"
+              >
+                <ClipboardList size={14} color={todoTotal > 0 ? stitchColors.warningDeep : stitchColors.primary} />
+                <Text style={[styles.docActionText, todoTotal > 0 && styles.docActionWarnText]}>
+                  À compléter{todoTotal > 0 ? ` (${todoTotal})` : ''}
+                </Text>
               </Pressable>
+              {(report?.template_type === 'stage' || report?.template_type === 'memoire') && (
+                <Pressable
+                  style={styles.docActionBtn}
+                  onPress={() => {
+                    flushPendingSave();
+                    setCoachVisible(true);
+                  }}
+                  accessibilityLabel="Coach de soutenance"
+                >
+                  <GraduationCap size={14} color={stitchColors.primary} />
+                  <Text style={styles.docActionText}>Soutenance</Text>
+                </Pressable>
+              )}
             </View>
 
             {/* Bottom Quick AI Action Bar */}
@@ -834,6 +935,9 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
                 placeholderTextColor={stitchColors.inkMuted}
                 value={aiPrompt}
                 onChangeText={setAiPrompt}
+                returnKeyType="send"
+                onSubmitEditing={() => { if (!aiLoading && aiPrompt.trim()) handleRunAi(aiPrompt); }}
+                accessibilityLabel="Demande à l’IA"
               />
               <Pressable
                 style={[styles.aiDockBtn, aiLoading && { opacity: 0.5 }]}
@@ -930,7 +1034,19 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
         <Pressable style={styles.layoutBackdrop} onPress={() => setExportVisible(false)}>
           <Pressable style={styles.layoutSheet} onPress={() => undefined}>
             <Text style={styles.layoutTitle}>Exporter le document</Text>
-            <Text style={styles.layoutHint}>Mise en page, images et sommaire inclus.</Text>
+            <Text style={styles.layoutHint}>Mise en page, images, sommaire et listes des figures et tableaux inclus. Les conseils de l’IA ne sont pas imprimés.</Text>
+            {todoTotal > 0 ? (
+              <Pressable
+                style={styles.exportWarn}
+                onPress={() => { setExportVisible(false); setTodoVisible(true); }}
+                accessibilityRole="button"
+              >
+                <ClipboardList size={16} color={stitchColors.warningDeep} />
+                <Text style={styles.exportWarnText}>
+                  {todoTotal} info{todoTotal > 1 ? 's' : ''} encore entre crochets. Touchez pour les compléter avant d’exporter.
+                </Text>
+              </Pressable>
+            ) : null}
             <Pressable
               style={styles.layoutDone}
               onPress={() => {
@@ -1002,6 +1118,32 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
         documentId={documentId}
         onInsertFigure={insertFigure}
         onImagesUpdated={setImagesCount}
+        suggestion={imageSuggestion}
+      />
+
+      {/* Mounted only while open: each opening coaches the document as it is now. */}
+      {coachVisible && coachInput.title.length >= 3 && (
+        <DefenseCoachModal
+          visible
+          onClose={() => setCoachVisible(false)}
+          reportTitle={coachInput.title}
+          field={coachInput.field}
+          company={coachInput.company}
+          level={coachInput.level}
+          abstract={coachInput.abstract}
+          tableOfContents={coachInput.tableOfContents}
+        />
+      )}
+
+      <DocumentTodoPanel
+        visible={todoVisible}
+        groups={todoGroups}
+        onClose={() => setTodoVisible(false)}
+        onFill={fillTodo}
+        onOpenSection={(sectionId) => {
+          setTodoVisible(false);
+          handleSelectSection(sectionId);
+        }}
       />
     </SafeAreaView>
   );
@@ -1024,7 +1166,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   errorText: {
-    color: '#F87171',
+    color: stitchColors.ink,
+    marginTop: 10,
     fontSize: 15,
     textAlign: 'center',
     marginBottom: 16,
@@ -1217,7 +1360,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
-    minWidth: 50,
+    minWidth: 44,
+    minHeight: 40,
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
@@ -1249,6 +1393,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    minHeight: 36,
     paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: 20,
@@ -1272,6 +1417,71 @@ const styles = StyleSheet.create({
   },
   tabDeleteBtn: {
     padding: 2,
+  },
+  tabTodoDot: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: stitchColors.warningTone,
+  },
+  tabTodoDotText: {
+    color: stitchColors.white,
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  previewBtnText: {
+    color: stitchColors.siennaDeep,
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  todoChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: stitchColors.warningBg,
+    borderWidth: 1,
+    borderColor: stitchColors.warningTone,
+  },
+  todoChipText: {
+    color: stitchColors.warningDeep,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  docActionWarn: {
+    borderColor: stitchColors.warningTone,
+    backgroundColor: stitchColors.warningBg,
+  },
+  docActionWarnText: {
+    color: stitchColors.warningDeep,
+  },
+  exportWarn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: stitchColors.warningTone,
+    backgroundColor: stitchColors.warningBg,
+    marginBottom: 4,
+  },
+  exportWarnText: {
+    flex: 1,
+    color: stitchColors.warningDeep,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
   },
   addTabBtn: {
     flexDirection: 'row',
@@ -1387,6 +1597,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 8,
     backgroundColor: stitchColors.surface,
@@ -1394,8 +1605,9 @@ const styles = StyleSheet.create({
     borderBottomColor: stitchColors.glassBorder,
   },
   currentSectionTitle: {
+    flex: 1,
     color: stitchColors.ink,
-    fontSize: 14.5,
+    fontSize: 15,
     fontWeight: '700',
   },
   wordCountBadge: {
@@ -1426,13 +1638,13 @@ const styles = StyleSheet.create({
   aiDockInput: {
     flex: 1,
     color: stitchColors.ink,
-    fontSize: 13,
-    paddingVertical: 6,
+    fontSize: 15,
+    paddingVertical: 8,
   },
   aiDockBtn: {
     backgroundColor: stitchColors.primary,
-    width: 34,
-    height: 34,
+    width: 40,
+    height: 40,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1457,7 +1669,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    minHeight: 44,
+    paddingHorizontal: 6,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: stitchColors.siennaSoft,
@@ -1482,7 +1695,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
-    paddingVertical: 9,
+    minHeight: 52,
+    paddingVertical: 8,
     borderTopWidth: 2,
     borderTopColor: 'transparent',
   },
