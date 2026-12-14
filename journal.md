@@ -4,6 +4,13 @@ Une entrée par action de tout skill qui agit (`date · tâche · skill · commi
 
 ---
 
+**2026-12-14 · hors plan · — · non commité · Écran noir au lancement et lenteur de navigation**
+
+- **Causes :** `expo-splash-screen` absent (splash jamais affiché, fenêtre `DayNight` noire en mode sombre) ; `Updates.reloadAsync()` automatique au lancement ; attente réseau de la session ; score des offres à environ 3 s par classement sur PC (800 000 `normalize`), relancé à chaque ouverture d'onglet.
+- **Fait :** `expo-splash-screen` + `expo-system-ui` et fond blanc (`app.json`) ; OTA téléchargée sans rechargement forcé ; ouverture depuis `loadCachedStudentSession` puis contrôle serveur ; caches dans `stageMatchingCore.ts` (et son jumeau) et `aiMatchEngine.ts` ; `useDeferredValue` sur l'onglet affiché (`AppShell.tsx`).
+- **Preuve :** 2 664 scores identiques ancien/nouveau ; classement 3 000 → environ 75 ms ; web : premier clic sur Stages 2 210 → 10 ms, accueil 2 293 → 499 ms ; typecheck 0 ; `mobile-api` 537 réussis, 0 échec ; thème Android contrôlé par `expo prebuild`.
+- **Points ouverts :** non testé sur téléphone ; l'écran noir exige un nouvel APK (modules natifs), le reste passe par OTA.
+
 **2026-12-07 · hors plan · deploy-and-push · `0ca7fd8` · Livraison : 10 modèles de CV Templates PRO**
 
 - **Commit :** `0ca7fd8` feat(cv) poussé sur `origin/main` (seuls les fichiers CV, plus mes lignes de `contexte-code.md` et `journal.md`).

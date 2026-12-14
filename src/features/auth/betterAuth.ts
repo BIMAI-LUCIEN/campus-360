@@ -390,7 +390,12 @@ const loadSession = async (): Promise<StudentSession | null> => {
     return null;
   }
 
-  // Fallback to persisted session in storage
+  return loadCachedStudentSession();
+};
+
+/** Session saved on the phone, without any network call: opens the app at once at launch. */
+export const loadCachedStudentSession = async (): Promise<StudentSession | null> => {
+  await hydratePromise.catch(() => {});
   const storedUser = (await authStorage.getItemAsync('campus-bordes_user')) || authStorage.getItem('campus-bordes_user');
   const storedToken = (await authStorage.getItemAsync('campus-bordes_session_token')) || authStorage.getItem('campus-bordes_session_token');
   if (storedUser && storedToken) {

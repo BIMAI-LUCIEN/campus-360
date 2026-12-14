@@ -21,17 +21,34 @@ export interface MatchAnalysis {
 
 export { isSkillCoveredByStudent };
 
-export function analyzeJobMatch(
-  job: StageJob,
-  student: {
-    major?: string;
-    educationLevel?: string;
-    university?: string;
-    skills?: string[];
-    location?: string;
-    address?: string;
-  },
-): MatchAnalysis {
+type MatchStudent = {
+  major?: string;
+  educationLevel?: string;
+  university?: string;
+  skills?: string[];
+  location?: string;
+  address?: string;
+};
+
+// Home, Stages and the offer detail score the same offers for the same profile: keep the last
+// result per offer so opening a tab does not recompute the whole list.
+const ANALYSIS_CACHE_MAX = 1000;
+const analysisCache = new Map<string, { key: string; analysis: MatchAnalysis }>();
+
+export function analyzeJobMatch(job: StageJob, student: MatchStudent): MatchAnalysis {
+  const key = JSON.stringify([
+    job.title, job.description, job.requirements, job.company?.industry, job.location, job.kind, job.contractType,
+    student.major, student.educationLevel, student.university, student.skills, student.location, student.address,
+  ]);
+  const hit = analysisCache.get(job.id);
+  if (hit && hit.key === key) return hit.analysis;
+  const analysis = computeJobMatch(job, student);
+  if (analysisCache.size >= ANALYSIS_CACHE_MAX) analysisCache.clear();
+  analysisCache.set(job.id, { key, analysis });
+  return analysis;
+}
+
+function computeJobMatch(job: StageJob, student: MatchStudent): MatchAnalysis {
   const result = analyzeDeterministicMatch(
     {
       title: job.title,

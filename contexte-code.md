@@ -1882,3 +1882,8 @@ Lit `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXPO_APP_ORIGIN`, 
   - `src/ui/screens/StagesScreen.tsx` (`detailFlyerFrame`) : ajout explicite de `width: '100%'`.
   - `src/ui/screens/HomeScreen.tsx` (`failedFlyers`) : bascule automatique sur la bannière sectorielle `cover` lorsqu'une URL `flyerUrl` expirée (ex. `403` Facebook) échoue au chargement.
   - Vérifié : `scripts/test-adaptive-offer-image.mjs` (4/4), `npm run typecheck` (0), `npm run lint:colors` (142 <= 146), `test-challenger-m3-adversarial.mjs` (83/83), `apply-method-link.test.mjs` (14/14), export Expo Web (`2 717` modules).
+
+- **2026-12-14** — **Lancement sans écran noir et navigation fluide** :
+  - `app.json` : splash via le plugin `expo-splash-screen` (masquage natif automatique, aucun import JS : l'OTA reste compatible avec les anciens APK 1.2.0), `expo-system-ui`, `backgroundColor` blanc. Nouvel APK requis.
+  - `src/AppShell.tsx` : `loadCachedStudentSession` ouvre l'app, `loadStudentSession` contrôle ensuite ; pas de `reloadAsync` automatique ; `activeSection` (barre) et `shownSection` (écran, différé).
+  - `stageMatchingCore.ts` ↔ `stage-matching-core.ts` : caches de `normalizeText` et des groupes de synonymes ; `aiMatchEngine.ts` : cache d'analyse par offre. Ne pas les retirer : sans eux, environ 3 s de calcul bloquant pour 111 offres.

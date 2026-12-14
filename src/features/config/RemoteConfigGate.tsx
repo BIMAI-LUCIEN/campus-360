@@ -104,7 +104,7 @@ export function RemoteConfigGate({ children }: { children: React.ReactNode }) {
     dismissedAnnouncement !== announcementKey;
 
   return (
-    <View style={styles.flex}>
+    <View style={styles.root}>
       {children}
       {showAnnouncement && announcement ? (
         <View style={styles.bannerWrap} pointerEvents="box-none">
@@ -145,6 +145,7 @@ function BlockingScreen(props: { title: string; message: string; actionLabel: st
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: stitchColors.paper },
   flex: { flex: 1 },
   bannerWrap: { position: 'absolute', left: 12, right: 12, bottom: 96 },
   banner: {

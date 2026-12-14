@@ -44,6 +44,7 @@ import {
   EmailVerificationRequiredError,
   getAuthCapabilities,
   getStudentAccount,
+  loadCachedStudentSession,
   loadStudentSession,
   checkStudentPasswordResetOtp,
   requestStudentPasswordReset,
@@ -658,7 +659,8 @@ function AppShellInner() {
 
     const restoreSession = async () => {
       try {
-        const [isPermCompleted, isIntroSeen, storedSession] = await Promise.all([
+        // Phone storage only: the server checks the session afterwards, in the background.
+        const [isPermCompleted, isIntroSeen, cachedSession] = await Promise.all([
           getOnboardingCompletedPermanently(),
           Platform.OS === 'web'
             ? Promise.resolve(
@@ -669,7 +671,7 @@ function AppShellInner() {
             : SecureStore.getItemAsync(introSeenStorageKey)
                 .then((v) => v === '1')
                 .catch(() => false),
-          loadStudentSession().catch(() => null),
+          loadCachedStudentSession().catch(() => null),
         ]);
 
         if (!mounted) return;
@@ -683,7 +685,7 @@ function AppShellInner() {
           setHasSeenOnboarding(true);
         }
 
-        if (storedSession) {
+        const openSession = (storedSession: StudentSession) => {
           setStudentSession(storedSession);
           setStudentProfile({
             id: storedSession.user.id,
@@ -705,6 +707,17 @@ function AppShellInner() {
           // Open the account at once; wallet and purchases refresh in the background.
           setIsSessionRestoring(false);
           void syncStudentAccount(storedSession);
+        };
+
+        if (cachedSession) openSession(cachedSession);
+        const session = await loadStudentSession();
+        if (!mounted) return;
+        if (session && session.user.id !== cachedSession?.user.id) {
+          openSession(session);
+        } else if (!session && cachedSession) {
+          // Expired or revoked on the server: back to the sign-in screen.
+          setStudentSession(null);
+          setStudentProfile(null);
         }
       } catch {
         await clearStudentSession().catch(() => undefined);
@@ -730,16 +743,10 @@ function AppShellInner() {
       try {
         const update = await Updates.checkForUpdateAsync();
         if (!update.isAvailable) return;
-        // Seamless OTA: download and apply silently at launch so the user always
-        // runs the latest code without reinstalling. The banner below is only a
-        // fallback if the automatic apply fails.
+        // Download silently; the update applies at the next cold start, or right away from the
+        // banner. Never reload by itself: it blanked the screen and restarted the app in use.
+        await Updates.fetchUpdateAsync().catch(() => undefined);
         setUpdateAvailable(true);
-        try {
-          await Updates.fetchUpdateAsync();
-          await Updates.reloadAsync();
-        } catch {
-          // Leave the banner up so the user can retry manually.
-        }
       } catch {}
     };
     checkForUpdates();
@@ -1252,14 +1259,18 @@ function AppShellInner() {
   );
   const studentSkillsStable = studentProfile?.skills ?? EMPTY_SKILLS;
 
+  // The nav bar follows `activeSection` at once; the screen itself renders right after, in an
+  // interruptible pass, so a heavy first opening never freezes the tap.
+  const shownSection = React.useDeferredValue(activeSection);
+
   // Main tabs stay mounted once opened; the others mount on demand.
   const [visitedSections, setVisitedSections] = React.useState<AppSection[]>(['home']);
   React.useEffect(() => {
-    if (!KEEP_ALIVE_SECTIONS.includes(activeSection)) return;
-    setVisitedSections((prev) => (prev.includes(activeSection) ? prev : [...prev, activeSection]));
-  }, [activeSection]);
+    if (!KEEP_ALIVE_SECTIONS.includes(shownSection)) return;
+    setVisitedSections((prev) => (prev.includes(shownSection) ? prev : [...prev, shownSection]));
+  }, [shownSection]);
   const isSectionRendered = (section: AppSection) =>
-    activeSection === section || (KEEP_ALIVE_SECTIONS.includes(section) && visitedSections.includes(section));
+    shownSection === section || (KEEP_ALIVE_SECTIONS.includes(section) && visitedSections.includes(section));
 
   // Opens the screen a push notification is about (data.type set by mobile-api sendPushToUser).
   const openFromNotification = (data: unknown) => {
@@ -1418,7 +1429,7 @@ function AppShellInner() {
         ) : (
           <View style={styles.appShell}>
             {/* TopBar (masqué sur l'écran profil qui possède déjà son propre en-tête dédié) */}
-            {activeSection !== 'account' && (
+            {shownSection !== 'account' && (
               <TopBar
                 appName="Campus 360"
                 onBellPress={openBellStable}
@@ -1437,7 +1448,7 @@ function AppShellInner() {
             {/* Content: chaque onglet principal garde son état et défilement dans son propre calque */}
             <KeyboardSafeView style={styles.stageContainer}>
               {isSectionRendered('stages') && (
-                <TabPane active={activeSection === 'stages'}>
+                <TabPane active={shownSection === 'stages'}>
                   <StagesScreen
                     focusJobId={focusJobId}
                     onFocusHandled={clearFocusJobStable}
@@ -1448,7 +1459,7 @@ function AppShellInner() {
                 </TabPane>
               )}
 
-              {activeSection === 'applications' && (
+              {shownSection === 'applications' && (
                 <View style={styles.tabPaneOverlay}>
                   <ApplicationsTimelineScreen
                     studentName={studentProfile?.name || 'Étudiant'}
@@ -1459,7 +1470,7 @@ function AppShellInner() {
               )}
 
               {isSectionRendered('resources') && (
-                <TabPane active={activeSection === 'resources'}>
+                <TabPane active={shownSection === 'resources'}>
                   <ResourcesScreen
                     documents={pdfDocuments}
                     packs={pdfPacks}
@@ -1483,7 +1494,7 @@ function AppShellInner() {
               )}
 
               {isSectionRendered('home') && (
-                <TabPane active={activeSection === 'home'}>
+                <TabPane active={shownSection === 'home'}>
                   <HomeScreen
                     studentProfile={studentProfile}
                     studentName={studentProfile?.name}
@@ -1503,7 +1514,7 @@ function AppShellInner() {
                 </TabPane>
               )}
 
-              {activeSection === 'explore' && (
+              {shownSection === 'explore' && (
                 <View style={styles.tabPaneOverlay}>
                   <ExploreScreen
                     documents={pdfDocuments}
@@ -1520,7 +1531,7 @@ function AppShellInner() {
                 </View>
               )}
 
-              {activeSection === 'library' && (
+              {shownSection === 'library' && (
                 <View style={styles.tabPaneOverlay}>
                   <LibraryScreen
                     ownedDocuments={ownedLibrary}
@@ -1533,7 +1544,7 @@ function AppShellInner() {
               )}
 
               {isSectionRendered('documents') && (
-                <TabPane active={activeSection === 'documents'}>
+                <TabPane active={shownSection === 'documents'}>
                   <DocumentsScreen
                     onEditDocument={setEditingDocumentId}
                     accountProfile={studentProfile}
@@ -1542,7 +1553,7 @@ function AppShellInner() {
               )}
 
               {isSectionRendered('account') && (
-                <TabPane active={activeSection === 'account'}>
+                <TabPane active={shownSection === 'account'}>
                   <ProfileScreen
                     studentProfile={studentProfile}
                     balance={balance}
@@ -1568,7 +1579,7 @@ function AppShellInner() {
                 </TabPane>
               )}
 
-              {activeSection !== 'stages' && activeSection !== 'applications' && activeSection !== 'resources' && activeSection !== 'premium' && activeSection !== 'account' && activeSection !== 'home' && activeSection !== 'explore' && activeSection !== 'library' && activeSection !== 'documents' ? (
+              {shownSection !== 'stages' && shownSection !== 'applications' && shownSection !== 'resources' && shownSection !== 'premium' && shownSection !== 'account' && shownSection !== 'home' && shownSection !== 'explore' && shownSection !== 'library' && shownSection !== 'documents' ? (
                 <ScrollView style={styles.tabPaneOverlay} showsVerticalScrollIndicator={false}>
                   <PdfStudentSection
                     documents={pdfDocuments}
@@ -1584,7 +1595,7 @@ function AppShellInner() {
                     purchasingDocumentId={purchasingDocumentId}
                     purchasingPackId={purchasingPackId}
                     onRefresh={refreshDocsStable}
-                    externalTab={activeSection === 'explore' ? 'packs' : 'library'}
+                    externalTab={shownSection === 'explore' ? 'packs' : 'library'}
                   />
                 </ScrollView>
               ) : null}

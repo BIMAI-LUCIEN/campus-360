@@ -71,14 +71,32 @@ const GENERIC_SKILL_WORDS = new Set([
   'professionnelle', 'avances', 'avance', 'avancee', 'generale', 'general', 'interne',
 ]);
 
-export const normalizeText = (value: string): string =>
-  (value || '')
+const computeNormalizedText = (value: string): string =>
+  value
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9+#]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+
+// Scoring 100+ offers normalizes the same keywords, synonyms and skills hundreds of thousands of
+// times. Short strings are kept in memory, otherwise one ranking blocks the phone for seconds.
+const NORMALIZE_CACHE_MAX_LENGTH = 80;
+const CACHE_MAX_ENTRIES = 5000;
+const normalizeCache = new Map<string, string>();
+
+const remember = <V>(cache: Map<string, V>, key: string, value: V): V => {
+  if (cache.size >= CACHE_MAX_ENTRIES) cache.clear();
+  cache.set(key, value);
+  return value;
+};
+
+export const normalizeText = (value: string): string => {
+  if (!value) return '';
+  if (value.length > NORMALIZE_CACHE_MAX_LENGTH) return computeNormalizedText(value);
+  return normalizeCache.get(value) ?? remember(normalizeCache, value, computeNormalizedText(value));
+};
 
 export const tokenizeWords = (normalized: string): string[] =>
   normalized ? normalized.split(' ').filter(Boolean) : [];
@@ -94,6 +112,8 @@ const tokenMatchesWord = (token: string, word: string): boolean => {
 export const hasKeyword = (normalizedText: string, tokens: readonly string[], keyword: string): boolean => {
   const kw = normalizeText(keyword);
   if (!kw || tokens.length === 0) return false;
+  // Every match below implies the keyword is a substring: reject the common case natively.
+  if (!normalizedText.includes(kw)) return false;
   if (!kw.includes(' ')) {
     return tokens.some((token) => tokenMatchesWord(token, kw));
   }
@@ -492,11 +512,16 @@ export const expandSkillAtoms = (skills: readonly string[]): string[] => {
 };
 
 const atomContainsPhrase = (haystack: string, needle: string): boolean => {
-  const hTokens = tokenizeWords(haystack);
-  return hasKeyword(haystack, hTokens, needle);
+  if (!haystack.includes(normalizeText(needle))) return false;
+  return hasKeyword(haystack, tokenizeWords(haystack), needle);
 };
 
-const findSkillClusterMatches = (atom: string): number[] => {
+const skillClusterCache = new Map<string, readonly number[]>();
+
+const findSkillClusterMatches = (atom: string): readonly number[] =>
+  skillClusterCache.get(atom) ?? remember(skillClusterCache, atom, computeSkillClusterMatches(atom));
+
+const computeSkillClusterMatches = (atom: string): number[] => {
   const indices: number[] = [];
   for (let i = 0; i < SKILL_SYNONYM_GROUPS.length; i += 1) {
     const group = SKILL_SYNONYM_GROUPS[i];
