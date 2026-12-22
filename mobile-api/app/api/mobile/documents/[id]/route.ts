@@ -14,6 +14,7 @@ import {
 } from '@/lib/document-style';
 import { documentStylePatchSchema } from '@/lib/document-style-schema';
 import { canStoreFiles, deleteStoredFile } from '@/lib/file-storage';
+import { isWritingUnlocked } from '@/lib/writing-access';
 
 export const runtime = 'nodejs';
 
@@ -66,9 +67,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
       return withCors(NextResponse.json({ error: 'Document introuvable.' }, { status: 404 }), request);
     }
 
-    const sections = await getDocumentSections(id);
+    const [sections, writingUnlocked] = await Promise.all([getDocumentSections(id), isWritingUnlocked(userId, document)]);
     return withCors(
-      NextResponse.json({ document: { ...document, document_style: resolveStyle(document.document_style) }, sections }),
+      NextResponse.json({
+        document: { ...document, document_style: resolveStyle(document.document_style), writing_unlocked: writingUnlocked },
+        sections,
+      }),
       request,
     );
   } catch (error) {

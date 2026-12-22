@@ -1453,3 +1453,27 @@ Rédaction assistée (Infos + CV réf + Précisions IA + Aide missions + CvEdito
 
 ### Prochaine étape
 `/plan-task` pour découper ce cadrage en tâches.
+
+## 26. Cadrage validé : bonus à 1 000 coins, coins du jour, première partie gratuite et captures bloquées (2026-12-22, voie Bounded)
+
+### 1. Problème
+Le bonus de 4 000 coins payait un mémoire entier (4 000 FCFA) ou 13 candidatures, et `generate-full` rédigeait tout le document gratuitement pendant le lancement. Un étudiant pouvait repartir avec son mémoire sans payer.
+
+### 2. Règles
+- Bonus d'inscription : 1 000 coins pendant le lancement, 300 ensuite. Les comptes existants gardent leur solde.
+- Coins du jour : +50 à la première ouverture, +50 quand une autre personne ouvre le lien de partage de l'étudiant. 100 par jour au plus.
+- Une seule première partie gratuite par compte, rapport ou mémoire, éditeur et atelier confondus : introduction et chapitre 1. Rendue si l'IA échoue.
+- La suite : 2 000 FCFA (rapport), 4 000 FCFA (mémoire) ou 1 000 FCFA par chapitre dans l'atelier. Débit avant l'IA, remboursement si elle échoue. Le texte déjà écrit n'est jamais remplacé.
+- Captures et enregistrement d'écran bloqués dans toute l'app (Android et iOS).
+
+### 3. Corrections du 2026-12-22 (demande : « corriger toutes ces erreurs »)
+- **Partage :** chaque étudiant a un lien `/telecharger?ami=<code>`. Les 50 coins arrivent quand la page reste ouverte 4 s chez quelqu'un d'autre. Ne comptent pas : sa propre connexion, un visiteur déjà compté depuis 30 jours, une connexion déjà comptée depuis 7 jours, les robots et aperçus de lien, les autres sites. Empreintes HMAC effacées après 30 jours.
+- **Assistant de l'éditeur :** hors document payé, l'IA ne rédige que la première partie, 3 fois au plus, une fois par compte. Ailleurs : 402 `WRITING_LOCKED`, avec le bouton « Payer ». Le chat donne des conseils courts sans rédiger. Remplace la décision du 2026-11-01 pour les rapports et mémoires. Un CV ou une lettre ne sert pas à écrire un mémoire.
+- **Écran filmé :** nom et e-mail de l'étudiant en filigrane sur l'éditeur, l'aperçu, l'atelier et le lecteur PDF, absents des exports. Aucun système ne peut empêcher un second téléphone de filmer : le filigrane permet de retrouver le compte.
+- **Rejeté :** créditer au retour de la feuille de partage (gain sans envoi) ; exiger une inscription du filleul (promesse différente du « partage une fois par jour »).
+
+### 4. Limites restantes
+- Deux personnes sur la même connexion que l'étudiant (Wi-Fi du campus) ne comptent pas comme visite.
+- Le blocage des captures exige un nouvel APK et n'existe pas sur le web.
+- `TRUST_PROXY=true` est nécessaire sur le VPS, sinon toutes les visites ont la même adresse et aucune n'est créditée.
+- `STARTING_COINS` posé sur le VPS remplace le code : le passer à 1000 au déploiement.

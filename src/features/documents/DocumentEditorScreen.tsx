@@ -41,6 +41,9 @@ import {
 } from 'lucide-react-native';
 import { stitchColors } from '../../theme/stitch';
 import { AppAlert } from '../../ui/AppAlert';
+import { PRICE_REPORT, PRICE_THESIS } from '../../types';
+import { assistantFetch, writeDocument, WritingLockedError } from './fullWritingApi';
+import { IdentityWatermark } from '../security/IdentityWatermark';
 
 // PDF rendering (Puppeteer) of a long report can take well over the 20 s read timeout.
 const EXPORT_TIMEOUT_MS = 120_000;
@@ -57,6 +60,8 @@ type Document = {
   cover_data: Record<string, string | boolean>;
   // Raw stored style; read through resolveStyle().
   document_style?: unknown;
+  // The AI may write everywhere: paid report or thesis, CV, letter.
+  writing_unlocked?: boolean;
 };
 
 // Cover fields. Examples are generic: nothing here is printed unless the student types it.
@@ -88,7 +93,13 @@ type DocumentSection = {
 type DocumentEditorScreenProps = {
   documentId: string;
   onClose: () => void;
+  onOpenWallet?: () => void;
 };
+
+const hasText = (html?: string) => !!html?.replace(/<[^>]*>|&nbsp;/g, '').trim();
+// Pages that say nothing about how far the writing went.
+const isSidePage = (title: string) =>
+  /^(page de garde|sommaire|table des mati|liste des|annexe|bibliographie|webographie|r[ée]f[ée]rences|d[ée]dicace|remerciement|r[ée]sum[ée]|abstract|fiche d)/i.test(title.trim());
 
 const downloadBlobOnWeb = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
@@ -102,7 +113,7 @@ const downloadBlobOnWeb = (blob: Blob, filename: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 };
 
-export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScreenProps) {
+export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: DocumentEditorScreenProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [report, setReport] = useState<Document | null>(null);
@@ -138,6 +149,7 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [addingSection, setAddingSection] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [writingRest, setWritingRest] = useState(false);
   const [styleVisible, setStyleVisible] = useState(false);
   const [coverLogoUrls, setCoverLogoUrls] = useState<{ school?: string | null; company?: string | null; department?: string | null }>({});
   const [exportVisible, setExportVisible] = useState(false);
@@ -219,6 +231,63 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
     if (pending) return saveSectionContent(pending.sectionId, pending.html);
     return Promise.resolve();
   };
+
+  // The first part is written and chapters are still empty: the AI can write the rest, paid once.
+  const isAcademic = report?.template_type === 'stage' || report?.template_type === 'memoire' || report?.template_type === 'blank';
+  const bodySections = sections.filter((s) => !isSidePage(s.title));
+  const canWriteRest =
+    isAcademic &&
+    bodySections.some((s) => hasText(s.id === currentSectionId ? currentHtml : s.content_html)) &&
+    bodySections.some((s) => !hasText(s.id === currentSectionId ? currentHtml : s.content_html));
+  const alreadyPaid = report?.writing_unlocked === true;
+  const restPrice = report?.template_type === 'memoire' ? PRICE_THESIS : PRICE_REPORT;
+
+  const writeRest = async () => {
+    if (!report || writingRest) return;
+    setWritingRest(true);
+    try {
+      await flushPendingSave();
+      const result = await writeDocument({ documentId, documentType: report.template_type, scope: 'full' });
+      if (result.ok) {
+        await loadReport();
+        if (result.unlockedOnly) {
+          AppAlert.alert('Document débloqué', 'L’IA peut maintenant rédiger chaque section avec toi, sans nouveau paiement.');
+        } else {
+          AppAlert.alert('Document rédigé', 'Relis chaque section et complète les passages entre crochets.');
+        }
+      } else if (result.code === 'INSUFFICIENT_COINS' && onOpenWallet) {
+        AppAlert.alert('Solde insuffisant', result.message, [
+          { text: 'Annuler', style: 'cancel' },
+          { text: 'Recharger', onPress: onOpenWallet },
+        ]);
+      } else {
+        AppAlert.alert('Rédaction impossible', result.message);
+      }
+    } catch (e) {
+      AppAlert.alert('Rédaction impossible', e instanceof Error ? e.message : 'Réessaie dans un instant.');
+    } finally {
+      setWritingRest(false);
+    }
+  };
+
+  const confirmWriteRest = () =>
+    AppAlert.alert(
+      'Rédiger la suite',
+      alreadyPaid
+        ? `L'IA rédige toutes les sections encore vides. C'est déjà payé. Ton texte actuel n'est pas modifié.`
+        : `L'IA rédige toutes les sections encore vides pour ${restPrice.toLocaleString('fr-FR')} FCFA, débités une seule fois de ton solde. Ton texte actuel n'est pas modifié.`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: alreadyPaid ? 'Rédiger' : 'Payer', onPress: () => void writeRest() },
+      ],
+    );
+
+  // The server refused to write this section: offer to pay the document, once.
+  const showLocked = (message: string) =>
+    AppAlert.alert('Rédaction payante', `${message}\n\nL'IA rédige alors les sections encore vides, puis t'aide partout sans nouveau paiement.`, [
+      { text: 'Plus tard', style: 'cancel' },
+      { text: 'Payer', onPress: () => void writeRest() },
+    ]);
 
   const handleClose = () => {
     flushPendingSave();
@@ -339,18 +408,17 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
     setAiLoading(true);
     try {
       const currentSec = sections.find(s => s.id === currentSectionId);
-      const res = await authFetch('/api/mobile/documents/ai', {
+      const data = await assistantFetch<{ html?: string; text?: string }>('/api/mobile/documents/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'draft',
           prompt: prompt,
           sectionTitle: currentSec ? currentSec.title : 'Section',
+          documentId,
+          sectionId: currentSec?.id,
         }),
       });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erreur IA.');
 
       const generatedHtml = data.html || (data.text ? `<p>${data.text.replace(/\\n/g, '<br/>')}</p>` : '');
       if (generatedHtml) {
@@ -359,7 +427,8 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
         AppAlert.alert('✨ IA', 'Contenu rédigé et inséré dans votre document !');
       }
     } catch (err: any) {
-      AppAlert.alert('Erreur IA', err.message);
+      if (err instanceof WritingLockedError) showLocked(err.message);
+      else AppAlert.alert('Erreur IA', err.message);
     } finally {
       setAiLoading(false);
     }
@@ -802,6 +871,27 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
         </ScrollView>
       </View>
 
+      {canWriteRest && editorTab === 'document' ? (
+        <View style={styles.restBar}>
+          <Text style={styles.restText}>
+            {writingRest ? 'Rédaction en cours, garde l’app ouverte quelques minutes.' : 'Il reste des sections à rédiger.'}
+          </Text>
+          <Pressable
+            style={styles.restBtn}
+            onPress={confirmWriteRest}
+            disabled={writingRest}
+            accessibilityRole="button"
+            testID="btn-write-rest"
+          >
+            {writingRest ? (
+              <ActivityIndicator size="small" color={stitchColors.white} />
+            ) : (
+              <Text style={styles.restBtnText}>Rédiger la suite{alreadyPaid ? '' : ` · ${restPrice.toLocaleString('fr-FR')} F`}</Text>
+            )}
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* ── Workspace Area (Native Cover vs Native TOC vs Word-like WYSIWYG) */}
       {/* All three tabs stay mounted (hidden when inactive) so the editor keeps
           its cursor, the chat its conversation and the sources their state. */}
@@ -967,7 +1057,9 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
         <EditorAiChat
           documentId={documentId}
           currentSectionTitle={currentTitle}
+          currentSectionId={currentSectionId ?? undefined}
           interviewSectionId={interviewSectionId}
+          onLocked={showLocked}
           selectedSources={selectedSources}
           onInsert={insertAtCursor}
           onReplaceSection={isCoverSection || isTocSection ? undefined : replaceSectionContent}
@@ -1097,6 +1189,7 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
               }}
             />
           ) : null}
+          {isAcademic ? <IdentityWatermark /> : null}
         </SafeAreaView>
       </Modal>
 
@@ -1145,6 +1238,7 @@ export function DocumentEditorScreen({ documentId, onClose }: DocumentEditorScre
           handleSelectSection(sectionId);
         }}
       />
+      {isAcademic ? <IdentityWatermark /> : null}
     </SafeAreaView>
   );
 }
@@ -1721,6 +1815,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
   },
+  restBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: stitchColors.siennaBg,
+  },
+  restText: { flex: 1, fontSize: 13, color: stitchColors.inkSoft },
+  restBtn: {
+    minHeight: 40,
+    minWidth: 120,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: stitchColors.primary,
+  },
+  restBtnText: { color: stitchColors.white, fontSize: 13, fontWeight: '700' },
   modalContent: {
     backgroundColor: stitchColors.surface,
     borderWidth: 1,

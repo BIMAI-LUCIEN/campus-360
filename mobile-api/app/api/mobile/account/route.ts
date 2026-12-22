@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
          from public.app_wallet_transactions tx
          left join public.documents d on d.id = tx.reference_id
          left join public.pdf_packs p on p.id = tx.reference_id
-         where tx.user_id = $1
+         where tx.user_id = $1 and coalesce(tx.reference_id, '') not like 'first-part-draft:%'
          order by tx.created_at desc limit 30`,
         [user.id],
       ),

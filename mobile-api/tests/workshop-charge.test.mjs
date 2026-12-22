@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { loadTs } from './helpers/load-ts.mjs';
+import { loadTsWithPackages } from './helpers/load-ts.mjs';
 
-const { chargeWorkshopOn, refundWorkshopOn, WorkshopFundsError } = await loadTs('lib/workshop-charge-core.ts');
+const { chargeWorkshopOn, refundWorkshopOn, WorkshopFundsError, WorkshopFirstPartUsedError } = await loadTsWithPackages(
+  'lib/workshop-charge-core.ts',
+  ['lib/bonus-core.ts'],
+);
 
 const PRICES = { REPORT: 2000, CV: 300, THESIS_FLAT: 4000, THESIS_CHAPTER: 1000 };
 
-const fakeDb = (balance = 10000) => {
-  const state = { balance, tx: [], thesis: null };
+// `gift: false`: the free first part of the account is already used.
+const fakeDb = (balance = 10000, { gift = false } = {}) => {
+  const used = { amount: 0, reference: 'first-part:ancien', status: 'success' };
+  const state = { balance, tx: gift ? [] : [used], thesis: null };
   return {
     state,
     query: async (sql, params = []) => {
@@ -22,6 +27,9 @@ const fakeDb = (balance = 10000) => {
       if (sql.includes('array_remove')) {
         state.thesis.chapters = state.thesis.chapters.filter((c) => c !== params[2]);
         return { rows: [] };
+      }
+      if (sql.includes('reference_id like $2')) {
+        return { rows: state.tx.filter((t) => t.reference.startsWith('first-part:') && t.status === 'success') };
       }
       if (sql.includes('select 1 from public.app_wallet_transactions')) {
         return { rows: state.tx.filter((t) => t.reference === params[1] && t.status === 'success') };
@@ -88,4 +96,33 @@ test('échec IA : coins rendus et chapitre libéré', async () => {
   assert.equal(db.state.balance, 10000);
   assert.deepEqual(db.state.thesis.chapters, []);
   assert.equal((await chargeWorkshopOn(db, 'u', input, PRICES)).charged, 1000);
+});
+
+test('première partie gratuite : une seule fois par compte, rapport ou mémoire', async () => {
+  const db = fakeDb(0, { gift: true });
+  const first = await chargeWorkshopOn(db, 'u', { type: 'REPORT', step: 'first_part', generationId: 'g2-part' }, PRICES);
+  assert.deepEqual(first, { charged: 0, reference: 'first-part:workshop:g2-part' });
+  await assert.rejects(
+    chargeWorkshopOn(db, 'u', { type: 'REPORT', step: 'first_part', generationId: 'g3-part' }, PRICES),
+    WorkshopFirstPartUsedError,
+  );
+  await assert.rejects(chargeWorkshopOn(db, 'u', thesis({ thesisMode: 'chapitre', chapterIndex: 1 }), PRICES), WorkshopFundsError);
+});
+
+test('mémoire : chapitre 1 offert, chapitre 2 payé, forfait encore possible', async () => {
+  const db = fakeDb(10000, { gift: true });
+  assert.equal((await chargeWorkshopOn(db, 'u', thesis({ thesisMode: 'chapitre', chapterIndex: 1 }), PRICES)).charged, 0);
+  assert.equal(db.state.balance, 10000);
+  assert.equal((await chargeWorkshopOn(db, 'u', thesis({ thesisMode: 'forfait', chapterIndex: 2 }), PRICES)).charged, 4000);
+  assert.equal((await chargeWorkshopOn(db, 'u', thesis({ thesisMode: 'chapitre', chapterIndex: 3 }), PRICES)).charged, 0);
+});
+
+test('échec IA sur la première partie offerte : elle reste disponible', async () => {
+  const db = fakeDb(0, { gift: true });
+  const input = thesis({ thesisMode: 'chapitre', chapterIndex: 1 });
+  const { reference } = await chargeWorkshopOn(db, 'u', input, PRICES);
+  await refundWorkshopOn(db, 'u', input, reference);
+  assert.deepEqual(db.state.thesis.chapters, []);
+  assert.equal(db.state.balance, 0);
+  assert.equal((await chargeWorkshopOn(db, 'u', input, PRICES)).charged, 0);
 });

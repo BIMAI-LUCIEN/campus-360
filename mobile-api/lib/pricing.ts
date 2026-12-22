@@ -71,6 +71,9 @@ export const FREE_AI_ACTIONS_PER_DAY = 3;
 export const QUESTIONS_PER_ACTION = 5;
 
 // Free coins.
-export const LAUNCH_SIGNUP_BONUS = 4000;
+export const LAUNCH_SIGNUP_BONUS = 1000;
 export const SIGNUP_BONUS = 300;
 export const CONTRIBUTION_REWARD = 50;
+// Once a day each (Douala day): opening the app, and sharing it.
+export const DAILY_LOGIN_REWARD = 50;
+export const DAILY_SHARE_REWARD = 50;

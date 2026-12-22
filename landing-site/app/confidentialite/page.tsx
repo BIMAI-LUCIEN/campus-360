@@ -42,6 +42,7 @@ export default function ConfidentialitePage() {
           <li><strong>Paiements :</strong> montant, date, opérateur (MTN MoMo ou Orange Money), numéro utilisé et référence de la transaction. Nous ne voyons ni ne stockons jamais ton code PIN.</li>
           <li><strong>Appareil :</strong> jeton de notification push, modèle et version du système quand l&apos;application signale une erreur.</li>
           <li><strong>Journaux techniques :</strong> adresse IP, date et heure de connexion, requêtes envoyées à l&apos;API, pour la sécurité et la lutte contre les abus.</li>
+          <li><strong>Lien de partage :</strong> quand tu ouvres le lien d&apos;un étudiant, une empreinte chiffrée de ton adresse IP et un identifiant aléatoire de ton navigateur, effacés après 30 jours, pour créditer l&apos;étudiant une seule fois.</li>
           <li><strong>Messages :</strong> ce que tu nous écris via le formulaire de contact, par e-mail ou sur WhatsApp.</li>
         </ul>
         <p>Nous ne collectons aucune donnée sensible au sens de la loi (santé, religion, opinions politiques, origine ethnique). Ne les mets pas dans tes documents si ce n&apos;est pas nécessaire.</p>

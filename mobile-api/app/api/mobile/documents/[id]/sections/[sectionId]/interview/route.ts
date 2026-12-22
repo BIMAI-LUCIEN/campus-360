@@ -17,6 +17,8 @@ import { mobileErrorResponse, requireMobileUser, withCors, type MobileUser } fro
 import { enforceRateLimit } from '@/lib/route-rate-limit';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 import { markCited, retrieveSourcesContext } from '@/lib/source-context';
+import { withSectionDraft } from '@/lib/writing-access';
+import { isPaidDocumentType } from '@/lib/writing-access-core';
 import { polishAiTics, stripRepeatedTitle } from '@/lib/writing-rules';
 
 export const runtime = 'nodejs';
@@ -122,6 +124,9 @@ export async function POST(request: NextRequest, context: RouteContext) {
     }
     const loaded = await load(context, access.user);
     if (!loaded) return notFound(request);
+    if (!isPaidDocumentType(loaded.kind)) {
+      return withCors(NextResponse.json({ error: 'Réservé aux rapports et aux mémoires.' }, { status: 400 }), request);
+    }
 
     // Answers sent with the request win over the stored ones, and are saved.
     const answers = cleanAnswers(loaded.questions, parsed.data.answers ?? loaded.answers);
@@ -142,34 +147,38 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return withCors(NextResponse.json({ error: 'Le service de rédaction n’est pas configuré.' }, { status: 503 }), request);
     }
 
-    const retrieved = await retrieveSourcesContext({
-      documentId: loaded.document.id,
-      userId,
-      sourceIds: parsed.data.sourceIds,
-      question: `${loaded.section.title} ${Object.values(answers).join(' ')}`.slice(0, 2000),
-    });
+    const write = async () => {
+      const retrieved = await retrieveSourcesContext({
+        documentId: loaded.document.id,
+        userId,
+        sourceIds: parsed.data.sourceIds,
+        question: `${loaded.section.title} ${Object.values(answers).join(' ')}`.slice(0, 2000),
+      });
 
-    const messages = buildDraftMessages({
-      sectionTitle: loaded.section.title,
-      documentTitle: loaded.document.title || 'Sans titre',
-      kind: loaded.kind,
-      field: loaded.field,
-      questions: loaded.questions,
-      answers,
-      sourcesContext: retrieved?.context,
-    });
-    const raw = await callLlm(messages, { temperature: 0.4, maxTokens: 2200, title: 'Campus 360 Interview Draft' });
-    if (!raw) {
-      return withCors(NextResponse.json({ error: 'La rédaction a échoué, réessaie dans un instant.' }, { status: 502 }), request);
-    }
-    const unfenced = raw.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/, '').trim();
-    const polished = await polishAiTics(unfenced, llmRewrite);
-    const html = sanitizeHtml(normalizeHeadings(stripRepeatedTitle(polished.html, loaded.section.title)));
+      const messages = buildDraftMessages({
+        sectionTitle: loaded.section.title,
+        documentTitle: loaded.document.title || 'Sans titre',
+        kind: loaded.kind,
+        field: loaded.field,
+        questions: loaded.questions,
+        answers,
+        sourcesContext: retrieved?.context,
+      });
+      const raw = await callLlm(messages, { temperature: 0.4, maxTokens: 2200, title: 'Campus 360 Interview Draft' });
+      if (!raw) {
+        return withCors(NextResponse.json({ error: 'La rédaction a échoué, réessaie dans un instant.' }, { status: 502 }), request);
+      }
+      const unfenced = raw.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/, '').trim();
+      const polished = await polishAiTics(unfenced, llmRewrite);
+      const html = sanitizeHtml(normalizeHeadings(stripRepeatedTitle(polished.html, loaded.section.title)));
 
-    return withCors(
-      NextResponse.json(retrieved ? { html, citations: markCited(html, retrieved.citations) } : { html }),
-      request,
-    );
+      return withCors(
+        NextResponse.json(retrieved ? { html, citations: markCited(html, retrieved.citations) } : { html }),
+        request,
+      );
+    };
+
+    return withCors(await withSectionDraft(userId, loaded.document, { id: loaded.section.id }, write), request);
   } catch (error) {
     return mobileErrorResponse(error, request);
   }

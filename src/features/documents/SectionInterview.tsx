@@ -11,10 +11,10 @@ import {
 } from 'react-native';
 import { Check, ChevronLeft, CornerDownLeft, PenLine, RotateCcw, Sparkles } from 'lucide-react-native';
 
-import { authFetchRawAt, mobileApiBaseUrl } from '../auth/betterAuth';
 import { stitchColors } from '../../theme/stitch';
 import { htmlToReadable, insertableHtml } from './aiHtml';
 import type { DocumentFile, SourceCitation } from './documentFilesApi';
+import { assistantFetch, WritingLockedError } from './fullWritingApi';
 import { AppAlert } from '../../ui/AppAlert';
 
 // "Rédiger avec moi": a short interview, one question at a time, then a draft
@@ -32,13 +32,8 @@ type SectionInterviewProps = {
   selectedSources: DocumentFile[];
   onInsert: (html: string) => void;
   onReplaceSection?: (html: string) => void;
-};
-
-const request = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
-  const res = await authFetchRawAt(mobileApiBaseUrl, path, init);
-  const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-  if (!res.ok) throw new Error(data.error || `Erreur serveur (${res.status}).`);
-  return data;
+  /** The document has to be paid first. */
+  onLocked: (message: string) => void;
 };
 
 const errorText = (err: unknown) =>
@@ -53,6 +48,7 @@ export function SectionInterview({
   selectedSources,
   onInsert,
   onReplaceSection,
+  onLocked,
 }: SectionInterviewProps) {
   const [questions, setQuestions] = React.useState<Question[]>([]);
   const [answers, setAnswers] = React.useState<Answers>({});
@@ -72,7 +68,7 @@ export function SectionInterview({
     setLoadError(null);
     setDraft(null);
     try {
-      const data = await request<{ questions: Question[]; answers: Answers }>(base);
+      const data = await assistantFetch<{ questions: Question[]; answers: Answers }>(base);
       setQuestions(data.questions);
       setAnswers(data.answers);
       answersRef.current = data.answers;
@@ -94,7 +90,7 @@ export function SectionInterview({
     if (!dirtyRef.current) return;
     dirtyRef.current = false;
     try {
-      await request(base, { method: 'PUT', body: JSON.stringify({ answers: answersRef.current }) });
+      await assistantFetch(base, { method: 'PUT', body: JSON.stringify({ answers: answersRef.current }) });
       setSaved(true);
     } catch {
       // Kept locally: the next step or the draft request sends them again.
@@ -125,13 +121,14 @@ export function SectionInterview({
     setDrafting(true);
     try {
       dirtyRef.current = false;
-      const data = await request<Draft>(base, {
+      const data = await assistantFetch<Draft>(base, {
         method: 'POST',
         body: JSON.stringify({ answers: answersRef.current, sourceIds: selectedSources.map((s) => s.id) }),
       });
       setDraft({ html: data.html, citations: data.citations });
     } catch (err) {
-      AppAlert.alert('Rédaction impossible', errorText(err));
+      if (err instanceof WritingLockedError) onLocked(err.message);
+      else AppAlert.alert('Rédaction impossible', errorText(err));
     } finally {
       setDrafting(false);
     }

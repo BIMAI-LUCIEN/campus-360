@@ -32,6 +32,7 @@ import {
 } from 'lucide-react-native';
 import { TransactionRow } from '../GlassComponents';
 import { CvBackgroundScreen } from '../../features/profile/CvBackgroundScreen';
+import { DailyRewardsCard } from '../../features/wallet/DailyRewardsCard';
 import { OffersModal } from '../../features/wallet/OffersModal';
 import { fetchStudentApplications, peekStudentApplications } from '../../features/stages/stagesApi';
 import type { StudentProfile } from '../../features/auth/betterAuth';
@@ -472,6 +473,8 @@ function ProfileScreenBase({
             </View>
           </LinearGradient>
         </View>
+
+        {studentProfile?.id ? <DailyRewardsCard balance={balance} onEarned={onSync} /> : null}
 
         {/* ── 4. Groupes de Menu Structurés Clean White ────────────────── */}
         <MenuCardGroup title="ACTIVITÉ & OUTILS" rows={activityRows} />

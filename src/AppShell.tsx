@@ -114,9 +114,13 @@ import { StagesScreen } from './ui/screens/StagesScreen';
 import { ApplicationsTimelineScreen } from './ui/screens/ApplicationsTimelineScreen';
 import { ResourcesScreen } from './ui/screens/ResourcesScreen';
 import { setFreeLaunch } from './config/launch';
+import { claimBonus } from './features/wallet/bonusApi';
+import { setWatermarkIdentity } from './features/security/IdentityWatermark';
+import { blockScreenCapture } from './features/security/screenCapture';
 import { OPERATOR_LABELS, operatorMismatchMessage, parseCameroonMobile } from './features/wallet/cameroonPhone';
 import { ORANGE_MONEY_APPROVAL_USSD } from './features/wallet/PaymentModal';
 import { fetchOffers } from './features/wallet/offersApi';
+import { subscribeWallet } from './features/wallet/walletLive';
 import { AppAlert, AppAlertHost } from './ui/AppAlert';
 import { KeyboardSafeView, useKeyboardOpen } from './ui/KeyboardSafeView';
 import { BootSplash } from './ui/BootSplash';
@@ -162,6 +166,13 @@ const setOnboardingCompletedPermanent = async () => {
       ]);
     }
   } catch {}
+};
+
+const bonusLabel = (reference?: string | null): string => {
+  if (reference?.startsWith('daily-login:')) return 'Connexion du jour';
+  if (reference?.startsWith('daily-share:')) return 'Partage de l’app';
+  if (reference?.startsWith('first-part:')) return 'Première partie offerte';
+  return 'Coins offerts';
 };
 
 const formatCoins = (value: number) =>
@@ -334,6 +345,7 @@ function AppShellInner() {
     }
     return false;
   });
+  React.useEffect(blockScreenCapture, []);
   const [notificationsVisible, setNotificationsVisible] = React.useState(false);
   const [notificationsSeenAt, setNotificationsSeenAt] = React.useState(0);
   const [notificationsSettingsVisible, setNotificationsSettingsVisible] = React.useState(false);
@@ -417,6 +429,7 @@ function AppShellInner() {
   const [onboardingIndex, setOnboardingIndex] = React.useState(0);
   const [studentSession, setStudentSession] = React.useState<StudentSession | null>(null);
   const [studentProfile, setStudentProfile] = React.useState<StudentProfile | null>(null);
+  setWatermarkIdentity(studentProfile?.name, studentProfile?.email);
   const [syncingAccount, setSyncingAccount] = React.useState(false);
   const [clientTab, setClientTab] = React.useState<ClientCatalogTab>('packs');
   const [activeSection, setActiveSection] = React.useState<AppSection>('home');
@@ -427,6 +440,7 @@ function AppShellInner() {
   const [pollingMessage, setPollingMessage] = React.useState('');
   const [rechargePaymentUrl, setRechargePaymentUrl] = React.useState<string | null>(null);
   const rechargePollRef = React.useRef<ReturnType<typeof setInterval> | null>(null);
+  const rechargeWakeRef = React.useRef<(() => void) | null>(null);
   const [updateAvailable, setUpdateAvailable] = React.useState(false);
   const [updateLoading, setUpdateLoading] = React.useState(false);
   const [notifications, setNotifications] = React.useState<Array<{
@@ -810,10 +824,28 @@ function AppShellInner() {
   };
 
   syncAccountRef.current = () => void syncStudentAccount(studentSession ?? undefined);
+  // Coins of the daily visit: asked at every sync, credited once a day by the server.
+  const collectDailyVisit = async (): Promise<number | null> => {
+    try {
+      const claim = await claimBonus('login');
+      if (!claim.granted) return null;
+      showToast(`+${claim.amount} coins pour ta connexion du jour.`, 'success');
+      return claim.balance;
+    } catch {
+      return null; // Offline or server busy: the next sync asks again.
+    }
+  };
+
+  // Solde en temps réel : bonus, achat ou recharge confirmée s'affichent sans rafraîchir.
+  const signedIn = !!studentSession;
+  React.useEffect(() => (signedIn ? subscribeWallet(setBalance) : undefined), [signedIn]);
+
   const syncStudentAccount = async (_session?: StudentSession): Promise<boolean> => {
     setSyncingAccount(true);
     try {
+      // The account is created by the first request, so the visit is credited after it.
       const account = await getStudentAccount();
+      void collectDailyVisit().then((next) => { if (next !== null) setBalance(next); });
       setStudentProfile(account.user);
       if (account.user?.skills && account.user.skills.length > 0) {
         setIsOnboardingCompleted(true);
@@ -828,7 +860,11 @@ function AppShellInner() {
       setTransactions(
         account.transactions.map((row) => ({
           id: row.id,
-          label: row.type === 'purchase'
+          label: row.type === 'bonus'
+            ? bonusLabel(row.reference_id)
+            : row.type === 'purchase' && /^(doc-full|workshop):/.test(row.reference_id ?? '')
+            ? 'Rédaction IA'
+            : row.type === 'purchase'
             ? row.reference_title
               ? `${row.reference_kind === 'pack' ? 'Pack' : 'PDF'} - ${row.reference_title}`
               : `Achat PDF ${row.reference_id ?? ''}`.trim()
@@ -1109,11 +1145,21 @@ function AppShellInner() {
         }
       }
 
-      const pollInterval = setInterval(async () => {
+      let checking = false;
+      let settled = false;
+      const stopWatching = () => {
+        settled = true;
+        rechargeWakeRef.current?.();
+        rechargeWakeRef.current = null;
+      };
+      const checkStatus = async () => {
+        if (checking || settled) return;
+        checking = true;
         try {
-          attempts++;
           const statusRes = await checkTopUpStatus(reference);
+          if (settled) return;
           if (statusRes.status === 'success') {
+            stopWatching();
             clearInterval(pollInterval);
             rechargePollRef.current = null;
             setRechargeLoading(false);
@@ -1126,6 +1172,7 @@ function AppShellInner() {
             await syncStudentAccount(studentSession);
             AppAlert.alert('Recharge réussie', `${formatCoins(amount)} FCFA ajoutés via ${provider}.`);
           } else if (statusRes.status === 'failed') {
+            stopWatching();
             clearInterval(pollInterval);
             rechargePollRef.current = null;
             setRechargeLoading(false);
@@ -1138,15 +1185,25 @@ function AppShellInner() {
                   : 'La transaction a été rejetée ou a expiré. Vérifie ton solde MTN MoMo, ou rouvre la page de paiement SasPay.'),
             );
           } else if (attempts >= maxAttempts) {
+            stopWatching();
             clearInterval(pollInterval);
             rechargePollRef.current = null;
             setRechargeLoading(false);
             setPollingMessage('');
             AppAlert.alert('Délai dépassé', 'Le délai de validation a expiré.');
           }
-        } catch {}
+        } catch {} finally {
+          checking = false;
+        }
+      };
+      const pollInterval = setInterval(() => {
+        attempts++;
+        void checkStatus();
       }, 3000);
       rechargePollRef.current = pollInterval;
+      // Le serveur signale le changement : on vérifie tout de suite, sans attendre le prochain tour.
+      rechargeWakeRef.current?.();
+      rechargeWakeRef.current = subscribeWallet(() => void checkStatus());
     } catch (error) {
       setRechargeLoading(false);
       setPollingMessage('');
@@ -1155,6 +1212,8 @@ function AppShellInner() {
   };
 
   const cancelRechargePolling = () => {
+    rechargeWakeRef.current?.();
+    rechargeWakeRef.current = null;
     if (rechargePollRef.current) {
       clearInterval(rechargePollRef.current);
       rechargePollRef.current = null;
@@ -1169,6 +1228,7 @@ function AppShellInner() {
 
   React.useEffect(() => () => {
     if (rechargePollRef.current) clearInterval(rechargePollRef.current);
+    rechargeWakeRef.current?.();
   }, []);
 
   const handleDownloadUpdate = async () => {
@@ -1315,7 +1375,8 @@ function AppShellInner() {
         <StatusBar barStyle="dark-content" />
         <DocumentEditorScreen
           documentId={editingDocumentId}
-          onClose={() => setEditingDocumentId(null)}
+          onClose={() => { setEditingDocumentId(null); void syncStudentAccount(studentSession ?? undefined); }}
+          onOpenWallet={() => { setEditingDocumentId(null); goAccount(); openRecharge(); }}
         />
         <AppAlertHost />
       </SafeAreaView>

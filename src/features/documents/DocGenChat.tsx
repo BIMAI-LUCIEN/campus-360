@@ -47,8 +47,6 @@ export type CareerContext = { offer: CareerOffer | null; background: CvBackgroun
 const storageKeyFor = (sessionKey: string) =>
   `campus360.docgen.${sessionKey.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120)}`;
 
-export const IA_CREDITS_FULL_GEN = 5;
-
 const TYPE_LABEL: Record<string, string> = {
   cv: 'CV',
   lettre_motivation: 'lettre de motivation',
@@ -559,7 +557,7 @@ export function DocGenChat({
             >
               <Wand2 size={17} color={stitchColors.white} strokeWidth={2.2} />
               <Text style={styles.ctaText}>
-                {documentType === 'memoire' ? 'Valider le plan et rédiger' : `Générer mon ${label}`} ({IA_CREDITS_FULL_GEN} crédits)
+                {documentType === 'memoire' ? 'Valider le plan et rédiger' : `Générer mon ${label}`}
               </Text>
             </Pressable>
             {!canGenerate && userTurns < requiredTurns ? (

@@ -1,15 +1,19 @@
 // Payment of the writing workshop (contexte.md §19), on a pg client inside the
-// caller's transaction. Self-contained (no imports) for tests with a fake client.
+// caller's transaction, for tests with a fake client.
 //   plan               free (report plan; thesis plan + problem statement)
+//   first part         free once per account: a report's first part, or chapter 1
+//                      of a thesis paid by chapter (lib/bonus-core.ts)
 //   REPORT / CV full   one price per generationId
 //   THESIS chapter     flat price once (all chapters), or one price per chapter;
 //                      a chapter already covered is never paid again
+
+import { claimFirstPartOn, isFirstPartReference, releaseFirstPartOn } from './bonus-core';
 
 export type WorkshopClient = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 
 export type WorkshopStep = {
   type: 'REPORT' | 'THESIS' | 'CV';
-  step: 'plan' | 'full' | 'chapter';
+  step: 'plan' | 'first_part' | 'full' | 'chapter';
   generationId: string;
   thesisMode?: 'forfait' | 'chapitre';
   chapterIndex?: number;
@@ -20,6 +24,12 @@ export type WorkshopPrices = { REPORT: number; CV: number; THESIS_FLAT: number; 
 export class WorkshopFundsError extends Error {
   constructor(public readonly price: number, public readonly balance: number) {
     super(`Solde insuffisant : ce document coûte ${price} FCFA, ton solde est de ${balance} FCFA.`);
+  }
+}
+
+export class WorkshopFirstPartUsedError extends Error {
+  constructor(price: number) {
+    super(`Tu as déjà utilisé ta première partie gratuite. Le rapport complet coûte ${price} FCFA.`);
   }
 }
 
@@ -41,7 +51,14 @@ export const chargeWorkshopOn = async (
   const balance = Number(wallet.rows[0]?.balance_coins ?? 0);
   const reference = workshopReference(input);
 
+  if (input.step === 'first_part') {
+    const gift = await claimFirstPartOn(client, userId, `workshop:${input.generationId}`);
+    if (!gift) throw new WorkshopFirstPartUsedError(prices.REPORT);
+    return { charged: 0, reference: gift };
+  }
+
   let price: number;
+  let gift: string | null = null;
   if (input.type === 'THESIS') {
     const thesis = await client.query(
       'select mode, chapters from public.app_thesis_purchases where user_id = $1 and generation_id = $2 for update',
@@ -52,6 +69,10 @@ export const chargeWorkshopOn = async (
     if (row?.mode === 'forfait' || chapters.includes(Number(input.chapterIndex))) return { charged: 0, reference: null };
     const flat = input.thesisMode === 'forfait';
     price = flat ? prices.THESIS_FLAT : prices.THESIS_CHAPTER;
+    if (!flat && Number(input.chapterIndex) === 1) {
+      gift = await claimFirstPartOn(client, userId, `workshop:${input.generationId}`);
+      if (gift) price = 0;
+    }
     if (!wallet.rows[0] || balance < price) throw new WorkshopFundsError(price, balance);
     await client.query(
       `insert into public.app_thesis_purchases (user_id, generation_id, mode, chapters)
@@ -71,6 +92,8 @@ export const chargeWorkshopOn = async (
     if (!wallet.rows[0] || balance < price) throw new WorkshopFundsError(price, balance);
   }
 
+  if (gift) return { charged: 0, reference: gift };
+
   await client.query(
     'update public.app_wallets set balance_coins = balance_coins - $1, updated_at = now() where user_id = $2',
     [price, userId],
@@ -83,6 +106,13 @@ export const chargeWorkshopOn = async (
   return { charged: price, reference };
 };
 
+const releaseChapter = (client: WorkshopClient, userId: string, input: WorkshopStep) =>
+  client.query(
+    `update public.app_thesis_purchases set chapters = array_remove(chapters, $3), updated_at = now()
+      where user_id = $1 and generation_id = $2`,
+    [userId, input.generationId, Number(input.chapterIndex)],
+  );
+
 /** Gives the coins back (and the thesis chapter or flat price) when the AI could not write. */
 export const refundWorkshopOn = async (
   client: WorkshopClient,
@@ -90,6 +120,11 @@ export const refundWorkshopOn = async (
   input: WorkshopStep,
   reference: string,
 ): Promise<void> => {
+  if (isFirstPartReference(reference)) {
+    await releaseFirstPartOn(client, userId, reference);
+    if (input.type === 'THESIS') await releaseChapter(client, userId, input);
+    return;
+  }
   const removed = await client.query(
     `update public.app_wallet_transactions
         set status = 'failed', failure_message = 'Rédaction IA échouée : coins rendus.'
@@ -110,10 +145,6 @@ export const refundWorkshopOn = async (
       [userId, input.generationId],
     );
   } else {
-    await client.query(
-      `update public.app_thesis_purchases set chapters = array_remove(chapters, $3), updated_at = now()
-        where user_id = $1 and generation_id = $2`,
-      [userId, input.generationId, Number(input.chapterIndex)],
-    );
+    await releaseChapter(client, userId, input);
   }
 };

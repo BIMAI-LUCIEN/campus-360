@@ -9,7 +9,7 @@ export type Transaction = {
   id: string;
   label: string;
   amount: number;
-  type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'stage_token' | 'subscription' | 'contribution_reward';
+  type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'stage_token' | 'subscription' | 'contribution_reward' | 'bonus';
   status: 'success' | 'pending' | 'failed';
   date: string;
 };

@@ -457,9 +457,18 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
 
-  - `mobile-api/lib/free-launch.ts` — **source de vérité** du mode gratuit, copie identique dans `recruiter-web/lib/free-launch.ts` (test de parité). Exporte `resolveFreeLaunch` (lève une erreur en production si `FREE_LAUNCH_MODE` n'est pas `true`/`false`, ou si `true` sans `FREE_LAUNCH_UNTIL`), `isFreeLaunch`, `freeLaunchState`, `resolveStartingCoins` (défaut 3000), `resolveAiCost` / `aiCost` (0 pendant le gratuit ; 1 passage, 2 CV ou lettre, 3 document complet après).
+  - `mobile-api/lib/free-launch.ts` — **source de vérité** du mode gratuit, copie identique dans `recruiter-web/lib/free-launch.ts` (test de parité). Exporte `resolveFreeLaunch` (lève une erreur en production si `FREE_LAUNCH_MODE` n'est pas `true`/`false`, ou si `true` sans `FREE_LAUNCH_UNTIL`), `isFreeLaunch`, `freeLaunchState`, `resolveStartingCoins` (1000 pendant le lancement, 300 ensuite), `resolveAiCost` / `aiCost` (0 pendant le gratuit ; 1 passage, 2 CV ou lettre, 3 document complet après).
 
 
+
+  - `mobile-api/lib/bonus-core.ts` (SQL sur un client de transaction), `bonus.ts` : coins du jour (`daily-login:` / `daily-share:AAAA-MM-JJ`, jour de Douala) et première partie gratuite unique par compte (`first-part:doc:<id>` ou `first-part:workshop:<generationId>`). Tout est écrit en lignes `bonus` de `app_wallet_transactions`, portefeuille verrouillé `for update`.
+
+  - `mobile-api/lib/document-unlock-core.ts` : `firstPartOf`, `sectionsToWrite` (sections vides seulement), `payForWritingOn` / `refundWritingOn` (référence `doc-full:<documentId>`), utilisés par `generate-full`.
+
+  - `mobile-api/lib/writing-access-core.ts` (`reserveSectionDraftOn`, `FREE_SECTION_DRAFTS` = 3, `WritingLockedError`, `careerOnlyRule`) et `writing-access.ts` (`withSectionDraft`, `isWritingUnlocked`) : règle unique des routes `documents/ai`, `[id]/chat` (`draft_section`) et `interview`. Toute nouvelle route qui rédige une section doit passer par `withSectionDraft`.
+  - `mobile-api/lib/share-core.ts` (`creditShareVisitOn`, `ownShareCodeOn`, `isBotAgent`), tables `app_share_links` et `app_share_visits` (`sql/0037_share_links.sql`) ; côté site : `landing-site/components/share-visit.tsx`. Demande `TRUST_PROXY=true`.
+  - `src/features/security/IdentityWatermark.tsx` : filigrane nom et e-mail (identité posée par `AppShell`) sur l'éditeur, l'aperçu, l'atelier et le lecteur PDF.
+  - `src/features/wallet/bonusApi.ts`, `DailyRewardsCard.tsx` (Profil), `src/features/documents/fullWritingApi.ts` (`writeDocument`), `src/features/security/screenCapture.ts` (`blockScreenCapture` : captures bloquées sur Android et iOS, module natif optionnel, inactif en dev et sur le web).
 
   - `src/config/launch.ts` — état gratuit côté app (désactivé par défaut, réglé par `setFreeLaunch` depuis `/api/mobile/account`), `freeLabel()`.
 
@@ -468,6 +477,7 @@ Santé production : non revérifiée dans ce scan (voir §12).
   - `mobile-api/lib/payment-rules.ts` — règles pures de paiement : `verifySaspaySignature` (validation HMAC-SHA256 sur `${timestamp}.${rawBody}` via `X-Webhook-Signature` + `X-Webhook-Timestamp` ou `X-Afriflow-Signature`, fenêtre anti-rejeu 300s, `timingSafeEqual`), `decideWebhookCredit` et `isMockAllowed`.
 
   - `mobile-api/lib/payments.ts` — initiation SasPay Checkout Sessions (`POST /checkout-sessions/` vers `https://api.saspay.me/api/v1` et ouverture hébergée sécurisée in-app via `WebBrowser.openBrowserAsync`), traitement transactionnel atomique du webhook (`processSaspayWebhook`, appelé par `verifyAndProcessMobilePaymentWebhook`) avec gestion de `failure_message` et séparation stricte des états de paiement.
+  - **Temps réel du wallet (2026-12-22)** : `sql/0038_wallet_live_notify.sql` (déclencheurs `pg_notify('wallet_changed', user_id)`), `lib/wallet-live-core.ts` + `wallet-live.ts` (une connexion `LISTEN` par processus ; le pooler Supabase 6543 ignore `LISTEN`, bascule automatique sur 5432 ou `DATABASE_LISTEN_URL`), `GET /api/mobile/wallet/stream` (SSE) ; app : `src/features/wallet/walletLive.ts` (`subscribeWallet`, `expo/fetch`) et `walletEvents.ts`. Les vérifications toutes les 3 s restent en secours.
 
 
 
@@ -977,7 +987,7 @@ Méthodes relevées dans le code. Toutes les routes `mobile/*` exigent une sessi
 
 
 
-| POST | `/api/mobile/documents/generate-full` | `mobile/documents/generate-full/route.ts` | Oui (coût `aiCost('fullDoc')`) |
+| POST | `/api/mobile/documents/generate-full` | `mobile/documents/generate-full/route.ts` | Oui (`scope: first_part` par défaut, gratuit une fois ; `full` : 2 000 ou 4 000 coins ; CV et lettre : `aiCost('fullDoc')`) |
 
 
 
@@ -1069,11 +1079,14 @@ Méthodes relevées dans le code. Toutes les routes `mobile/*` exigent une sessi
 
 
 
+| GET, POST | `/api/mobile/wallet/bonus` | `mobile/wallet/bonus/route.ts` | Oui (POST : `login` seulement) |
+| POST | `/api/mobile/share/visit` | `mobile/share/visit/route.ts` | Non (publique, 10/min par IP, répond toujours `ok`) |
 | GET, POST | `/api/mobile/wallet/topup` | `mobile/wallet/topup/route.ts` | Oui |
 
 
 
 | GET | `/api/mobile/wallet/topup/[reference]` | `mobile/wallet/topup/[reference]/route.ts` | Oui |
+| GET | `/api/mobile/wallet/stream` | `mobile/wallet/stream/route.ts` (SSE, solde en direct) | Oui |
 
 
 
@@ -1351,7 +1364,7 @@ Méthodes relevées dans le code. Toutes les routes `mobile/*` exigent une sessi
 
 
 
-| `STARTING_COINS` | Solde de départ (défaut 4000 pendant le lancement, 300 ensuite) | Non | 4000 |
+| `STARTING_COINS` | Solde de départ (défaut 1000 pendant le lancement, 300 ensuite) ; remplace le code s'il est posé | Non | 1000 |
 
 
 

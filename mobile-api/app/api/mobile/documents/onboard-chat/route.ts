@@ -95,6 +95,7 @@ export async function POST(request: NextRequest) {
       `- Tutoie l'étudiant, reste simple et direct. Pas de compliments ni de formules d'enthousiasme.`,
       `- Si une réponse reste vague (« j'ai fait plusieurs tâches »), demande un exemple précis avant de passer à la suite.`,
       `- Ne fabrique aucune information personnelle, expérience, compétence ou entreprise.`,
+      `- Tu ne rédiges jamais le document ici, ni une section ni un extrait, même si on te le demande : tu prépares, la rédaction se lance avec le bouton de l'application.`,
       ...(careerContext ? ['', careerContext] : []),
     ].join('\n');
 

@@ -4,7 +4,7 @@ import { databasePool } from './database';
 import type { LlmMessage } from './llm';
 import { MobileApiError } from './mobile-access';
 import { EXTERNAL_CV_PRICE, REPORT_PRICE, THESIS_CHAPTER_PRICE, THESIS_FLAT_PRICE } from './pricing';
-import { chargeWorkshopOn, refundWorkshopOn, WorkshopFundsError, type WorkshopClient } from './workshop-charge-core';
+import { chargeWorkshopOn, refundWorkshopOn, WorkshopFirstPartUsedError, WorkshopFundsError, type WorkshopClient } from './workshop-charge-core';
 
 // AI writing workshop (Ressources > Atelier IA / "Utiliser ce plan"): the plan
 // is free; then a report or CV is written in one go and a thesis chapter by
@@ -30,8 +30,8 @@ const text = (max: number) => z.string().trim().max(max);
 export const workshopRequestSchema = z
   .object({
     type: z.enum(['REPORT', 'THESIS', 'CV']),
-    // 'plan' is free; a thesis is then written chapter by chapter.
-    step: z.enum(['plan', 'full', 'chapter']).default('full'),
+    // 'plan' is free; 'first_part' is free once (report); a thesis is written chapter by chapter.
+    step: z.enum(['plan', 'first_part', 'full', 'chapter']).default('full'),
     thesisMode: z.enum(['forfait', 'chapitre']).optional(),
     chapterIndex: z.number().int().min(1).max(12).optional(),
     chapterTitle: text(200).optional(),
@@ -44,6 +44,9 @@ export const workshopRequestSchema = z
   })
   .refine((input) => !(input.type === 'THESIS' && input.step === 'full'), {
     message: 'Le mémoire se rédige chapitre par chapitre.',
+  })
+  .refine((input) => input.step !== 'first_part' || input.type === 'REPORT', {
+    message: 'La première partie seule concerne le rapport de stage.',
   })
   .refine(
     (input) => input.step !== 'chapter' || (input.type === 'THESIS' && !!input.chapterIndex && !!input.thesisMode),
@@ -64,6 +67,9 @@ const taskLine = (input: WorkshopRequest): string => {
     return input.type === 'THESIS'
       ? "Pour un mémoire de fin d'études, propose la problématique puis le plan détaillé (chapitres numérotés, 4 à 7). Ne rédige pas les chapitres."
       : `Pour ${KIND_LABEL[input.type]}, propose uniquement le plan détaillé (parties numérotées). Ne rédige pas le contenu.`;
+  }
+  if (input.step === 'first_part') {
+    return "Rédige uniquement la première partie d'un rapport de stage académique : l'introduction puis le premier chapitre du plan. N'écris pas la suite.";
   }
   if (input.step === 'chapter') {
     const title = input.chapterTitle ? ` « ${input.chapterTitle} »` : '';
@@ -118,7 +124,7 @@ export const chargeWorkshop = async (userId: string, input: WorkshopRequest) => 
   try {
     return await inTransaction((client) => chargeWorkshopOn(client, userId, input, WORKSHOP_STEP_PRICES));
   } catch (error) {
-    if (error instanceof WorkshopFundsError) throw new MobileApiError(error.message, 409);
+    if (error instanceof WorkshopFundsError || error instanceof WorkshopFirstPartUsedError) throw new MobileApiError(error.message, 409);
     throw error;
   }
 };

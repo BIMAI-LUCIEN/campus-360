@@ -37,6 +37,7 @@ import { FormattedMarkdown } from '../../components/FormattedMarkdown';
 import type { CampusDocument } from '../../types';
 import { stitchColors } from '../../theme/stitch';
 import { AppAlert } from '../../ui/AppAlert';
+import { IdentityWatermark } from '../security/IdentityWatermark';
 
 type ReaderTool = 'pdf' | 'summary' | 'plan' | 'quiz' | 'assistant';
 
@@ -651,6 +652,7 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
             onPassRequired={setPassOffer}
           />
         ) : null}
+        <IdentityWatermark />
       </View>
       <OffersModal
         visible={Boolean(passOffer)}

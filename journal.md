@@ -4,6 +4,20 @@ Une entrée par action de tout skill qui agit (`date · tâche · skill · commi
 
 ---
 
+**2026-12-22 · hors plan · — · non commité · Correction des quatre limites : partage, assistant, écran filmé, vidéos et visuels**
+
+- **Demande :** Miguel, « corriger toutes ces erreurs ». Règles : `contexte.md` §26.3.
+- **Fait :** migration `0037_share_links.sql` ; `lib/{share-core,writing-access-core,writing-access}.ts` ; route publique `share/visit` ; `documents/ai`, `[id]/chat` et `interview` passent par `withSectionDraft` ; `generate-full` débloque un document déjà rédigé ; `IdentityWatermark` ; `ShareVisit` sur `/telecharger` ; conditions, tarifs, confidentialité et cookies à jour. 6 vidéos et 3 affiches (SVG, PSD, PNG, packs) à 1 000 coins, captures de démo à 1 050 FCFA ; anciennes versions dans `video/_ancien/2026-12-22-bonus-4000/` et `creative/campus-360/_anciennes-versions/`.
+- **Preuve :** vraie API sur un Postgres jetable (35 migrations) avec IA simulée : 30 contrôles sur 30 (partage, blocages, 3 rédactions, panne non comptée, paiement unique, accès d'un autre compte) ; `mobile-api` 580 tests, 573 réussis, 0 échec, 7 ignorés ; `tsc` à 0 sur les 4 services ; `lint:colors` 133/146 ; app à 375 px et page `/telecharger` jouées dans le navigateur ; vidéos : durées identiques, −14 LUFS ±0,1 (film d'accueil −14,7), voix retranscrite « 1000 coins ».
+- **Points ouverts :** non déployé ; captures et filigrane non testés sur un téléphone ; IA réelle non appelée ; `app_wallets.report_credits` existe en prod mais dans aucune migration (une base neuve ferait échouer `/account`).
+
+**2026-12-22 · hors plan · — · non commité · Bonus à 1 000 coins, coins du jour, première partie gratuite, captures bloquées**
+
+- **Demande :** retour d'un proche de Miguel (WhatsApp) : 4 000 coins, c'est trop, et l'app donnait le mémoire entier. Cadrage : `contexte.md` §26.
+- **Fait :** bonus d'inscription 4 000 → 1 000 ; +50 à la connexion et +50 au partage par jour (`wallet/bonus`, `DailyRewardsCard`) ; `generate-full` (gratuit et complet pendant le lancement) ne rend plus que la première partie, une fois par compte, la suite se paie 2 000 ou 4 000 coins, débit avant l'IA et remboursement en cas d'échec ; même règle dans l'atelier ; captures bloquées avec `expo-screen-capture` ; textes de la landing. Aucune migration SQL.
+- **Preuve :** `tsc` à 0 sur les 4 services ; `lint:colors` 133/146 ; `mobile-api` 569 tests, 547 réussis, 0 échec, 21 ignorés, 1 interrompu par le délai (PDF académique) puis réussi seul ; SQL rejoué sur un Postgres jetable (PGlite) ; parcours joués dans le navigateur à 375 px avec une fausse API : connexion, partage, suite payée, solde insuffisant, première partie de l'atelier. Bug trouvé et corrigé : le partage sur le web affichait une erreur.
+- **Points ouverts :** non déployé ; `STARTING_COINS=1000` à poser sur le VPS ; nouvel APK pour bloquer les captures (non testé sur téléphone) ; génération IA réelle non jouée ; l'assistant section par section de l'éditeur reste gratuit ; vidéos et visuels annoncent encore 4 000 coins.
+
 **2026-12-14 · hors plan · — · non commité · Écran noir au lancement et lenteur de navigation**
 
 - **Causes :** `expo-splash-screen` absent (splash jamais affiché, fenêtre `DayNight` noire en mode sombre) ; `Updates.reloadAsync()` automatique au lancement ; attente réseau de la session ; score des offres à environ 3 s par classement sur PC (800 000 `normalize`), relancé à chaque ouverture d'onglet.

@@ -936,17 +936,17 @@ export function TransactionRow({
   label: string;
   date: string;
   amount: number;
-  type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'stage_token' | 'subscription' | 'contribution_reward';
+  type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'stage_token' | 'subscription' | 'contribution_reward' | 'bonus';
   formatCoins: (n: number) => string;
 }) {
   const isPositive = amount > 0;
   const iconColor =
-    type === 'topup' || type === 'stage_token' || type === 'contribution_reward' ? stitchColors.emerald
+    type === 'topup' || type === 'stage_token' || type === 'contribution_reward' || type === 'bonus' ? stitchColors.emerald
     : type === 'commission' || type === 'report' || type === 'subscription' ? stitchColors.sienna
     : stitchColors.inkMuted;
   const Icon =
     type === 'topup' || type === 'withdrawal' || type === 'stage_token' ? Wallet
-    : type === 'commission' || type === 'subscription' ? Sparkles
+    : type === 'commission' || type === 'subscription' || type === 'bonus' ? Sparkles
     : FileText;
 
   return (

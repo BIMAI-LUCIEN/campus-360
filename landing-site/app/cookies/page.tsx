@@ -39,6 +39,12 @@ const cookies = [
     role: "Protège la connexion avec Google contre les détournements.",
     duration: "Quelques minutes, le temps de la connexion",
   },
+  {
+    name: "c360_visiteur",
+    where: "campus360b.site (stockage local, seulement si tu ouvres le lien d'un étudiant)",
+    role: "Numéro au hasard qui évite de compter deux fois ta visite sur un lien de partage.",
+    duration: "Jusqu'à ce que tu effaces les données du navigateur",
+  },
 ];
 
 export default function CookiesPage() {

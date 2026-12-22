@@ -11,10 +11,10 @@ import {
 } from 'react-native';
 import { BookOpen, CornerDownLeft, MessageCircle, PenLine, Send, Sparkles } from 'lucide-react-native';
 
-import { authFetchRawAt, mobileApiBaseUrl } from '../auth/betterAuth';
 import { stitchColors } from '../../theme/stitch';
 import type { DocumentFile, SourceCitation } from './documentFilesApi';
 import { htmlToReadable, insertableHtml, textToHtml } from './aiHtml';
+import { assistantFetch, WritingLockedError } from './fullWritingApi';
 import { SectionInterview } from './SectionInterview';
 import { AppAlert } from '../../ui/AppAlert';
 
@@ -44,6 +44,7 @@ const toInsertableHtml = (m: ChatMsg) => (m.format === 'html' ? insertableHtml(m
 type EditorAiChatProps = {
   documentId: string;
   currentSectionTitle?: string;
+  currentSectionId?: string;
   // Set when the current section can be written through the interview.
   interviewSectionId?: string;
   // Ready + ticked sources, in the order shown in the Sources tab.
@@ -51,16 +52,20 @@ type EditorAiChatProps = {
   onInsert: (html: string) => void;
   onReplaceSection?: (html: string) => void;
   onOpenSources: () => void;
+  /** The document has to be paid before the AI writes this section. */
+  onLocked: (message: string) => void;
 };
 
 export function EditorAiChat({
   documentId,
   currentSectionTitle,
+  currentSectionId,
   interviewSectionId,
   selectedSources,
   onInsert,
   onReplaceSection,
   onOpenSources,
+  onLocked,
 }: EditorAiChatProps) {
   const [messages, setMessages] = React.useState<ChatMsg[]>([]);
   const [input, setInput] = React.useState('');
@@ -80,7 +85,7 @@ export function EditorAiChat({
       setLoading(true);
       scrollToEnd();
       try {
-        const res = await authFetchRawAt(mobileApiBaseUrl, `/api/mobile/documents/${documentId}/chat`, {
+        const data = await assistantFetch<{ reply?: string; citations?: SourceCitation[] }>(`/api/mobile/documents/${documentId}/chat`, {
           method: 'POST',
           body: JSON.stringify({
             // Only the last exchanges: enough context, bounded cost.
@@ -89,12 +94,11 @@ export function EditorAiChat({
               content: m.format === 'html' ? htmlToReadable(m.content) : m.content,
             })),
             currentSectionTitle,
+            currentSectionId,
             action,
             sourceIds: selectedSources.map((s) => s.id),
           }),
         });
-        const data = (await res.json().catch(() => ({}))) as { reply?: string; citations?: SourceCitation[]; error?: string };
-        if (!res.ok) throw new Error(data.error || `Erreur de l’assistant (${res.status}).`);
         setMessages((prev) => [
           ...prev,
           {
@@ -105,6 +109,7 @@ export function EditorAiChat({
           },
         ]);
       } catch (err) {
+        if (err instanceof WritingLockedError) onLocked(err.message);
         const message =
           err instanceof Error && err.message !== 'Network request failed'
             ? err.message
@@ -115,7 +120,7 @@ export function EditorAiChat({
         scrollToEnd();
       }
     },
-    [loading, messages, documentId, currentSectionTitle, selectedSources],
+    [loading, messages, documentId, currentSectionTitle, currentSectionId, selectedSources, onLocked],
   );
 
   const draftFullSection = () =>
@@ -179,6 +184,7 @@ export function EditorAiChat({
             selectedSources={selectedSources}
             onInsert={onInsert}
             onReplaceSection={onReplaceSection}
+            onLocked={onLocked}
           />
         </View>
       ) : (

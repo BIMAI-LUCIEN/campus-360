@@ -17,7 +17,8 @@ const plans = [
     description: "Lecture de tous les PDF et 3 actions IA par jour",
     period: "Toujours gratuit",
     features: [
-      "4 000 coins offerts à l'inscription pendant le lancement (300 ensuite)",
+      "1 000 coins offerts à l'inscription pendant le lancement (300 ensuite)",
+      "50 coins par jour en te connectant, 50 quand un ami ouvre ton lien",
       "Tous les PDF et annales en lecture libre",
       "Plan de rapport et de mémoire gratuits",
     ],
@@ -47,7 +48,7 @@ const plans = [
     description: "Rapport de stage complet, après un plan gratuit",
     period: "Mémoire : 4 000 FCFA ou 1 000 FCFA par chapitre",
     features: [
-      "Plan proposé gratuitement avant de payer",
+      "Plan gratuit, et première partie offerte une fois par compte",
       "Mémoire rédigé chapitre par chapitre",
       "Coins rendus si l'IA échoue",
     ],
@@ -87,7 +88,7 @@ export function Pricing() {
             Tu paies seulement ce que tu utilises.
           </h2>
           <p className="text-lg text-[var(--color-ink-muted)] max-w-2xl mx-auto">
-            Lecture des PDF gratuite, 4 000 coins offerts au lancement, puis paiement à l'usage par Orange Money ou MTN MoMo dès 500 FCFA. Aucun abonnement.
+            Lecture des PDF gratuite, 1 000 coins offerts au lancement, puis paiement à l'usage par Orange Money ou MTN MoMo dès 500 FCFA. Aucun abonnement.
           </p>
         </div>
 

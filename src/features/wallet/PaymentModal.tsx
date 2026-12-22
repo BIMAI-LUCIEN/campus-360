@@ -30,6 +30,7 @@ import {
   initiateMobileMoneyPayment,
   pollPaymentStatus,
 } from './walletApi';
+import { subscribeWallet } from './walletLive';
 import { stitchColors } from '../../theme/stitch';
 import { newPurchaseId } from './offersApi';
 import { OPERATOR_LABELS, operatorMismatchMessage, parseCameroonMobile } from './cameroonPhone';
@@ -93,7 +94,11 @@ export function PaymentModal({
     pendingRequest.current = null;
   };
 
+  const wakeRef = useRef<(() => void) | null>(null);
+
   const stopPolling = () => {
+    wakeRef.current?.();
+    wakeRef.current = null;
     if (pollRef.current) {
       clearInterval(pollRef.current);
       pollRef.current = null;
@@ -166,10 +171,14 @@ export function PaymentModal({
       let attempts = 0;
       const maxAttempts = 60;
       stopPolling();
-      pollRef.current = setInterval(async () => {
-        attempts += 1;
+      let checking = false;
+      const checkStatus = async () => {
+        // Arrêtée (succès, échec, fermeture) ou déjà en cours : rien à faire.
+        if (checking || pollRef.current !== timer) return;
+        checking = true;
         try {
           const statusRes = await pollPaymentStatus(response.reference);
+          if (pollRef.current !== timer) return;
           const status = statusRes.status;
           if (status === 'success') {
             forgetRequest();
@@ -207,8 +216,16 @@ export function PaymentModal({
             void WebBrowser.dismissBrowser();
           } catch {}
           setNoticeMessage(pollError instanceof Error ? pollError.message : 'Paiement introuvable.');
+        } finally {
+          checking = false;
         }
+      };
+      const timer = setInterval(() => {
+        attempts += 1;
+        void checkStatus();
       }, 3000);
+      pollRef.current = timer;
+      wakeRef.current = subscribeWallet(() => void checkStatus());
     } catch (error) {
       setLoading(false);
       // A clear refusal (insufficient balance, wrong number...) ends this attempt; a network

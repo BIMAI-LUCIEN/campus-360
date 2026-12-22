@@ -24,6 +24,8 @@ import { stitchColors } from '../../theme/stitch';
 import { AppAlert } from '../AppAlert';
 import { KeyboardSafeView } from '../KeyboardSafeView';
 import { authFetch } from '../../features/auth/betterAuth';
+import { fetchBonusState } from '../../features/wallet/bonusApi';
+import { IdentityWatermark } from '../../features/security/IdentityWatermark';
 import { copyToClipboard } from '../../features/whatsapp/whatsappService';
 import type { ScrapedStageReport } from '../../types';
 
@@ -55,9 +57,18 @@ export function WritingWorkshopModal({
   const [thesisMode, setThesisMode] = useState<'forfait' | 'chapitre'>('chapitre');
   const [writtenChapters, setWrittenChapters] = useState<number[]>([]);
   const [busyChapter, setBusyChapter] = useState<number | null>(null);
+  // One free first part per account: a report's first part, or chapter 1 of a thesis.
+  const [firstPartFree, setFirstPartFree] = useState(false);
+  const [reportStarted, setReportStarted] = useState(false);
+  const [paidChapter, setPaidChapter] = useState(false);
   const generationId = React.useRef('');
   const generationKey = React.useRef('');
   const outline = Array.isArray(templateReport?.table_of_contents) ? templateReport!.table_of_contents : [];
+
+  React.useEffect(() => {
+    if (!visible) return;
+    fetchBonusState().then((state) => setFirstPartFree(state.firstPartFree)).catch(() => setFirstPartFree(false));
+  }, [visible]);
 
   // "Utiliser ce plan": start from the reference report's field and plan.
   React.useEffect(() => {
@@ -84,7 +95,7 @@ export function WritingWorkshopModal({
       .filter((line) => line.length > 2 && !/^probl[ée]matique/i.test(line))
       .slice(0, 12);
 
-  type StepInput = { step: 'plan' | 'full' | 'chapter'; chapterIndex?: number; chapterTitle?: string };
+  type StepInput = { step: 'plan' | 'first_part' | 'full' | 'chapter'; chapterIndex?: number; chapterTitle?: string };
 
   const runStep = async ({ step, chapterIndex, chapterTitle }: StepInput): Promise<string | null> => {
     try {
@@ -134,6 +145,8 @@ export function WritingWorkshopModal({
       generationKey.current = key;
     }
     setWrittenChapters([]);
+    setReportStarted(false);
+    setPaidChapter(false);
     setIsGenerating(true);
     void (async () => {
       const content = await runStep({ step: docType === 'CV' ? 'full' : 'plan' });
@@ -141,6 +154,19 @@ export function WritingWorkshopModal({
         setGeneratedDoc(content);
         setPlanSections(docType === 'CV' ? [] : parsePlan(content));
         setPhase(docType === 'CV' ? 'done' : 'plan');
+      }
+      setIsGenerating(false);
+    })();
+  };
+
+  const handleWriteFirstPart = () => {
+    setIsGenerating(true);
+    void (async () => {
+      const content = await runStep({ step: 'first_part' });
+      if (content) {
+        setGeneratedDoc(content);
+        setReportStarted(true);
+        setFirstPartFree(false);
       }
       setIsGenerating(false);
     })();
@@ -165,6 +191,8 @@ export function WritingWorkshopModal({
       if (content) {
         setGeneratedDoc((current) => `${current ?? ''}\n\n---\n\n${content}`);
         setWrittenChapters((current) => (current.includes(index) ? current : [...current, index]));
+        if (index === 1 && thesisMode === 'chapitre' && firstPartFree) setFirstPartFree(false);
+        else setPaidChapter(true);
       }
       setBusyChapter(null);
     })();
@@ -291,15 +319,31 @@ export function WritingWorkshopModal({
               <View style={styles.resultHeader}>
                 <CheckCircle2 size={18} color={stitchColors.emerald} />
                 <Text style={styles.resultHeaderText}>
-                  {phase === 'plan' ? 'Plan proposé (gratuit)' : 'Document rédigé avec succès'}
+                  {phase === 'done' ? 'Document rédigé avec succès' : reportStarted ? 'Première partie rédigée (gratuite)' : 'Plan proposé (gratuit)'}
                 </Text>
               </View>
 
               <ScrollView style={styles.resultScroll} showsVerticalScrollIndicator={false}>
                 <Text style={styles.resultText}>{generatedDoc}</Text>
               </ScrollView>
+              <IdentityWatermark />
 
-              {phase === 'plan' && docType === 'REPORT' ? (
+              {phase === 'plan' && docType === 'REPORT' && firstPartFree ? (
+                <Pressable
+                  style={styles.stepBtn}
+                  onPress={handleWriteFirstPart}
+                  disabled={isGenerating}
+                  testID="btn-write-first-part"
+                >
+                  {isGenerating ? (
+                    <ActivityIndicator size="small" color={stitchColors.white} />
+                  ) : (
+                    <Text style={styles.stepBtnText}>Rédiger la première partie (gratuit)</Text>
+                  )}
+                </Pressable>
+              ) : null}
+
+              {phase === 'plan' && docType === 'REPORT' && !firstPartFree ? (
                 <Pressable
                   style={styles.stepBtn}
                   onPress={handleWriteReport}
@@ -322,7 +366,7 @@ export function WritingWorkshopModal({
                         key={mode}
                         style={[styles.modeChip, thesisMode === mode && styles.modeChipSelected]}
                         onPress={() => setThesisMode(mode)}
-                        disabled={writtenChapters.length > 0}
+                        disabled={paidChapter}
                       >
                         <Text style={[styles.modeChipText, thesisMode === mode && styles.modeChipTextSelected]}>
                           {mode === 'forfait' ? 'Forfait 4 000 F (tous les chapitres)' : '1 000 F par chapitre'}
@@ -336,7 +380,7 @@ export function WritingWorkshopModal({
                     planSections.map((title, i) => {
                       const index = i + 1;
                       const done = writtenChapters.includes(index);
-                      const covered = done || (thesisMode === 'forfait' && writtenChapters.length > 0);
+                      const covered = done || (thesisMode === 'forfait' && paidChapter);
                       return (
                         <View key={`${index}-${title}`} style={styles.chapterRow}>
                           <Text style={styles.chapterTitle} numberOfLines={2}>
@@ -351,7 +395,7 @@ export function WritingWorkshopModal({
                               <ActivityIndicator size="small" color={stitchColors.white} />
                             ) : (
                               <Text style={styles.chapterBtnText}>
-                                {done ? 'Rédigé' : covered ? 'Rédiger (payé)' : thesisMode === 'forfait' && writtenChapters.length === 0 ? 'Rédiger' : 'Rédiger · 1 000 F'}
+                                {done ? 'Rédigé' : covered ? 'Rédiger (payé)' : thesisMode === 'forfait' ? 'Rédiger · 4 000 F' : index === 1 && firstPartFree ? 'Rédiger · gratuit' : 'Rédiger · 1 000 F'}
                               </Text>
                             )}
                           </Pressable>
@@ -361,7 +405,7 @@ export function WritingWorkshopModal({
                   )}
                   <Text style={styles.docDesc}>
                     {thesisMode === 'forfait'
-                      ? 'Le forfait de 4 000 F est débité au premier chapitre et couvre tous les autres.'
+                      ? 'Le forfait de 4 000 F est débité au prochain chapitre et couvre tous les autres.'
                       : 'Chaque chapitre est payé une seule fois, et rendu si l’IA échoue.'}
                   </Text>
                 </View>
@@ -380,6 +424,8 @@ export function WritingWorkshopModal({
                     setPhase('plan');
                     setPlanSections([]);
                     setWrittenChapters([]);
+                    setReportStarted(false);
+                    setPaidChapter(false);
                   }}
                 >
                   <Text style={styles.newDocBtnText}>Nouveau Document</Text>
