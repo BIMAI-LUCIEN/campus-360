@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Resend } from 'resend';
 
 // Lazy-initialize the Resend client so importing this module never crashes when
@@ -12,6 +14,28 @@ const getClient = (): Resend | null => {
     resendClient = new Resend(apiKey);
   }
   return resendClient;
+};
+
+// Waits before the 2nd and 3rd attempts.
+const RETRY_DELAYS_MS = [400, 1500];
+// Transient failures only: a refused key, sender or recipient fails the same way every time.
+const RETRYABLE_ERRORS = new Set<string>(['application_error', 'internal_server_error', 'rate_limit_exceeded']);
+
+/**
+ * Sends one email, retrying short network cuts (one of them lost a password reset code on
+ * 2026-12-22). The idempotency key keeps Resend from delivering twice when only the answer was lost.
+ */
+const sendWithRetry = async (resend: Resend, payload: Parameters<Resend['emails']['send']>[0]) => {
+  const idempotencyKey = randomUUID();
+  let result = await resend.emails.send(payload, { idempotencyKey });
+  for (const delay of RETRY_DELAYS_MS) {
+    if (!result.error || !RETRYABLE_ERRORS.has(result.error.name)) break;
+    // eslint-disable-next-line no-console
+    console.warn(`[mailer] send failed (${result.error.name}), retrying in ${delay} ms`);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    result = await resend.emails.send(payload, { idempotencyKey });
+  }
+  return result;
 };
 
 // Default sender. Resend requires a verified domain or the special
@@ -46,7 +70,7 @@ export const sendPasswordResetEmail = async ({ email, name, url }: SendArgs) => 
     return;
   }
 
-  const { error } = await resend.emails.send({
+  const { error } = await sendWithRetry(resend, {
     from: defaultFrom,
     to: email,
     subject: 'Reinitialise ton mot de passe Campus-Bordes',
@@ -102,7 +126,7 @@ export const sendTransactionalEmail = async ({
     return false;
   }
   try {
-    const { error } = await resend.emails.send({
+    const { error } = await sendWithRetry(resend, {
       from: defaultFrom,
       to,
       subject,
@@ -153,7 +177,7 @@ export const sendOtpEmail = async ({ email, otp, type }: { email: string; otp: s
     return;
   }
 
-  const { error } = await resend.emails.send({
+  const { error } = await sendWithRetry(resend, {
     from: defaultFrom,
     to: email,
     subject: OTP_SUBJECTS[type],
@@ -182,7 +206,7 @@ export const sendVerificationEmail = async ({ email, name, url }: SendArgs) => {
     return;
   }
 
-  const { error } = await resend.emails.send({
+  const { error } = await sendWithRetry(resend, {
     from: defaultFrom,
     to: email,
     subject: 'Confirme ton adresse email - Campus-Bordes',
