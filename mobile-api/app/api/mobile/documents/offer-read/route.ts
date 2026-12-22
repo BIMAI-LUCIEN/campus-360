@@ -71,6 +71,7 @@ export async function POST(request: NextRequest) {
 
     await enforceAiQuota(request, { userId: access.user.id, route: 'offer-read' });
     const raw = await callLlm(buildExternalOfferMessages(parsed.data), {
+      userId: access.user.id,
       temperature: 0.1,
       maxTokens: 2000,
       title: 'Campus 360 Offre visée',

@@ -60,15 +60,17 @@ Le monorepo comprend **4 services applicatifs** hébergés sur un VPS Linux de p
 
 ## 3. Modèle Économique & Lancement
 
-> Grille complète : `contexte.md` §19 (modèle v2, validé le 2026-10-30). Source de vérité des montants : `mobile-api/lib/pricing.ts` et `mobile-api/lib/stage-pricing.ts` (copie identique dans `src/features/stages/stagePricing.ts`).
+> Grille complète : `contexte.md` §19 (modèle v2, 2026-10-30) et §27 (modèle v3, 2026-12-22). Source de vérité des montants : `mobile-api/lib/pricing.ts` et `mobile-api/lib/stage-pricing.ts` (copie identique dans `src/features/stages/stagePricing.ts`).
 
 - **Pas d'abonnement récurrent** : portefeuille prépayé en coins (1 coin = 1 FCFA). Packs et Pass s'achètent une seule fois.
-- **Candidature** (CV adapté et lettre compris) : 300 FCFA (offre non rémunérée), 500 FCFA (offre rémunérée ou emploi). Packs : Starter 1 000 FCFA = 5 crédits, Recherche active 2 000 FCFA = 12 crédits + 1 jour de Pass Révision ; crédits valables 30 jours, consommés avant les coins (1 ou 2 par candidature), rendus si l'envoi échoue.
+- **Candidature** (CV adapté et lettre compris) : 300 FCFA (offre non rémunérée), 500 FCFA (offre rémunérée ou emploi). Packs : Starter 1 000 FCFA = 5 crédits, Recherche active 2 000 FCFA = 12 crédits + 1 jour de Pass Révision ; crédits valables 30 jours, consommés avant les coins (1 ou 2 par candidature), rendus si l'envoi échoue. Pack Soutenance 2 700 FCFA = 1 rapport complet + Pass 7 jours.
+- **Coins offerts (`bonus_coins`)** : bienvenue et coins du jour, valables seulement pour les candidatures, 300 coins du jour par mois au plus.
+- **Modèles IA** : Gemini Helium pour ce qui est payé (plafonds dans `lib/premium.ts`), Claude Haiku 5.5 pour le reste. Tout appel passe par `openRouterFetch`, qui enregistre le coût dans `app_ai_costs`.
 - **Contribution PDF** : 50 coins par PDF publié (`CONTRIBUTION_REWARD`).
 - **Coins du jour** (2026-12-22) : +50 à la première ouverture, +50 quand une autre personne ouvre le lien de partage (`/telecharger?ami=<code>`, route publique `share/visit`), soit 100 par jour au plus (jour de Douala). `DAILY_LOGIN_REWARD` / `DAILY_SHARE_REWARD`, route `wallet/bonus`. L'app ne peut pas se créditer le partage elle-même.
 - **Crédits IA (`ia_credits`)** : conservés pour l'éditeur et la génération de CV et de lettre (décision du 2026-11-01), non convertis en coins ni en Pass. La rédaction complète d'un rapport ou d'un mémoire se paie en coins depuis le 2026-12-22.
 - **Rédaction** : plan gratuit ; première partie gratuite une fois par compte (rapport ou mémoire), jamais le document entier ; l'assistant de l'éditeur suit la même règle (3 rédactions gratuites dans la première partie, `lib/writing-access.ts`, puis 402 `WRITING_LOCKED`) ; un document payé est ouvert partout sans autre débit ; rapport 2 000 FCFA ; mémoire 4 000 FCFA au forfait ou 1 000 FCFA par chapitre.
-- **PDF** : lecture gratuite. IA sur les PDF : 3 actions gratuites par jour (5 questions = 1 action), puis Pass Révision 200 FCFA / 24 h ou 1 000 FCFA / 7 jours.
+- **PDF** : lecture gratuite. IA sur les PDF : 5 demandes gratuites par jour, puis Pass Révision 200 FCFA / 24 h ou 1 000 FCFA / 7 jours (40 demandes par jour).
 - **Lancement** : `FREE_LAUNCH_MODE` / `FREE_LAUNCH_UNTIL` ne rendent plus rien gratuit ; ils fixent le bonus d'inscription (1 000 coins pendant le lancement, 300 ensuite ; `STARTING_COINS` le remplace s'il est posé).
 - **Paiements réels** : recharge Mobile Money (MTN MoMo, Orange Money) via **SasPay** dès 500 FCFA, validée par webhook signé (HMAC-SHA256).
 - **Plafond IA** : quota journalier anti-abus (60 requêtes IA par utilisateur et par 24 h) sur toutes les routes de génération et chat, Pass ou non.

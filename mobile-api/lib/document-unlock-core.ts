@@ -2,17 +2,52 @@
 // once per account, the rest is paid in coins. Pure rules and SQL on the
 // caller's client, for tests with a fake client.
 
-import { claimFirstPartOn, lockBalance, releaseFirstPartOn, isFirstPartReference, type BonusClient } from './bonus-core';
+import {
+  claimFirstPartOn,
+  fundsMessage,
+  isFirstPartReference,
+  lockBalance,
+  readWalletOn,
+  releaseFirstPartOn,
+  type BonusClient,
+  type Wallet,
+} from './bonus-core';
 
 export type WriteScope = 'first_part' | 'full';
 type Section = { id: string; title: string; content_html?: string | null };
 
 export class FirstPartUsedError extends Error {}
 export class UnlockFundsError extends Error {
-  constructor(public readonly price: number, public readonly balance: number) {
-    super(`Solde insuffisant : la rédaction complète coûte ${price} FCFA, ton solde est de ${balance} FCFA.`);
+  constructor(public readonly price: number, wallet: Wallet | null) {
+    super(fundsMessage('la rédaction complète coûte', price, wallet));
   }
 }
+
+/** pack_type of a report written with the one included in a Pack Soutenance. */
+export const REPORT_CREDIT = 'report_credit';
+
+/** Uses a report already paid in a pack. The caller holds the wallet lock. */
+export const takeReportCreditOn = async (client: BonusClient, userId: string, reference: string): Promise<boolean> => {
+  const taken = await client.query(
+    `update public.app_wallets set report_credits = report_credits - 1, updated_at = now()
+      where user_id = $1 and report_credits > 0 returning report_credits`,
+    [userId],
+  );
+  if (!taken.rows[0]) return false;
+  await client.query(
+    `insert into public.app_wallet_transactions (user_id, type, amount_coins, reference_id, status, pack_type)
+     values ($1, 'purchase', $2, $3, 'success', $4)`,
+    [userId, 0, reference, REPORT_CREDIT],
+  );
+  return true;
+};
+
+export const giveReportCreditBackOn = async (client: BonusClient, userId: string): Promise<void> => {
+  await client.query(
+    'update public.app_wallets set report_credits = report_credits + 1, updated_at = now() where user_id = $1',
+    [userId],
+  );
+};
 
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
 const isChapter = (title: string) =>
@@ -37,9 +72,9 @@ export const unlockReference = (documentId: string): string => `doc-full:${docum
 export const payForWritingOn = async (
   client: BonusClient,
   userId: string,
-  input: { documentId: string; scope: WriteScope; price: number },
+  input: { documentId: string; scope: WriteScope; price: number; isReport?: boolean },
 ): Promise<{ charged: number; reference: string | null }> => {
-  const balance = await lockBalance(client, userId);
+  const wallet = await readWalletOn(client, userId, true);
   const reference = unlockReference(input.documentId);
   const paid = await client.query(
     `select 1 from public.app_wallet_transactions
@@ -54,7 +89,8 @@ export const payForWritingOn = async (
     return { charged: 0, reference: gift };
   }
 
-  if (balance === null || balance < input.price) throw new UnlockFundsError(input.price, balance ?? 0);
+  if (input.isReport && (await takeReportCreditOn(client, userId, reference))) return { charged: 0, reference };
+  if (!wallet || wallet.usable < input.price) throw new UnlockFundsError(input.price, wallet);
   await client.query(
     'update public.app_wallets set balance_coins = balance_coins - $1, updated_at = now() where user_id = $2',
     [input.price, userId],
@@ -75,9 +111,10 @@ export const refundWritingOn = async (client: BonusClient, userId: string, refer
     `update public.app_wallet_transactions
         set status = 'failed', failure_message = 'Rédaction IA échouée : coins rendus.'
       where user_id = $1 and reference_id = $2 and type = 'purchase' and status = 'success'
-      returning amount_coins`,
+      returning amount_coins, pack_type`,
     [userId, reference],
   );
+  if (removed.rows[0]?.pack_type === REPORT_CREDIT) return giveReportCreditBackOn(client, userId);
   const amount = Math.abs(Number(removed.rows[0]?.amount_coins ?? 0));
   if (amount > 0) {
     await client.query(

@@ -2,14 +2,14 @@
 export const PRICE_STAGE_APPLY = 300; // Candidature à une offre non rémunérée, CV adapté compris (500 si rémunérée, voir features/stages/stagePricing.ts)
 export const PRICE_REPORT = 2000;      // Rapport de stage IA (plan gratuit)
 export const PRICE_THESIS = 4000;      // Mémoire IA au forfait (ou 1 000 par chapitre ; plan gratuit)
-export const PRICE_PDF = 0;            // Lecture de tous les PDF gratuite (l'IA : 3 actions/jour, puis Pass Révision)
+export const PRICE_PDF = 0;            // Lecture de tous les PDF gratuite (l'IA : 5 demandes/jour, puis Pass Révision)
 export const MIN_WALLET_RECHARGE = 500;// Seuil de recharge minimum Mobile Money
 
 export type Transaction = {
   id: string;
   label: string;
   amount: number;
-  type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'stage_token' | 'subscription' | 'contribution_reward' | 'bonus';
+  type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'stage_token' | 'subscription' | 'contribution_reward' | 'pack_purchase' | 'pass_purchase' | 'bonus';
   status: 'success' | 'pending' | 'failed';
   date: string;
 };

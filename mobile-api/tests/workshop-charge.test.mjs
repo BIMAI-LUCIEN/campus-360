@@ -5,19 +5,21 @@ import { loadTsWithPackages } from './helpers/load-ts.mjs';
 
 const { chargeWorkshopOn, refundWorkshopOn, WorkshopFundsError, WorkshopFirstPartUsedError } = await loadTsWithPackages(
   'lib/workshop-charge-core.ts',
-  ['lib/bonus-core.ts'],
+  ['lib/bonus-core.ts', 'lib/document-unlock-core.ts'],
 );
 
 const PRICES = { REPORT: 2000, CV: 300, THESIS_FLAT: 4000, THESIS_CHAPTER: 1000 };
 
 // `gift: false`: the free first part of the account is already used.
-const fakeDb = (balance = 10000, { gift = false } = {}) => {
+const fakeDb = (balance = 10000, { gift = false, bonus = 0, reports = 0 } = {}) => {
   const used = { amount: 0, reference: 'first-part:ancien', status: 'success' };
-  const state = { balance, tx: gift ? [] : [used], thesis: null };
+  const state = { balance, reports, tx: gift ? [] : [used], thesis: null };
   return {
     state,
     query: async (sql, params = []) => {
-      if (sql.includes('from public.app_wallets')) return { rows: [{ balance_coins: state.balance }] };
+      if (sql.includes('from public.app_wallets')) return { rows: [{ balance_coins: state.balance, bonus_coins: bonus }] };
+      if (sql.includes('report_credits = report_credits - 1')) return { rows: state.reports > 0 ? [{ report_credits: (state.reports -= 1) }] : [] };
+      if (sql.includes('report_credits = report_credits + 1')) { state.reports += 1; return { rows: [] }; }
       if (sql.includes('from public.app_thesis_purchases')) return { rows: state.thesis ? [state.thesis] : [] };
       if (sql.includes('insert into public.app_thesis_purchases')) {
         state.thesis = { mode: params[2], chapters: params[3] };
@@ -37,14 +39,14 @@ const fakeDb = (balance = 10000, { gift = false } = {}) => {
       if (sql.includes('balance_coins = balance_coins - $1')) { state.balance -= params[0]; return { rows: [] }; }
       if (sql.includes('balance_coins = balance_coins + $1')) { state.balance += params[0]; return { rows: [] }; }
       if (sql.includes('insert into public.app_wallet_transactions')) {
-        state.tx.push({ amount: params[1], reference: params[2], status: 'success' });
+        state.tx.push({ amount: params[1], reference: params[2], pack: params[3], status: 'success' });
         return { rows: [] };
       }
       if (sql.includes("set status = 'failed'")) {
         const tx = state.tx.find((t) => t.reference === params[1] && t.status === 'success');
         if (!tx) return { rows: [] };
         tx.status = 'failed';
-        return { rows: [{ amount_coins: tx.amount }] };
+        return { rows: [{ amount_coins: tx.amount, pack_type: tx.pack }] };
       }
       throw new Error(`requête inattendue : ${sql}`);
     },
@@ -96,6 +98,22 @@ test('échec IA : coins rendus et chapitre libéré', async () => {
   assert.equal(db.state.balance, 10000);
   assert.deepEqual(db.state.thesis.chapters, []);
   assert.equal((await chargeWorkshopOn(db, 'u', input, PRICES)).charged, 1000);
+});
+
+test('Pack Soutenance : le rapport inclus ne coûte rien, et il est rendu si l’IA échoue', async () => {
+  const db = fakeDb(0, { reports: 1 });
+  const input = { type: 'REPORT', step: 'full', generationId: 'g-pack' };
+  const { charged, reference } = await chargeWorkshopOn(db, 'u', input, PRICES);
+  assert.deepEqual([charged, db.state.reports], [0, 0]);
+  await refundWorkshopOn(db, 'u', input, reference);
+  assert.deepEqual([db.state.balance, db.state.reports], [0, 1]);
+  await assert.rejects(chargeWorkshopOn(fakeDb(0, { reports: 1 }), 'u', { type: 'CV', step: 'full', generationId: 'g-cv' }, PRICES), WorkshopFundsError);
+});
+
+test('coins offerts : ils ne paient pas un rapport', async () => {
+  const db = fakeDb(2500, { bonus: 1000 });
+  await assert.rejects(chargeWorkshopOn(db, 'u', { type: 'REPORT', step: 'full', generationId: 'g-b' }, PRICES), WorkshopFundsError);
+  assert.equal(db.state.balance, 2500);
 });
 
 test('première partie gratuite : une seule fois par compte, rapport ou mémoire', async () => {

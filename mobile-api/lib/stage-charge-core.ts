@@ -1,14 +1,16 @@
 // Payment of an application, on a pg client inside the caller's transaction.
 // Pack credits valid now are used first (the grant that expires soonest), then
-// coins. Self-contained (no imports) so tests can drive it with a fake client.
+// coins, the offered ones before the others. For tests with a fake client.
+
+import { fundsMessage, readWalletOn, type Wallet } from './bonus-core';
 
 export type ChargeClient = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 
 export type StageCharge = { charged: number; creditsUsed: number; balance: number };
 
 export class InsufficientFundsError extends Error {
-  constructor(public readonly price: number, public readonly balance: number) {
-    super(`Solde insuffisant : cette candidature coûte ${price} FCFA, ton solde est de ${balance} FCFA.`);
+  constructor(public readonly price: number, message: string) {
+    super(message);
   }
 }
 
@@ -37,11 +39,8 @@ export const chargeApplicationOn = async (
   price: number,
   credits: number,
 ): Promise<StageCharge> => {
-  const wallet = await client.query(
-    'select balance_coins from public.app_wallets where user_id = $1 for update',
-    [userId],
-  );
-  const balance = Number(wallet.rows[0]?.balance_coins ?? 0);
+  const wallet = await readWalletOn(client, userId, true);
+  const balance = wallet?.balance ?? 0;
 
   // Sending again to the same offer (retry, other channel) is never charged twice.
   if (await hasPaidApplicationOn(client, userId, reference)) return { charged: 0, creditsUsed: 0, balance };
@@ -64,15 +63,21 @@ export const chargeApplicationOn = async (
     return { charged: 0, creditsUsed: credits, balance };
   }
 
-  if (!wallet.rows[0] || balance < price) throw new InsufficientFundsError(price, balance);
+  if (!wallet || balance < price) {
+    throw new InsufficientFundsError(
+      price,
+      `Solde insuffisant : cette candidature coûte ${price} FCFA, ton solde est de ${balance} FCFA.`,
+    );
+  }
+  const fromBonus = Math.min(wallet.bonus, price);
   await client.query(
-    'update public.app_wallets set balance_coins = balance_coins - $1, updated_at = now() where user_id = $2',
-    [price, userId],
+    'update public.app_wallets set balance_coins = balance_coins - $1, bonus_coins = greatest(0, bonus_coins - $3), updated_at = now() where user_id = $2',
+    [price, userId, fromBonus],
   );
   await client.query(
-    `insert into public.app_wallet_transactions (user_id, type, amount_coins, reference_id, status)
-     values ($1, 'purchase', $2, $3, 'success')`,
-    [userId, -price, reference],
+    `insert into public.app_wallet_transactions (user_id, type, amount_coins, reference_id, status, bonus_coins)
+     values ($1, 'purchase', $2, $3, 'success', $4)`,
+    [userId, -price, reference, fromBonus],
   );
   return { charged: price, creditsUsed: 0, balance: balance - price };
 };
@@ -101,14 +106,14 @@ export const refundApplicationOn = async (client: ChargeClient, userId: string, 
          where user_id = $1 and reference_id = $2 and type = 'purchase' and status = 'success'
          order by created_at desc limit 1
       )
-     returning amount_coins`,
+     returning amount_coins, bonus_coins`,
     [userId, reference],
   );
   const amount = Math.abs(Number(removed.rows[0]?.amount_coins ?? 0));
   if (amount > 0) {
     await client.query(
-      'update public.app_wallets set balance_coins = balance_coins + $1, updated_at = now() where user_id = $2',
-      [amount, userId],
+      'update public.app_wallets set balance_coins = balance_coins + $1, bonus_coins = bonus_coins + $3, updated_at = now() where user_id = $2',
+      [amount, userId, Number(removed.rows[0]?.bonus_coins ?? 0)],
     );
   }
 };
@@ -133,10 +138,8 @@ export const hasStageJuryPassOn = async (
 export const checkStageJuryOn = async (
   client: ChargeClient, userId: string, jobId: string, second: boolean, price: number, settle: boolean,
 ): Promise<StageCharge> => {
-  const wallet = await client.query(
-    `select balance_coins from public.app_wallets where user_id = $1${settle ? ' for update' : ''}`, [userId],
-  );
-  const balance = Number(wallet.rows[0]?.balance_coins ?? 0);
+  const wallet = await readWalletOn(client, userId, settle);
+  const balance = wallet?.balance ?? 0;
   const initialRef = stageJuryReference(jobId);
   const initialDone = await hasStageJuryPassOn(client, userId, initialRef);
   const reference = second ? `${initialRef}:correction` : initialRef;
@@ -144,7 +147,7 @@ export const checkStageJuryOn = async (
   if (second ? await hasStageJuryPassOn(client, userId, reference) : initialDone) throw new StageJuryPassError(429);
 
   const charged = second ? 0 : price;
-  if (!wallet.rows[0] || balance < charged) throw new InsufficientFundsError(price, balance);
+  if (!wallet || wallet.usable < charged) throw new InsufficientFundsError(price, fundsMessage('le jury coûte', price, wallet));
   if (settle) {
     if (charged) await client.query(
       'update public.app_wallets set balance_coins = balance_coins - $1, updated_at = now() where user_id = $2',

@@ -8,7 +8,7 @@ import { databasePool } from '@/lib/database';
 import { getDocumentById } from '@/lib/documents-db';
 import { corsPreflight, requireMobileUser, mobileErrorResponse, withCors } from '@/lib/mobile-access';
 import { normalizeHeadings } from '@/lib/document-render';
-import { llmRewrite, outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
+import { llmRewriteFor, openRouterFetch, outputTokensFor, modelRequestOptions, writingModels } from '@/lib/llm';
 import { withSectionDraft } from '@/lib/writing-access';
 import { careerOnlyRule } from '@/lib/writing-access-core';
 import { HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules } from '@/lib/writing-rules';
@@ -17,7 +17,6 @@ export const runtime = 'nodejs';
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-const CANDIDATE_MODELS = DRAFTING_MODELS;
 
 const aiPromptSchema = z
   .object({
@@ -67,7 +66,7 @@ export async function POST(request: NextRequest) {
       return withCors(NextResponse.json({ error: 'Document introuvable.' }, { status: 404 }), request);
     }
 
-    const write = async () => {
+    const write = async (premium: boolean) => {
 
       let remainingCredits = 50;
 
@@ -160,13 +159,11 @@ export async function POST(request: NextRequest) {
           ? `Consigne de réécriture / amélioration :\n${prompt}\n\nTexte de l'étudiant à améliorer (garde ses faits et ses chiffres, corrige la langue, clarifie, n'ajoute rien d'inventé) :\n${text}`
           : `Consigne de rédaction :\n${prompt}`;
 
-      const preferredModel = process.env.OPENROUTER_MODEL || CANDIDATE_MODELS[0];
-      const modelsToTry = Array.from(new Set([preferredModel, ...CANDIDATE_MODELS]));
 
       let safeHtml = '';
-      for (const model of modelsToTry) {
+      for (const model of writingModels(premium)) {
         try {
-          const openrouterRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          const openrouterRes = await openRouterFetch(user.id, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${apiKey}`,
@@ -217,7 +214,7 @@ export async function POST(request: NextRequest) {
           request,
         );
       } else {
-        safeHtml = sanitizeHtml(stripCodeFence(normalizeHeadings(stripRepeatedTitle((await polishAiTics(safeHtml, llmRewrite)).html, sectionTitle)))) || safeHtml;
+        safeHtml = sanitizeHtml(stripCodeFence(normalizeHeadings(stripRepeatedTitle((await polishAiTics(safeHtml, llmRewriteFor(user.id))).html, sectionTitle)))) || safeHtml;
       }
 
       return withCors(

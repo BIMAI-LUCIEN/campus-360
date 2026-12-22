@@ -15,12 +15,46 @@ export const dailyReference = (kind: DailyKind, day: string): string => `daily-$
 
 const FIRST_PART_PREFIX = 'first-part:';
 
-export const lockBalance = async (client: BonusClient, userId: string): Promise<number | null> => {
-  const wallet = await client.query('select balance_coins from public.app_wallets where user_id = $1 for update', [userId]);
-  return wallet.rows[0] ? Number(wallet.rows[0].balance_coins ?? 0) : null;
+/**
+ * `balance` is what the student sees. `bonus` is the part that was offered: it only pays
+ * for applications. `usable` is what pays for everything else.
+ */
+export type Wallet = { balance: number; bonus: number; usable: number };
+
+export const readWalletOn = async (client: BonusClient, userId: string, lock: boolean): Promise<Wallet | null> => {
+  const wallet = await client.query(
+    `select balance_coins, bonus_coins from public.app_wallets where user_id = $1${lock ? ' for update' : ''}`,
+    [userId],
+  );
+  if (!wallet.rows[0]) return null;
+  const balance = Number(wallet.rows[0].balance_coins ?? 0);
+  const bonus = Math.min(balance, Number(wallet.rows[0].bonus_coins ?? 0));
+  return { balance, bonus, usable: balance - bonus };
 };
 
-/** Credits today's reward once; a second call the same day grants nothing. */
+export const lockBalance = async (client: BonusClient, userId: string): Promise<number | null> =>
+  (await readWalletOn(client, userId, true))?.balance ?? null;
+
+/** "cette offre coûte" + why the balance on screen is not enough. */
+export const fundsMessage = (what: string, price: number, wallet: Wallet | null): string =>
+  wallet && wallet.bonus > 0 && wallet.balance >= price
+    ? `Solde insuffisant : ${what} ${price} FCFA. Tes ${wallet.bonus} coins offerts servent seulement aux candidatures ; il te reste ${wallet.usable} FCFA pour le reste.`
+    : `Solde insuffisant : ${what} ${price} FCFA, ton solde est de ${wallet?.usable ?? 0} FCFA${wallet && wallet.bonus > 0 ? ` (hors ${wallet.bonus} coins offerts, réservés aux candidatures)` : ''}.`;
+
+/** Same value as DAILY_REWARDS_MONTHLY_CAP in pricing.ts (test). */
+export const MONTHLY_CAP = 300;
+
+/** Daily coins (visit and share) already received this month, Douala time. */
+export const monthEarnedOn = async (client: BonusClient, userId: string, now: Date = new Date()): Promise<number> => {
+  const earned = await client.query(
+    `select coalesce(sum(amount_coins), 0)::int as earned from public.app_wallet_transactions
+      where user_id = $1 and type = 'bonus' and status = 'success' and reference_id like $2`,
+    [userId, `daily-%:${doualaDay(now).slice(0, 7)}-%`],
+  );
+  return Number(earned.rows[0]?.earned ?? 0);
+};
+
+/** Credits today's reward once, up to the monthly cap; a second call the same day grants nothing. */
 export const claimDailyOn = async (
   client: BonusClient,
   userId: string,
@@ -37,8 +71,9 @@ export const claimDailyOn = async (
     [userId, reference],
   );
   if (already.rows[0]) return { granted: false, balance };
+  if ((await monthEarnedOn(client, userId, now)) + amount > MONTHLY_CAP) return { granted: false, balance };
   await client.query(
-    'update public.app_wallets set balance_coins = balance_coins + $1, updated_at = now() where user_id = $2',
+    'update public.app_wallets set balance_coins = balance_coins + $1, bonus_coins = bonus_coins + $1, updated_at = now() where user_id = $2',
     [amount, userId],
   );
   await client.query(

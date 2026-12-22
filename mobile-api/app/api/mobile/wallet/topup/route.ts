@@ -6,6 +6,7 @@ import { databasePool } from '@/lib/database';
 import { corsPreflight, MobileApiError, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
 import { isMockAllowed, isTestKeyInProduction } from '@/lib/payment-rules';
 import {
+  describeMobileMoneyFailure,
   getSaspayBaseUrl,
   readSaspayError,
   readSoftpayResponse,
@@ -89,6 +90,7 @@ export async function POST(request: NextRequest) {
       : `mock_pay_${crypto.randomUUID().replace(/-/g, '')}`;
     let paymentUrl: string | undefined;
     let testMode = false;
+    let debitedAmount: number | undefined;
 
     // Insert pending transaction BEFORE provider call (no swallowed errors)
     await databasePool.query(
@@ -134,7 +136,10 @@ export async function POST(request: NextRequest) {
           });
 
           if (!initRes.ok) {
-            const providerMessage = await readSaspayError(initRes, 'Softpay Error');
+            const providerMessage = describeMobileMoneyFailure(
+              await readSaspayError(initRes, 'Softpay Error'),
+              phone.operator,
+            );
             await databasePool.query(
               `update public.app_wallet_transactions set failure_message = $2 where reference_id = $1`,
               [reference, providerMessage || null],
@@ -152,7 +157,8 @@ export async function POST(request: NextRequest) {
 
           if (softpay.status === 'FAILED' || softpay.status === 'CANCELLED') {
             const failureMessage =
-              softpay.failureMessage || "L'opérateur a refusé le paiement. Vérifie ton solde et réessaie.";
+              describeMobileMoneyFailure(softpay.failureMessage, phone.operator) ||
+              "L'opérateur a refusé le paiement. Vérifie ton solde et réessaie.";
             await databasePool.query(
               `update public.app_wallet_transactions set failure_message = $2 where reference_id = $1`,
               [reference, failureMessage],
@@ -170,6 +176,7 @@ export async function POST(request: NextRequest) {
           }
 
           paymentUrl = softpay.checkoutUrl;
+          debitedAmount = softpay.debitedAmount;
         }
       } catch (err) {
         await databasePool.query(
@@ -184,6 +191,7 @@ export async function POST(request: NextRequest) {
       NextResponse.json({
         reference,
         paymentUrl,
+        debitedAmount,
         status: 'pending',
         mock: !isRealPayment,
         testMode,

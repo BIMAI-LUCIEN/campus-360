@@ -107,6 +107,7 @@ export async function POST(request: NextRequest) {
 
       if (!question) {
         const raw = await callLlm(buildReadyAnswersMessages(jobCtx, studentCtx), {
+          userId,
           temperature: 0.3,
           maxTokens: 1200,
           title: 'Campus 360 Kit Ready Answers',
@@ -122,6 +123,7 @@ export async function POST(request: NextRequest) {
       }
 
       const raw = await callLlm(buildCustomQuestionMessages(jobCtx, studentCtx, question), {
+        userId,
         temperature: 0.3,
         maxTokens: 700,
         title: 'Campus 360 Kit Custom Question',

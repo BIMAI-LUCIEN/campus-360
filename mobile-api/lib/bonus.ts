@@ -2,12 +2,12 @@ import crypto from 'node:crypto';
 
 import type { PoolClient } from 'pg';
 
-import { claimDailyOn, dailyReference, doualaDay, firstPartAvailableOn, type DailyKind } from './bonus-core';
+import { claimDailyOn, dailyReference, doualaDay, firstPartAvailableOn, monthEarnedOn, type DailyKind } from './bonus-core';
 import { databasePool } from './database';
 import { payForWritingOn, refundWritingOn, FirstPartUsedError, UnlockFundsError, type WriteScope } from './document-unlock-core';
 import { sendPushToUser } from './push';
 import { creditShareVisitOn, ownShareCodeOn } from './share-core';
-import { DAILY_LOGIN_REWARD, DAILY_SHARE_REWARD, REPORT_PRICE, THESIS_FLAT_PRICE } from './pricing';
+import { DAILY_LOGIN_REWARD, DAILY_REWARDS_MONTHLY_CAP, DAILY_SHARE_REWARD, REPORT_PRICE, THESIS_FLAT_PRICE } from './pricing';
 
 export { FirstPartUsedError, UnlockFundsError };
 
@@ -41,7 +41,7 @@ const newShareCode = (): string =>
 /** What the student already collected today, their share link, and whether the free first part is still there. */
 export const bonusState = async (userId: string, ip: string) => {
   const day = doualaDay();
-  const [shareCode, claimed, firstPartFree] = await Promise.all([
+  const [shareCode, claimed, firstPartFree, earned, reports] = await Promise.all([
     ownShareCodeOn(databasePool, userId, newShareCode(), fingerprint(ip)),
     databasePool.query(
       `select reference_id from public.app_wallet_transactions
@@ -49,12 +49,16 @@ export const bonusState = async (userId: string, ip: string) => {
       [userId, [dailyReference('login', day), dailyReference('share', day)]],
     ),
     firstPartAvailableOn(databasePool, userId),
+    monthEarnedOn(databasePool, userId),
+    databasePool.query('select report_credits from public.app_wallets where user_id = $1', [userId]),
   ]);
   const references = claimed.rows.map((row) => String(row.reference_id));
   return {
     login: { amount: REWARDS.login, claimed: references.includes(dailyReference('login', day)) },
     share: { amount: REWARDS.share, claimed: references.includes(dailyReference('share', day)), code: shareCode },
     firstPartFree,
+    month: { earned, cap: DAILY_REWARDS_MONTHLY_CAP },
+    reportCredits: Number(reports.rows[0]?.report_credits ?? 0),
   };
 };
 
@@ -88,7 +92,12 @@ export const fullWritingPrice = (documentType: string): number =>
 
 export const payForWriting = (userId: string, documentId: string, documentType: string, scope: WriteScope) =>
   inTransaction((client) =>
-    payForWritingOn(client, userId, { documentId, scope, price: fullWritingPrice(documentType) }),
+    payForWritingOn(client, userId, {
+      documentId,
+      scope,
+      price: fullWritingPrice(documentType),
+      isReport: documentType === 'stage',
+    }),
   );
 
 export const refundWriting = (userId: string, reference: string) =>

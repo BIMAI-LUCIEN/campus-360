@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 const faq = [
   {
     q: "Comment fonctionne le paiement par Mobile Money ?",
-    a: "Lorsque tu recharges ton wallet, l'application initie une transaction vers ton compte Orange Money ou MTN MoMo. Tu valides sur ton téléphone avec ton code PIN et ton solde est crédité.",
+    a: "Lorsque tu recharges ton wallet, l'application initie une transaction vers ton compte Orange Money ou MTN MoMo. Tu valides sur ton téléphone avec ton code PIN et ton solde est crédité. L'opérateur ajoute ses frais au montant (environ 5 %).",
   },
   {
     q: "Y a-t-il un abonnement avec précompte automatique ?",
@@ -30,7 +30,7 @@ const faq = [
   },
   {
     q: "Puis-je tester l'IA gratuitement ?",
-    a: "Oui : tous les PDF se lisent gratuitement, avec 3 actions IA gratuites par jour. Pendant le lancement, 1 000 coins sont offerts à l'inscription, puis 50 coins par jour en te connectant et 50 quand un ami ouvre ton lien de partage. La première partie de ton premier rapport ou mémoire est aussi offerte.",
+    a: "Oui : tous les PDF se lisent gratuitement, avec 5 demandes IA gratuites par jour. Pendant le lancement, 1 000 coins sont offerts à l'inscription, puis 50 coins par jour en te connectant et 50 quand un ami ouvre ton lien de partage, jusqu'à 300 par mois. Ces coins offerts servent aux candidatures. La première partie de ton premier rapport ou mémoire est aussi offerte.",
   },
 ];
 

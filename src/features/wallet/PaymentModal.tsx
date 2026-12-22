@@ -27,6 +27,8 @@ import {
   PAYMENT_PACKS,
   type PaymentPack,
   type MobileMoneyOperator,
+  budgetWithFees,
+  feesNote,
   initiateMobileMoneyPayment,
   pollPaymentStatus,
 } from './walletApi';
@@ -71,6 +73,7 @@ export function PaymentModal({
   const [success, setSuccess] = useState(false);
   const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [instruction, setInstruction] = useState<string | null>(null);
+  const [debitedAmount, setDebitedAmount] = useState<number | null>(null);
   const parsedPhone = parseCameroonMobile(phone);
   const showPhoneHint = phone.replace(/\D/g, '').length >= 9;
 
@@ -157,6 +160,7 @@ export function PaymentModal({
       setLoading(false);
       setCurrentRef(response.reference);
       setInstruction(response.message || null);
+      setDebitedAmount(response.debitedAmount ?? null);
       setPaymentUrl(response.paymentUrl || null);
       setWaitingUssd(true);
 
@@ -320,7 +324,7 @@ export function PaymentModal({
                     ? `Orange Money : si aucune fenêtre ne s'affiche, compose ${ORANGE_MONEY_APPROVAL_USSD} pour valider le débit de `
                     : "MTN MoMo : si aucune fenêtre ne s'affiche, compose *126# pour valider le débit de "}
                   <Text style={{ fontWeight: '700', color: stitchColors.emerald }}>
-                    {selectedPack.priceFcfa} FCFA
+                    {debitedAmount ?? `${selectedPack.priceFcfa} à ${budgetWithFees(selectedPack.priceFcfa)}`} FCFA
                   </Text>.
                 </Text>
               </View>
@@ -428,6 +432,8 @@ export function PaymentModal({
               {noticeMessage && (
                 <Text style={styles.errorNoticeText}>{noticeMessage}</Text>
               )}
+
+              <Text style={styles.feesNote} testID="payment-fees">{feesNote(selectedPack.priceFcfa)}</Text>
 
               {/* Bouton de paiement */}
               <Pressable
@@ -642,6 +648,12 @@ const styles = StyleSheet.create({
     flex: 1,
     color: stitchColors.ink,
     fontSize: 14,
+  },
+  feesNote: {
+    fontSize: 12.5,
+    color: stitchColors.inkMuted,
+    lineHeight: 18,
+    marginBottom: 10,
   },
   phoneHintOk: {
     fontSize: 12,

@@ -60,6 +60,13 @@ export const PAYMENT_PACKS: PaymentPack[] = [
 
 export type MobileMoneyOperator = 'mtn' | 'orange';
 
+// SasPay adds the operator's fees: 1 035 to 1 048 F seen for 1 000 F. Same rule as
+// budgetWithFees in mobile-api/lib/payments.ts (test).
+export const budgetWithFees = (amount: number): number => Math.ceil(amount * 1.05);
+
+export const feesNote = (amount: number): string =>
+  `L'opérateur ajoute ses frais : garde environ ${budgetWithFees(amount).toLocaleString('fr-FR')} FCFA sur ton compte.`;
+
 export interface InitiatePaymentRequest {
   packType: WalletRechargePackId | string;
   amount: number;
@@ -75,6 +82,8 @@ export interface InitiatePaymentResponse {
   paymentUrl?: string;
   directDebitPrompt: boolean;
   message: string;
+  /** Taken by the operator, fees included, when known. */
+  debitedAmount?: number;
   /** Session created with a SasPay test key: only then may the sandbox simulation be offered. */
   testMode?: boolean;
 }

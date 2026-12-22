@@ -73,12 +73,12 @@ const batchSiblings = async (batchId: string): Promise<DedupExisting[]> => {
   return rows.map((r) => toExisting(r, 'upload'));
 };
 
-export const intakeDeps = (reserveQuota: () => Promise<void>) => ({
+export const intakeDeps = (reserveQuota: () => Promise<void>, userId?: string) => ({
   extract: (buffer: Buffer) => extractSource(buffer, 'application/pdf'),
   findDuplicates,
   reserveQuota,
   callLlm: (messages: { role: 'system' | 'user'; content: string }[]) =>
-    callLlm(messages, { temperature: 0.1, maxTokens: 900, timeoutMs: 20_000, models: INTAKE_MODELS, title: 'Campus 360 PDF Intake' }),
+    callLlm(messages, { temperature: 0.1, maxTokens: 900, timeoutMs: 20_000, models: INTAKE_MODELS, title: 'Campus 360 PDF Intake', userId }),
 });
 
 const storePdf = async (buffer: Buffer, sha: string): Promise<string> => {
@@ -195,7 +195,7 @@ export const recordIntake = async (options: {
 }): Promise<PublicUpload> => {
   const result: IntakeResult = await analyzePdf(
     { buffer: options.buffer, declaredMime: options.declaredMime, batchSiblings: await batchSiblings(options.batchId) },
-    intakeDeps(options.reserveQuota),
+    intakeDeps(options.reserveQuota, options.uploaderId),
   );
   let status: string = result.status;
   if (status === 'ready' && options.source === 'student') status = 'pending_review';
@@ -270,7 +270,7 @@ export const reanalyzeUpload = async (id: string): Promise<PublicUpload> => {
   const file = await fetch(upload.storage_url, { signal: AbortSignal.timeout(20_000) });
   if (!file.ok) throw new MobileApiError('Fichier stocké inaccessible.', 502);
   const buffer = Buffer.from(await file.arrayBuffer());
-  const deps = intakeDeps(async () => undefined);
+  const deps = intakeDeps(async () => undefined, upload.uploader_id);
   const siblings = (await batchSiblings(upload.batch_id)).filter((s) => s.ref !== id);
   const result = await analyzePdf(
     { buffer, declaredMime: 'application/pdf', batchSiblings: siblings },

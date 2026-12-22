@@ -157,6 +157,8 @@ export function AiApplyModal({
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   // Wallet balance in coins (1 coin = 1 FCFA): the application is paid before the AI writes it.
   const [balanceCoins, setBalanceCoins] = useState<number | null>(null);
+  // The jury is not an application: the offered coins do not pay for it.
+  const [juryCoins, setJuryCoins] = useState<number | null>(null);
   // Pack credits valid now: used before the coins (1, or 2 for a paid offer).
   const [credits, setCredits] = useState(0);
   const [showOffers, setShowOffers] = useState(false);
@@ -165,8 +167,10 @@ export function AiApplyModal({
     try {
       const account = await getStudentAccount();
       setBalanceCoins(account.wallet.balanceCoins);
+      setJuryCoins(account.wallet.balanceCoins - (account.wallet.bonusCoins ?? 0));
     } catch {
       setBalanceCoins(null);
+      setJuryCoins(null);
     }
     try {
       setCredits((await fetchOffers()).credits);
@@ -360,7 +364,7 @@ export function AiApplyModal({
 
   const startStageJury = async () => {
     if (!job || !result?.officialCv || juryPending.current) return;
-    if (balanceCoins !== null && balanceCoins < STAGE_JURY_PRICE) {
+    if (juryCoins !== null && juryCoins < STAGE_JURY_PRICE) {
       setShowPaymentModal(true);
       return;
     }
@@ -942,7 +946,7 @@ export function AiApplyModal({
                 <StageJuryPromptModal
                   busy={juryBusy}
                   error={juryError}
-                  balanceCoins={balanceCoins}
+                  balanceCoins={juryCoins}
                   onAccept={() => void startStageJury()}
                   onSkip={() => {
                     setActivePreviewTab('cv');
@@ -1645,7 +1649,7 @@ export function AiApplyModal({
           <PaymentModal
             visible={showPaymentModal}
             defaultPhone={currentProfile.phoneWhatsapp || ''}
-            minimumAmount={Math.max(0, (step === 'jury-prompt' ? STAGE_JURY_PRICE : applyPrice) - (balanceCoins ?? 0))}
+            minimumAmount={step === 'jury-prompt' ? Math.max(0, STAGE_JURY_PRICE - (juryCoins ?? 0)) : Math.max(0, applyPrice - (balanceCoins ?? 0))}
             reasonMessage={step === 'jury-prompt' ? `Jury (${STAGE_JURY_PRICE} FCFA). Recharge ton portefeuille pour continuer.` : `Candidature (${job ? applyPriceLabel(job) : ''}). Recharge ton portefeuille Mobile Money pour continuer.`}
             onClose={() => setShowPaymentModal(false)}
             onPaymentSuccess={async () => {

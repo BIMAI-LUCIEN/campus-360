@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 const jobId = '55e78523-a25b-473d-8aa4-234e7a30b8f6';
 const source = fs.readFileSync('app/api/mobile/stages/jury/route.ts', 'utf8');
-const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
+const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
 
 const fixture = ({ user = true, paid = true, balance = 200, modelFails = false } = {}) => {
   const state = { first: false, second: false, balance, modelCalls: 0 };
@@ -26,7 +26,7 @@ const fixture = ({ user = true, paid = true, balance = 200, modelFails = false }
     '@/lib/cv-review': { juryPotential: () => null, juryScore: () => 3 },
     '@/lib/cv-schema': { cvToText: () => 'CV', officialCvSchema: z.object({}) },
     '@/lib/llm': {
-      CV_MODELS: ['model'],
+      cvModels: () => ['model'],
       isLlmConfigured: () => true,
       callLlm: async () => { state.modelCalls += 1; return modelFails ? null : '{}'; },
     },

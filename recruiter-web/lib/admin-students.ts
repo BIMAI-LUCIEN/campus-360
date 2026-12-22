@@ -302,7 +302,9 @@ export async function adjustStudentWallet(input: {
       [input.userId],
     );
     const { rows } = await client.query<{ balance_coins: number }>(
-      `update public.app_wallets set balance_coins = balance_coins + $2, updated_at = now()
+      // A debit takes the offered coins last, but never leaves more of them than the balance.
+      `update public.app_wallets
+          set balance_coins = balance_coins + $2, bonus_coins = least(bonus_coins, balance_coins + $2), updated_at = now()
         where user_id = $1 and balance_coins + $2 >= 0 returning balance_coins`,
       [input.userId, input.amount],
     );

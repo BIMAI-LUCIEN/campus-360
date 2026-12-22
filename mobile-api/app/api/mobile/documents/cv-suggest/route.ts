@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
         if (!isLlmConfigured()) throw new MobileApiError("L'IA n'est pas disponible pour le moment.", 503);
         await enforceAiQuota(request, { userId, route: 'cv-suggest' });
       },
-      callModel: (messages) => callLlm(messages, { temperature: 0.4, maxTokens: 500, title: 'Campus 360 CV suggestions', timeoutMs: 30_000 }),
+      callModel: (messages) => callLlm(messages, { temperature: 0.4, maxTokens: 500, title: 'Campus 360 CV suggestions', userId, timeoutMs: 30_000 }),
     }, parsed.data.keywords);
     if (!result.items.length) throw new MobileApiError("Aucune suggestion pour ce poste pour l'instant. Réessaie.", 502);
     return withCors(NextResponse.json(result), request);

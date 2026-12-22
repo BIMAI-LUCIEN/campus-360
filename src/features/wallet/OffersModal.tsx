@@ -17,7 +17,7 @@ import { PaymentModal } from './PaymentModal';
 type Props = {
   visible: boolean;
   onClose: () => void;
-  /** Only packs, only passes, or both. */
+  /** Application packs only, what gives AI on PDFs only, or both. */
   focus?: 'pack' | 'pass' | 'all';
   reasonMessage?: string;
   onPurchased?: (state: OffersState) => void;
@@ -73,6 +73,7 @@ export function OffersModal({ visible, onClose, focus = 'all', reasonMessage, on
       if (err instanceof InsufficientBalanceError) {
         delete pendingPurchaseIds.current[offer.code];
         setTopUpFor(offer);
+        void load();
       } else setError(err instanceof Error ? err.message : "L'achat n'a pas abouti.");
     } finally {
       buyingRef.current = false;
@@ -80,7 +81,7 @@ export function OffersModal({ visible, onClose, focus = 'all', reasonMessage, on
     }
   };
 
-  const offers = (state?.offers ?? []).filter((offer) => focus === 'all' || offer.kind === focus);
+  const offers = (state?.offers ?? []).filter((offer) => focus === 'all' || (focus === 'pack') === offer.credits > 0);
   const creditsUntil = formatOfferDate(state?.creditsExpireAt ?? null);
   const passUntil = formatOfferDate(state?.passUntil ?? null);
 
@@ -106,6 +107,11 @@ export function OffersModal({ visible, onClose, focus = 'all', reasonMessage, on
               <Text style={styles.statusLine}>
                 {passUntil ? `Pass Révision actif jusqu'au ${passUntil}` : 'Pas de Pass Révision actif'}
               </Text>
+              {state.reportCredits > 0 ? (
+                <Text style={styles.statusLine}>
+                  {state.reportCredits === 1 ? '1 rapport complet déjà payé, à rédiger' : `${state.reportCredits} rapports complets déjà payés, à rédiger`}
+                </Text>
+              ) : null}
             </View>
           ) : null}
 
@@ -145,7 +151,7 @@ export function OffersModal({ visible, onClose, focus = 'all', reasonMessage, on
                 </Pressable>
               </View>
             ))}
-            <Text style={styles.footnote}>Payé une seule fois depuis ton solde. Aucun renouvellement automatique.</Text>
+            <Text style={styles.footnote}>Payé une seule fois depuis ton solde. Aucun renouvellement automatique. Les coins offerts servent seulement aux candidatures.</Text>
           </ScrollView>
         </View>
       </View>
@@ -153,8 +159,8 @@ export function OffersModal({ visible, onClose, focus = 'all', reasonMessage, on
       <PaymentModal
         visible={Boolean(topUpFor)}
         onClose={() => setTopUpFor(null)}
-        minimumAmount={topUpFor?.priceCoins}
-        reasonMessage={topUpFor ? `Recharge ton solde pour prendre « ${topUpFor.label} » (${formatFcfa(topUpFor.priceCoins)}).` : undefined}
+        minimumAmount={topUpFor ? Math.max(1, topUpFor.priceCoins - (state?.usableCoins ?? 0)) : undefined}
+        reasonMessage={topUpFor ? `Recharge ton solde pour prendre « ${topUpFor.label} » (${formatFcfa(topUpFor.priceCoins)}). Il te reste ${formatFcfa(state?.usableCoins ?? 0)} pour cet achat, coins offerts non compris.` : undefined}
         onPaymentSuccess={() => {
           const offer = topUpFor;
           setTopUpFor(null);

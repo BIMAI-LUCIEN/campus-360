@@ -1477,3 +1477,19 @@ Le bonus de 4 000 coins payait un mémoire entier (4 000 FCFA) ou 13 candidature
 - Le blocage des captures exige un nouvel APK et n'existe pas sur le web.
 - `TRUST_PROXY=true` est nécessaire sur le VPS, sinon toutes les visites ont la même adresse et aucune n'est créditée.
 - `STARTING_COINS` posé sur le VPS remplace le code : le passer à 1000 au déploiement.
+
+## 27. Cadrage validé : modèle économique v3, Helium pour le payé, Haiku pour les PDF (2026-12-22, accord : `/execute -all`)
+
+### 1. Règles
+- **Modèles IA :** Gemini Helium pour les rapports et mémoires payés, le CV d'une candidature payée et le jury. Claude Haiku 5.5 pour les PDF, le plan, la première partie gratuite, l'assistant et les aides avant paiement. Si Helium ne répond pas, Haiku prend le relais.
+- **Plafonds Helium :** un document payé = 1 rédaction complète et 3 sections reprises ; une candidature = 3 réponses ; ensuite Haiku.
+- **PDF :** 5 demandes gratuites par jour (question, résumé, fiche ou quiz) ; Pass Révision : 40 par jour (60 avant).
+- **Pack Soutenance :** 2 700 FCFA = 1 rapport complet + Pass 7 jours. Les autres prix ne changent pas.
+- **Coins offerts** (bienvenue et coins du jour) : ils paient seulement les candidatures, et partent en premier. Coins du jour : 300 par mois au plus. Les coins reçus avant la mise en ligne et les récompenses de contribution PDF paient tout.
+- **Recharge :** l'app annonce les frais de l'opérateur (environ 5 %) avant le paiement, puis le montant réel débité.
+- **Coût :** chaque réponse IA de l'API mobile est enregistrée avec son prix réel (`app_ai_costs`).
+
+### 2. Limites
+- CV et lettre de l'éditeur (`documents/generate`) et relecture de CV restent sur Haiku tant que les crédits IA sont gratuits pendant le lancement.
+- L'analyse de PDF du portail admin (`recruiter-web/lib/pdf-intelligence.ts`) n'est pas encore comptée.
+- Coût et durée d'un document complet avec Helium non mesurés : crédit OpenRouter épuisé.

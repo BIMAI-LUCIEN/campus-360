@@ -8,7 +8,7 @@ import { careerContextText, careerOfferSchema } from '@/lib/career-context';
 import { cvBackgroundSchema } from '@/lib/cv-background';
 import { getCvBackground } from '@/lib/cv-background-db';
 import { databasePool } from '@/lib/database';
-import { CV_MODELS, modelRequestOptions, outputTokensFor } from '@/lib/llm';
+import { cvModels, modelRequestOptions, openRouterFetch, outputTokensFor } from '@/lib/llm';
 import { getDocumentById } from '@/lib/documents-db';
 import { corsPreflight, requireMobileUser, mobileErrorResponse, MobileApiError, withCors } from '@/lib/mobile-access';
 
@@ -137,9 +137,10 @@ export async function POST(request: NextRequest) {
 
     let safeHtml = '';
     if (apiKey) {
-      for (const model of CV_MODELS) {
+      // Free during the launch: the premium model only writes what credits pay for.
+      for (const model of cvModels(creditCost > 0)) {
         try {
-          const openrouterRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          const openrouterRes = await openRouterFetch(user.id, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${apiKey}`,

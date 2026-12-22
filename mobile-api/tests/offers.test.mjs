@@ -3,18 +3,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { loadTs } from './helpers/load-ts.mjs';
+import { loadTs, loadTsWithPackages } from './helpers/load-ts.mjs';
 
-const { purchaseOfferOn, OfferFundsError } = await loadTs('lib/offers-core.ts');
+const { purchaseOfferOn, OfferFundsError } = await loadTsWithPackages('lib/offers-core.ts', ['lib/bonus-core.ts']);
 const { OFFERS } = await loadTs('lib/pricing.ts');
 const offer = (code) => OFFERS.find((o) => o.code === code);
 
-const fakeDb = ({ balance = 5000, passUntil = null } = {}) => {
-  const state = { balance, tx: [], grants: [], passes: [] };
+const fakeDb = ({ balance = 5000, bonus = 0, passUntil = null } = {}) => {
+  const state = { balance, reports: 0, tx: [], grants: [], passes: [] };
   return {
     state,
     query: async (sql, params = []) => {
-      if (sql.includes('from public.app_wallets')) return { rows: [{ balance_coins: state.balance }] };
+      if (sql.includes('from public.app_wallets')) return { rows: [{ balance_coins: state.balance, bonus_coins: bonus }] };
+      if (sql.includes('report_credits = report_credits + $1')) { state.reports += params[0]; return { rows: [] }; }
       if (sql.includes('from public.app_wallet_transactions')) return { rows: state.tx.filter((t) => t.reference === params[1]) };
       if (sql.includes('balance_coins = balance_coins - $1')) { state.balance -= params[0]; return { rows: [] }; }
       if (sql.includes('insert into public.app_wallet_transactions')) { state.tx.push({ type: params[1], amount: params[2], reference: params[3] }); return { rows: [] }; }
@@ -42,6 +43,21 @@ test('Recherche active : 12 crédits et 1 jour de Pass', async () => {
   await purchaseOfferOn(db, 'u', offer('RECHERCHE_ACTIVE'), 'offer:b', now);
   assert.equal(db.state.grants[0].credits, 12);
   assert.deepEqual(db.state.passes, [{ start: '2026-11-01T10:00:00.000Z', end: '2026-11-02T10:00:00.000Z', source: 'pack' }]);
+});
+
+test('Pack Soutenance : 2 700 coins, un rapport et 7 jours de Pass', async () => {
+  const db = fakeDb();
+  const result = await purchaseOfferOn(db, 'u', offer('SOUTENANCE'), 'offer:s', now);
+  assert.equal(result.balance, 2300);
+  assert.equal(db.state.reports, 1);
+  assert.equal(db.state.grants.length, 0);
+  assert.deepEqual(db.state.passes, [{ start: '2026-11-01T10:00:00.000Z', end: '2026-11-08T10:00:00.000Z', source: 'pack' }]);
+});
+
+test('coins offerts : ils n’achètent ni pack ni Pass', async () => {
+  const db = fakeDb({ balance: 1000, bonus: 1000 });
+  await assert.rejects(purchaseOfferOn(db, 'u', offer('PASS_24H'), 'offer:g', now), OfferFundsError);
+  assert.equal(db.state.balance, 1000);
 });
 
 test('Pass acheté pendant un Pass actif : prolongé à sa suite', async () => {

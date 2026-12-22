@@ -10,7 +10,7 @@ export const runtime = 'nodejs';
 const MAX_BODY_BYTES = 2 * 1024;
 
 const bodySchema = z.object({
-  code: z.enum(['STARTER', 'RECHERCHE_ACTIVE', 'PASS_24H', 'PASS_7J']),
+  code: z.enum(['STARTER', 'RECHERCHE_ACTIVE', 'SOUTENANCE', 'PASS_24H', 'PASS_7J']),
   purchaseId: z.string().uuid(),
 });
 

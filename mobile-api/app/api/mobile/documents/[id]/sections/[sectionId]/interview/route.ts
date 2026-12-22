@@ -12,7 +12,7 @@ import {
   interviewQuestionsFor,
   type InterviewAnswers,
 } from '@/lib/interview';
-import { callLlm, isLlmConfigured, llmRewrite } from '@/lib/llm';
+import { callLlm, isLlmConfigured, llmRewriteFor, writingModels } from '@/lib/llm';
 import { mobileErrorResponse, requireMobileUser, withCors, type MobileUser } from '@/lib/mobile-access';
 import { enforceRateLimit } from '@/lib/route-rate-limit';
 import { sanitizeHtml } from '@/lib/sanitize-html';
@@ -147,7 +147,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return withCors(NextResponse.json({ error: 'Le service de rédaction n’est pas configuré.' }, { status: 503 }), request);
     }
 
-    const write = async () => {
+    const write = async (premium: boolean) => {
       const retrieved = await retrieveSourcesContext({
         documentId: loaded.document.id,
         userId,
@@ -164,12 +164,18 @@ export async function POST(request: NextRequest, context: RouteContext) {
         answers,
         sourcesContext: retrieved?.context,
       });
-      const raw = await callLlm(messages, { temperature: 0.4, maxTokens: 2200, title: 'Campus 360 Interview Draft' });
+      const raw = await callLlm(messages, {
+        temperature: 0.4,
+        maxTokens: 2200,
+        title: 'Campus 360 Interview Draft',
+        userId,
+        models: writingModels(premium),
+      });
       if (!raw) {
         return withCors(NextResponse.json({ error: 'La rédaction a échoué, réessaie dans un instant.' }, { status: 502 }), request);
       }
       const unfenced = raw.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/, '').trim();
-      const polished = await polishAiTics(unfenced, llmRewrite);
+      const polished = await polishAiTics(unfenced, llmRewriteFor(userId));
       const html = sanitizeHtml(normalizeHeadings(stripRepeatedTitle(polished.html, loaded.section.title)));
 
       return withCors(

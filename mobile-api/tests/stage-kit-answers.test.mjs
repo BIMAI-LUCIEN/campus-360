@@ -6,7 +6,7 @@ import test from 'node:test';
 import { loadTs, loadTsWithPackages } from './helpers/load-ts.mjs';
 
 const kitAnswers = await loadTsWithPackages('lib/stage-kit-answers.ts', ['lib/cv-fill.ts']);
-const { hasPaidApplicationOn } = await loadTs('lib/stage-charge-core.ts');
+const { hasPaidApplicationOn } = await loadTsWithPackages('lib/stage-charge-core.ts', ['lib/bonus-core.ts']);
 const {
   reserveKitQuestionSlotOn,
   releaseKitQuestionSlotOn,

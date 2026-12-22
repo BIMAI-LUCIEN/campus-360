@@ -25,8 +25,10 @@ export default function ConditionsPage() {
         <p><strong>Portefeuille de coins :</strong> le service fonctionne avec un wallet en coins (1 coin = 1 FCFA), rechargeable par Mobile Money (Orange Money, MTN Mobile Money).</p>
         <p><strong>Bonus de bienvenue :</strong> 1 000 coins sont offerts une seule fois à tout nouvel étudiant inscrit pendant la période de lancement, 300 coins ensuite.</p>
         <p><strong>Coins quotidiens :</strong> 50 coins sont crédités à la première connexion de la journée et 50 coins, une fois par jour, quand une autre personne ouvre ton lien de partage (heure de Douala). Tes propres visites, les visites répétées et les visites automatiques ne comptent pas.</p>
+        <p><strong>Usage des coins offerts :</strong> les coins du bonus de bienvenue et les coins quotidiens (300 au plus par mois) servent uniquement à payer des candidatures. Les coins achetés et ceux reçus pour une contribution PDF paient tous les services. Cette règle ne s&apos;applique pas aux coins reçus avant son entrée en vigueur.</p>
+        <p><strong>Frais Mobile Money :</strong> les frais de l&apos;opérateur s&apos;ajoutent au montant de la recharge.</p>
         <p><strong>Première partie offerte :</strong> chaque compte peut faire rédiger gratuitement, une seule fois, la première partie d&apos;un rapport de stage ou d&apos;un mémoire. La suite est payante, au tarif affiché avant validation.</p>
-        <p><strong>Lecture gratuite :</strong> tous les documents PDF du catalogue se lisent gratuitement. L&apos;assistance IA sur un PDF est gratuite dans la limite de 3 actions par jour ; au-delà, un Pass Révision (24 heures ou 7 jours) est proposé.</p>
+        <p><strong>Lecture gratuite :</strong> tous les documents PDF du catalogue se lisent gratuitement. L&apos;assistance IA sur un PDF est gratuite dans la limite de 5 demandes par jour ; au-delà, un Pass Révision (24 heures ou 7 jours) donne 40 demandes par jour.</p>
         <p><strong>Packs et Pass :</strong> les packs de candidatures (crédits valables 30 jours) et les Pass Révision sont payés une seule fois depuis le wallet, sans renouvellement automatique. Les crédits non utilisés à l&apos;échéance sont perdus. Une candidature qui n&apos;a pas pu être envoyée est recréditée.</p>
       </LegalSection>
 

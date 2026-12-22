@@ -43,6 +43,7 @@ import { stitchColors } from '../../theme/stitch';
 import { AppAlert } from '../../ui/AppAlert';
 import { PRICE_REPORT, PRICE_THESIS } from '../../types';
 import { assistantFetch, writeDocument, WritingLockedError } from './fullWritingApi';
+import { fetchBonusState } from '../wallet/bonusApi';
 import { IdentityWatermark } from '../security/IdentityWatermark';
 
 // PDF rendering (Puppeteer) of a long report can take well over the 20 s read timeout.
@@ -242,6 +243,13 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
   const alreadyPaid = report?.writing_unlocked === true;
   const restPrice = report?.template_type === 'memoire' ? PRICE_THESIS : PRICE_REPORT;
 
+  const [reportCredits, setReportCredits] = useState(0);
+  const inPack = report?.template_type === 'stage' && reportCredits > 0;
+  useEffect(() => {
+    if (report?.template_type !== 'stage' || alreadyPaid) return;
+    fetchBonusState().then((state) => setReportCredits(state.reportCredits)).catch(() => undefined);
+  }, [report?.template_type, alreadyPaid]);
+
   const writeRest = async () => {
     if (!report || writingRest) return;
     setWritingRest(true);
@@ -275,10 +283,12 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
       'Rédiger la suite',
       alreadyPaid
         ? `L'IA rédige toutes les sections encore vides. C'est déjà payé. Ton texte actuel n'est pas modifié.`
+        : inPack
+        ? `L'IA rédige toutes les sections encore vides. C'est inclus dans ton Pack Soutenance. Ton texte actuel n'est pas modifié.`
         : `L'IA rédige toutes les sections encore vides pour ${restPrice.toLocaleString('fr-FR')} FCFA, débités une seule fois de ton solde. Ton texte actuel n'est pas modifié.`,
       [
         { text: 'Annuler', style: 'cancel' },
-        { text: alreadyPaid ? 'Rédiger' : 'Payer', onPress: () => void writeRest() },
+        { text: alreadyPaid || inPack ? 'Rédiger' : 'Payer', onPress: () => void writeRest() },
       ],
     );
 
@@ -886,7 +896,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
             {writingRest ? (
               <ActivityIndicator size="small" color={stitchColors.white} />
             ) : (
-              <Text style={styles.restBtnText}>Rédiger la suite{alreadyPaid ? '' : ` · ${restPrice.toLocaleString('fr-FR')} F`}</Text>
+              <Text style={styles.restBtnText}>Rédiger la suite{alreadyPaid || inPack ? '' : ` · ${restPrice.toLocaleString('fr-FR')} F`}</Text>
             )}
           </Pressable>
         </View>

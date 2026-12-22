@@ -34,6 +34,7 @@ export function DailyRewardsCard({ balance, onEarned }: { balance: number; onEar
   }, [balance]);
 
   if (!state) return null;
+  const monthFull = state.month.earned + state.login.amount > state.month.cap;
 
   const share = async () => {
     setBusy(true);
@@ -54,12 +55,12 @@ export function DailyRewardsCard({ balance, onEarned }: { balance: number; onEar
       </View>
       <View style={styles.row}>
         <Text style={styles.label}>Connexion du jour</Text>
-        <Status claimed={state.login.claimed} amount={state.login.amount} />
+        <Status claimed={state.login.claimed} amount={state.login.amount} full={monthFull} />
       </View>
       <View style={styles.row}>
         <View style={styles.labelBox}>
           <Text style={styles.labelText}>Partager l’app</Text>
-          {state.share.claimed ? null : <Text style={styles.hint}>Crédité quand un ami ouvre ton lien</Text>}
+          {state.share.claimed || monthFull ? null : <Text style={styles.hint}>Crédité quand un ami ouvre ton lien</Text>}
         </View>
         {state.share.claimed ? (
           <Status claimed amount={state.share.amount} />
@@ -76,21 +77,26 @@ export function DailyRewardsCard({ balance, onEarned }: { balance: number; onEar
             ) : (
               <>
                 <Share2 size={14} color={stitchColors.white} strokeWidth={2.2} />
-                <Text style={styles.buttonText}>Partager · +{state.share.amount}</Text>
+                <Text style={styles.buttonText}>{monthFull ? 'Partager' : `Partager · +${state.share.amount}`}</Text>
               </>
             )}
           </Pressable>
         )}
       </View>
+      <Text style={styles.hint} testID="daily-month">
+        {monthFull
+          ? `Tu as reçu tes ${state.month.earned} coins du mois. Ils reviennent le mois prochain.`
+          : `${state.month.earned} / ${state.month.cap} coins ce mois-ci. Ils servent à postuler.`}
+      </Text>
     </View>
   );
 }
 
-function Status({ claimed, amount }: { claimed: boolean; amount: number }) {
+function Status({ claimed, amount, full = false }: { claimed: boolean; amount: number; full?: boolean }) {
   return (
     <View style={styles.status}>
       {claimed ? <CheckCircle2 size={14} color={stitchColors.emerald} /> : null}
-      <Text style={[styles.statusText, claimed && { color: stitchColors.emerald }]}>+{amount} coins</Text>
+      <Text style={[styles.statusText, claimed && { color: stitchColors.emerald }]}>{claimed || !full ? `+${amount} coins` : 'Maximum atteint'}</Text>
     </View>
   );
 }

@@ -5,13 +5,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { FirstPartUsedError, fullWritingPrice, payForWriting, refundWriting, UnlockFundsError } from '@/lib/bonus';
+import { isFirstPartReference } from '@/lib/bonus-core';
 import { databasePool } from '@/lib/database';
 import { sectionsToWrite } from '@/lib/document-unlock-core';
 import { corsPreflight, requireMobileUser, mobileErrorResponse, MobileApiError, withCors } from '@/lib/mobile-access';
+import { claimPremium, PREMIUM_USES, releasePremium } from '@/lib/premium';
 import { sendPushToUser } from '@/lib/push';
 import { isStudyField, outlineFor } from '@/lib/document-outlines';
 import { escapeHtml, normalizeHeadings } from '@/lib/document-render';
-import { llmRewrite, outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
+import { llmRewriteFor, openRouterFetch, outputTokensFor, modelRequestOptions, PRIMARY_MODEL, writingModels } from '@/lib/llm';
 import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules } from '@/lib/writing-rules';
 import { listDocumentFiles } from '@/lib/document-files-db';
 import { retrieveSourcesContext, SOURCES_GROUNDING_RULES } from '@/lib/source-context';
@@ -33,8 +35,6 @@ const SECTION_CHUNKS = 6;
 // Text already in the document, given to the AI when it writes the rest.
 const MAX_WRITTEN_CONTEXT = 14_000;
 
-const CANDIDATE_MODELS = DRAFTING_MODELS;
-
 export async function OPTIONS(request: NextRequest) {
   return corsPreflight(request);
 }
@@ -54,6 +54,7 @@ const generateSchema = z.object({
 });
 
 const extractCoverData = async (
+  userId: string,
   messages: Array<{ role: string; content: string }>,
   title: string,
   apiKey: string,
@@ -96,7 +97,7 @@ const extractCoverData = async (
   ].join('\n');
 
   try {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const res = await openRouterFetch(userId, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -105,10 +106,12 @@ const extractCoverData = async (
         'X-Title': 'Campus 360 Cover Extractor',
       },
       body: JSON.stringify({
-        model: 'openai/gpt-4o-mini',
+        model: PRIMARY_MODEL,
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
         temperature: 0.1,
+        max_tokens: outputTokensFor(PRIMARY_MODEL, 1200, 'low'),
+        ...modelRequestOptions(PRIMARY_MODEL, 'low'),
       }),
     });
 
@@ -155,6 +158,8 @@ async function runWithConcurrency<T, R>(
 export async function POST(request: NextRequest) {
   // Set once coins (or the free first part) are taken, cleared when the text is saved.
   let refund: (() => Promise<void>) | null = null;
+  // The one full draft by the premium model, given back when nothing was saved.
+  let releaseDraft: (() => Promise<void>) | null = null;
   try {
     const access = await requireMobileUser(request);
     if (access.response || !access.user) return withCors(access.response!, request);
@@ -318,6 +323,7 @@ export async function POST(request: NextRequest) {
       throw new MobileApiError('Toutes les sections sont déjà rédigées.', 409);
     }
 
+    let premium = false;
     // Paid before the AI runs, given back when it fails.
     if (paidInCoins) {
       try {
@@ -333,6 +339,12 @@ export async function POST(request: NextRequest) {
           return withCors(NextResponse.json({ success: true, unlockedOnly: true, remainingCredits, creditsUsed: 0 }), request);
         }
         if (reference) refund = () => refundWriting(user.id, reference);
+        // No reference: the document was already paid.
+        if (scope === 'full' && !(reference && isFirstPartReference(reference))) {
+          const key = `full:${documentId}`;
+          premium = await claimPremium(user.id, key, PREMIUM_USES.documentDraft);
+          if (premium) releaseDraft = () => releasePremium(user.id, key);
+        }
       } catch (error) {
         const price = fullWritingPrice(documentType);
         if (error instanceof FirstPartUsedError) {
@@ -366,13 +378,12 @@ export async function POST(request: NextRequest) {
         ? `L'étudiant a effectué un stage en milieu professionnel. Rédige chaque section de manière concrète en te basant sur ses missions réelles, les outils utilisés et les enseignements tirés.`
         : `L'étudiant n'a pas effectué de stage. Rédige un rapport académique solide, avec une revue de la littérature approfondie, un cadre théorique clair et une méthodologie d'analyse rigoureuse.`;
 
-    const preferredModel = process.env.OPENROUTER_MODEL || CANDIDATE_MODELS[0];
-    const modelsToTry = Array.from(new Set([preferredModel, ...CANDIDATE_MODELS]));
+    const modelsToTry = writingModels(premium);
 
     // Cover fields first: the identification sheet is filled from them.
     // Without a discussion the cover already filled by the first part is kept.
     const coverData: Record<string, string> = messages.length > 0
-      ? await extractCoverData(messages, docTitle, apiKey, documentType, memoirKind)
+      ? await extractCoverData(user.id, messages, docTitle, apiKey, documentType, memoirKind)
       : {};
 
     // Sources attached before generation (daily reports, notes, references) feed every section.
@@ -476,7 +487,7 @@ export async function POST(request: NextRequest) {
       if (apiKey) {
         for (const model of modelsToTry) {
           try {
-            const openrouterRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            const openrouterRes = await openRouterFetch(user.id, {
               method: 'POST',
               headers: {
                 Authorization: `Bearer ${apiKey}`,
@@ -494,6 +505,7 @@ export async function POST(request: NextRequest) {
                 max_tokens: outputTokensFor(model, 2800),
                 ...modelRequestOptions(model),
               }),
+              signal: AbortSignal.timeout(90_000),
             });
 
             if (!openrouterRes.ok) continue;
@@ -504,14 +516,16 @@ export async function POST(request: NextRequest) {
               sectionContent = cleaned;
               break;
             }
-          } catch {}
+          } catch (error) {
+            console.warn(`[AI Full Gen] Model ${model} error:`, error instanceof Error ? error.message : error);
+          }
         }
       }
 
       if (!sectionContent) {
         throw new MobileApiError(`La section « ${section.title} » n'a pas pu être générée.`, 503);
       }
-      sectionContent = sanitizeHtml(stripCodeFence(normalizeHeadings(stripRepeatedTitle((await polishAiTics(sectionContent, llmRewrite)).html, section.title))));
+      sectionContent = sanitizeHtml(stripCodeFence(normalizeHeadings(stripRepeatedTitle((await polishAiTics(sectionContent, llmRewriteFor(user.id))).html, section.title))));
 
       return { id: section.id, html: sectionContent };
     };
@@ -574,6 +588,7 @@ export async function POST(request: NextRequest) {
 
         await client.query('commit');
         refund = null;
+        releaseDraft = null;
       } catch (updateErr) {
         await client.query('rollback').catch(() => {});
         throw updateErr;
@@ -607,6 +622,7 @@ export async function POST(request: NextRequest) {
     if (refund) {
       await refund().catch((refundError) => console.error('[AI Full Gen] Refund error:', refundError));
     }
+    await releaseDraft?.();
     return withCors(mobileErrorResponse(error, request), request);
   }
 }

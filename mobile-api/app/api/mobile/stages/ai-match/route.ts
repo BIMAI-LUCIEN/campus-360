@@ -100,6 +100,7 @@ export async function POST(request: NextRequest) {
             effort: 'low',
             timeoutMs: 25_000,
             title: 'Campus 360 AI Stage Match',
+            userId: user.id,
           }),
       });
       return withCors(NextResponse.json({ match }), request);
@@ -116,6 +117,7 @@ export async function POST(request: NextRequest) {
           effort: 'low',
           timeoutMs: 30_000,
           title: 'Campus 360 AI Stage Rank',
+          userId: user.id,
         }),
     });
     return withCors(NextResponse.json(ranked), request);

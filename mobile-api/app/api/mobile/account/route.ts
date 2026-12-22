@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
 
     // No fake balance or identity on failure: a DB error surfaces as an error response.
     const [wallet, documents, packs, transactions, skills] = await Promise.all([
-      databasePool.query('select balance_coins, ia_credits, report_credits from public.app_wallets where user_id = $1', [user.id]),
+      databasePool.query('select balance_coins, bonus_coins, ia_credits, report_credits from public.app_wallets where user_id = $1', [user.id]),
       databasePool.query('select document_id from public.app_document_purchases where buyer_id = $1', [user.id]),
       databasePool.query('select pack_id, document_ids from public.app_pack_purchases where buyer_id = $1', [user.id]),
       databasePool.query(
@@ -106,6 +106,8 @@ export async function GET(request: NextRequest) {
         },
         wallet: {
           balanceCoins: Number(wallet.rows[0]?.balance_coins ?? 0),
+          // Part of the balance that only pays for applications.
+          bonusCoins: Math.min(Number(wallet.rows[0]?.balance_coins ?? 0), Number(wallet.rows[0]?.bonus_coins ?? 0)),
           iaCredits: Number(wallet.rows[0]?.ia_credits ?? 0),
           reportCredits: Number(wallet.rows[0]?.report_credits ?? 0),
           freeLaunch: freeLaunchState().active,

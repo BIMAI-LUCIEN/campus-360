@@ -14,11 +14,12 @@ const plans = [
     name: "Découverte",
     icon: GraduationCap,
     price: "0 FCFA",
-    description: "Lecture de tous les PDF et 3 actions IA par jour",
+    description: "Lecture de tous les PDF et 5 demandes IA par jour",
     period: "Toujours gratuit",
     features: [
       "1 000 coins offerts à l'inscription pendant le lancement (300 ensuite)",
-      "50 coins par jour en te connectant, 50 quand un ami ouvre ton lien",
+      "Coins offerts valables pour tes candidatures",
+      "50 coins par connexion, 50 quand un ami ouvre ton lien, jusqu'à 300 par mois",
       "Tous les PDF et annales en lecture libre",
       "Plan de rapport et de mémoire gratuits",
     ],
@@ -50,6 +51,7 @@ const plans = [
     features: [
       "Plan gratuit, et première partie offerte une fois par compte",
       "Mémoire rédigé chapitre par chapitre",
+      "Pack Soutenance : rapport complet + 7 jours de Pass Révision pour 2 700 FCFA",
       "Coins rendus si l'IA échoue",
     ],
     cta: "Télécharger l'APK",
@@ -60,7 +62,7 @@ const plans = [
     name: "Pass Révision",
     icon: Zap,
     price: "200 FCFA",
-    description: "L'IA sur tous tes PDF pendant 24 h, jusqu'à 60 requêtes par jour",
+    description: "L'IA sur tous tes PDF pendant 24 h, jusqu'à 40 demandes par jour",
     period: "1 000 FCFA les 7 jours",
     features: [
       "Résumés, fiches, quiz et questions sur chaque PDF",

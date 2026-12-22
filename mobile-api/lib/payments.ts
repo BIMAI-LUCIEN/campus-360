@@ -55,7 +55,18 @@ export interface SoftpayResult {
   checkoutUrl?: string;
   status: string;
   failureMessage?: string;
+  /** What the operator takes from the student, fees included, when SasPay gives it. */
+  debitedAmount?: number;
 }
+
+// SasPay adds the operator's fees to the amount: 1 035 to 1 048 F seen for 1 000 F.
+// Rounded up to 5 %, so an account that holds this much always goes through.
+export const budgetWithFees = (amount: number): number => Math.ceil(amount * 1.05);
+
+export const debitText = (amount: number, debited?: number): string =>
+  debited && debited > amount
+    ? `${debited} FCFA (${amount} FCFA + frais de l'opérateur)`
+    : `${amount} FCFA, plus les frais de l'opérateur (prévois ${budgetWithFees(amount)} FCFA sur ton compte)`;
 
 /**
  * Lit la réponse d'un softpay accepté (2xx). SasPay peut renvoyer les champs à la racine
@@ -92,6 +103,10 @@ export const readSoftpayResponse = async (res: Response): Promise<SoftpayResult>
     checkoutUrl: pickText(data.checkout_url, body.checkout_url),
     status,
     failureMessage: failureMessage?.slice(0, 200),
+    debitedAmount:
+      [data.debited_amount, data.amounts?.debited, data.amounts?.charged, data.charged]
+        .map(Number)
+        .find((value) => Number.isFinite(value) && value > 0),
   };
 };
 
@@ -139,6 +154,8 @@ export interface PaymentInitiationResult {
   directDebitPrompt: boolean;
   message: string;
   mock: boolean;
+  /** Amount taken by the operator, fees included, when known. */
+  debitedAmount?: number;
   /** true when the session was created with a sandbox/test key. */
   testMode: boolean;
 }
@@ -193,6 +210,7 @@ export async function initiateMobileMoneyPayment(
   let reference = `c360_${params.packType}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
   let paymentUrl: string | undefined;
   let testMode = false;
+  let debitedAmount: number | undefined;
 
   const requestId = params.requestId?.trim() || null;
   const operatorLabel = effectiveOperator === 'orange' ? 'Orange Money' : 'MTN MoMo';
@@ -227,7 +245,7 @@ export async function initiateMobileMoneyPayment(
       message:
         row.status === 'success'
           ? 'Ce paiement est déjà confirmé : ton solde a été crédité.'
-          : `Paiement déjà en cours : valide le débit de ${amount} ${currency} avec ton code secret ${operatorLabel} sur le ${formattedPhone}.`,
+          : `Paiement déjà en cours : valide le débit de ${debitText(amount)} avec ton code secret ${operatorLabel} sur le ${formattedPhone}.`,
       mock: !hasProviderKey,
       testMode: Boolean(saspayApiKey?.startsWith('sk_test_')),
     };
@@ -333,6 +351,7 @@ export async function initiateMobileMoneyPayment(
 
       // checkout_url vide = push envoyé directement sur le téléphone du client.
       paymentUrl = softpay.checkoutUrl;
+      debitedAmount = softpay.debitedAmount;
     } catch (error) {
       if (error instanceof MobileApiError) throw error;
       await pool.query(
@@ -349,10 +368,11 @@ export async function initiateMobileMoneyPayment(
     paymentUrl,
     directDebitPrompt: !paymentUrl,
     message: paymentUrl
-      ? `Termine le paiement de ${amount} ${currency} sur la page de paiement sécurisée SasPay : choisis ${effectiveOperator === 'orange' ? 'Orange Money' : 'MTN MoMo'}, puis valide avec ton code secret sur le ${formattedPhone}.`
-      : `Valide le débit de ${amount} ${currency} avec ton code secret Mobile Money sur le ${formattedPhone}.`,
+      ? `Termine le paiement de ${debitText(amount, debitedAmount)} sur la page de paiement sécurisée SasPay : choisis ${effectiveOperator === 'orange' ? 'Orange Money' : 'MTN MoMo'}, puis valide avec ton code secret sur le ${formattedPhone}.`
+      : `Valide le débit de ${debitText(amount, debitedAmount)} avec ton code secret Mobile Money sur le ${formattedPhone}.`,
     mock: !hasProviderKey,
     testMode,
+    debitedAmount,
   };
 }
 

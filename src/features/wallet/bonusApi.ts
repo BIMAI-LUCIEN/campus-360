@@ -7,7 +7,15 @@ import { authFetch } from '../auth/betterAuth';
 // a report or thesis. Amounts and limits come from the server.
 
 export type DailyReward = { amount: number; claimed: boolean };
-export type BonusState = { login: DailyReward; share: DailyReward & { code: string }; firstPartFree: boolean };
+export type BonusState = {
+  login: DailyReward;
+  share: DailyReward & { code: string };
+  firstPartFree: boolean;
+  /** Daily coins received this calendar month, and their limit. */
+  month: { earned: number; cap: number };
+  /** Full reports already paid by a Pack Soutenance. */
+  reportCredits: number;
+};
 export type BonusClaim = { granted: boolean; amount: number; balance: number; state: BonusState };
 
 export const fetchBonusState = async (): Promise<BonusState> =>

@@ -54,6 +54,7 @@ export async function POST(request: NextRequest) {
 
     await enforceAiQuota(request, { userId: access.user.id, route: 'cv-import' });
     const raw = await callLlm(buildCvImportMessages(cvText), {
+      userId: access.user.id,
       temperature: 0.1,
       maxTokens: 2500,
       title: 'Campus 360 Import CV',

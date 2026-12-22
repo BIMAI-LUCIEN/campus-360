@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
     const result = await askPrecisions(reference, offer, {
       beforeAiCall: () => enforceAiQuota(request, { userId, route: 'cv-precisions' }),
       callModel: (messages) =>
-        callLlm(messages, { temperature: 0.3, maxTokens: 900, title: 'Campus 360 CV precisions', timeoutMs: 30_000 }).catch(() => null),
+        callLlm(messages, { temperature: 0.3, maxTokens: 900, title: 'Campus 360 CV precisions', userId, timeoutMs: 30_000 }).catch(() => null),
     });
     return withCors(NextResponse.json(result), request);
   } catch (error) {

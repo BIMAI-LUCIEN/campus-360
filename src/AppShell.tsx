@@ -118,6 +118,7 @@ import { claimBonus } from './features/wallet/bonusApi';
 import { setWatermarkIdentity } from './features/security/IdentityWatermark';
 import { blockScreenCapture } from './features/security/screenCapture';
 import { OPERATOR_LABELS, operatorMismatchMessage, parseCameroonMobile } from './features/wallet/cameroonPhone';
+import { feesNote } from './features/wallet/walletApi';
 import { ORANGE_MONEY_APPROVAL_USSD } from './features/wallet/PaymentModal';
 import { fetchOffers } from './features/wallet/offersApi';
 import { subscribeWallet } from './features/wallet/walletLive';
@@ -368,6 +369,7 @@ function AppShellInner() {
   }, []);
   const [supportModalVisible, setSupportModalVisible] = React.useState(false);
   const [balance, setBalance] = React.useState(0);
+  const [bonusCoins, setBonusCoins] = React.useState(0);
   // Application credits from packs (modèle v2), shown where the old AI credits were.
   const [iaCredits, setIaCredits] = React.useState(0);
   const [transactions, setTransactions] = React.useState<Transaction[]>([]);
@@ -838,14 +840,19 @@ function AppShellInner() {
 
   // Solde en temps réel : bonus, achat ou recharge confirmée s'affichent sans rafraîchir.
   const signedIn = !!studentSession;
-  React.useEffect(() => (signedIn ? subscribeWallet(setBalance) : undefined), [signedIn]);
+  // The stream only carries the balance: the offered part is read again after each change.
+  const showBalance = (next: number) => {
+    setBalance(next);
+    void getStudentAccount().then((account) => setBonusCoins(account.wallet.bonusCoins ?? 0)).catch(() => undefined);
+  };
+  React.useEffect(() => (signedIn ? subscribeWallet(showBalance) : undefined), [signedIn]);
 
   const syncStudentAccount = async (_session?: StudentSession): Promise<boolean> => {
     setSyncingAccount(true);
     try {
       // The account is created by the first request, so the visit is credited after it.
       const account = await getStudentAccount();
-      void collectDailyVisit().then((next) => { if (next !== null) setBalance(next); });
+      void collectDailyVisit().then((next) => { if (next !== null) showBalance(next); });
       setStudentProfile(account.user);
       if (account.user?.skills && account.user.skills.length > 0) {
         setIsOnboardingCompleted(true);
@@ -853,6 +860,7 @@ function AppShellInner() {
         void setOnboardingCompletedPermanent();
       }
       setBalance(account.wallet.balanceCoins);
+      setBonusCoins(account.wallet.bonusCoins ?? 0);
       void fetchOffers().then((state) => setIaCredits(state.credits)).catch(() => setIaCredits(0));
       setFreeLaunch(account.wallet.freeLaunch === true, account.wallet.freeLaunchUntil ?? null);
       setPurchasedDocuments(account.purchasedDocumentIds);
@@ -864,6 +872,10 @@ function AppShellInner() {
             ? bonusLabel(row.reference_id)
             : row.type === 'purchase' && /^(doc-full|workshop):/.test(row.reference_id ?? '')
             ? 'Rédaction IA'
+            : row.type === 'pack_purchase'
+            ? 'Achat de pack'
+            : row.type === 'pass_purchase'
+            ? 'Pass Révision'
             : row.type === 'purchase'
             ? row.reference_title
               ? `${row.reference_kind === 'pack' ? 'Pack' : 'PDF'} - ${row.reference_title}`
@@ -1084,7 +1096,7 @@ function AppShellInner() {
     await clearStudentSession().catch(() => undefined);
     setStudentProfile(null);
     setPurchasedDocuments([]); setPurchasedPacks([]);
-    setBalance(0); setIaCredits(0);
+    setBalance(0); setBonusCoins(0); setIaCredits(0);
     setTransactions([]);
     setAccountVisible(false);
     setActiveSection('home');
@@ -1135,7 +1147,9 @@ function AppShellInner() {
       setRechargePaymentUrl(res.paymentUrl || null);
       let attempts = 0;
       const maxAttempts = 60;
-      setPollingMessage('Ouverture du paiement sécurisé SasPay... Validez sur votre téléphone une fois sur la page.');
+      setPollingMessage(
+        `Valide sur ton téléphone le débit de ${formatCoins(res.debitedAmount ?? amount)} FCFA${res.debitedAmount ? ', frais compris' : ', plus les frais de ton opérateur'}.`,
+      );
 
       if (res.paymentUrl) {
         try {
@@ -1190,7 +1204,7 @@ function AppShellInner() {
             rechargePollRef.current = null;
             setRechargeLoading(false);
             setPollingMessage('');
-            AppAlert.alert('Délai dépassé', 'Le délai de validation a expiré.');
+            AppAlert.alert('Paiement en attente', "L'opérateur n'a pas encore répondu. Ton solde se met à jour dès qu'il confirme.");
           }
         } catch {} finally {
           checking = false;
@@ -1618,6 +1632,7 @@ function AppShellInner() {
                   <ProfileScreen
                     studentProfile={studentProfile}
                     balance={balance}
+                    bonusCoins={bonusCoins}
                     iaCredits={iaCredits}
                     transactions={transactions}
                     purchasedDocumentsCount={ownedLibrary.length}
@@ -1825,6 +1840,9 @@ function AppShellInner() {
                 </Text>
               ) : null}
             </View>
+            {Number.parseInt(rechargeAmount, 10) >= 500 ? (
+              <Text testID="recharge-fees" style={{ fontSize: 12.5, lineHeight: 18, color: stitchColors.onSurfaceVariant, marginBottom: 12 }}>{feesNote(Number.parseInt(rechargeAmount, 10))}</Text>
+            ) : null}
             {rechargeLoading ? (
               <View style={{ paddingVertical: 12, alignItems: 'center', gap: 8 }}>
                 <ActivityIndicator size="small" color={stitchColors.emeraldTone} />

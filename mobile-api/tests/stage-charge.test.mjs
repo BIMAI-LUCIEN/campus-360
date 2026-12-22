@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { loadTs } from './helpers/load-ts.mjs';
+import { loadTsWithPackages } from './helpers/load-ts.mjs';
 
-const { chargeApplicationOn, refundApplicationOn, InsufficientFundsError, checkStageJuryOn, StageJuryPassError } = await loadTs('lib/stage-charge-core.ts');
+const { chargeApplicationOn, refundApplicationOn, InsufficientFundsError, checkStageJuryOn, StageJuryPassError } = await loadTsWithPackages('lib/stage-charge-core.ts', ['lib/bonus-core.ts']);
 
 // Fake pg client: a wallet, credit grants and what was already paid, in memory.
-const fakeDb = ({ balance = 1000, grants = [], usages = [], purchases = [] } = {}) => {
-  const state = { balance, grants: grants.map((g) => ({ ...g })), usages: [...usages], purchases: [...purchases] };
+const fakeDb = ({ balance = 1000, bonus = 0, grants = [], usages = [], purchases = [] } = {}) => {
+  const state = { balance, bonus, grants: grants.map((g) => ({ ...g })), usages: [...usages], purchases: [...purchases] };
   const now = Date.now();
   return {
     state,
     query: async (sql, params = []) => {
-      if (sql.includes('from public.app_wallets')) return { rows: [{ balance_coins: state.balance }] };
+      if (sql.includes('from public.app_wallets')) return { rows: [{ balance_coins: state.balance, bonus_coins: state.bonus }] };
       if (sql.includes('from public.app_credit_usages')) {
         return { rows: state.usages.filter((u) => u.reference === params[1] && u.status === 'success') };
       }
@@ -45,21 +45,23 @@ const fakeDb = ({ balance = 1000, grants = [], usages = [], purchases = [] } = {
       }
       if (sql.includes('balance_coins = balance_coins - $1')) {
         state.balance -= params[0];
+        if (sql.includes('bonus_coins')) state.bonus -= params[2];
         return { rows: [] };
       }
       if (sql.includes('balance_coins = balance_coins + $1')) {
         state.balance += params[0];
+        if (sql.includes('bonus_coins')) state.bonus += params[2];
         return { rows: [] };
       }
       if (sql.includes('insert into public.app_wallet_transactions')) {
-        state.purchases.push({ reference: params[2], amount: params[1], status: 'success' });
+        state.purchases.push({ reference: params[2], amount: params[1], bonus: params[3] ?? 0, status: 'success' });
         return { rows: [] };
       }
       if (sql.includes("set status = 'failed'")) {
         const purchase = state.purchases.find((p) => p.reference === params[1] && p.status === 'success');
         if (!purchase) return { rows: [] };
         purchase.status = 'failed';
-        return { rows: [{ amount_coins: purchase.amount }] };
+        return { rows: [{ amount_coins: purchase.amount, bonus_coins: purchase.bonus }] };
       }
       throw new Error(`requête inattendue : ${sql}`);
     },
@@ -112,6 +114,19 @@ test('échec d’envoi : crédits ou coins rendus (D28.4)', async () => {
   await chargeApplicationOn(withCoins, 'u', 'stage-apply:j7', 300, 1);
   await refundApplicationOn(withCoins, 'u', 'stage-apply:j7');
   assert.equal(withCoins.state.balance, 1000);
+});
+
+test('coins offerts : dépensés en premier dans une candidature, rendus comme offerts', async () => {
+  const db = fakeDb({ balance: 700, bonus: 200 });
+  await chargeApplicationOn(db, 'u', 'stage-apply:j8', 300, 1);
+  assert.deepEqual([db.state.balance, db.state.bonus], [400, 0]);
+  await refundApplicationOn(db, 'u', 'stage-apply:j8');
+  assert.deepEqual([db.state.balance, db.state.bonus], [700, 200]);
+});
+
+test('coins offerts : ils ne paient pas le jury', async () => {
+  const db = fakeDb({ balance: 1000, bonus: 1000 });
+  await assert.rejects(checkStageJuryOn(db, 'u', 'job', false, 200, false), /coins offerts servent seulement aux candidatures/);
 });
 
 test('offre LINK : débitée une seule fois par stage-apply:<jobId> même en régénérant le kit ou en passant en EMAIL', async () => {

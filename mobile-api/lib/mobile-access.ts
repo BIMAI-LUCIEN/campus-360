@@ -145,12 +145,15 @@ export const ensureMobileUser = async (authUser: AuthSessionUser): Promise<Mobil
         throw new MobileApiError('Cette adresse e-mail est déjà liée à un autre compte.', 409);
       }
       const appUser = mapUser(inserted.rows[0]);
+      const welcomeCoins = resolveStartingCoins(process.env);
+      const legacyCoins = legacyRow?.balance_coins == null ? null : Number(legacyRow.balance_coins);
 
       await client.query(
-        `insert into public.app_wallets (user_id, balance_coins)
-         values ($1, $2)
+        // The welcome coins are offered ones: they only pay for applications.
+        `insert into public.app_wallets (user_id, balance_coins, bonus_coins)
+         values ($1, $2, $3)
          on conflict (user_id) do nothing`,
-        [appUser.id, Number(legacyRow?.balance_coins ?? resolveStartingCoins(process.env))],
+        [appUser.id, legacyCoins ?? welcomeCoins, legacyCoins === null ? welcomeCoins : 0],
       );
       if (legacyRow?.id) await copyLegacyData(client, appUser.id, String(legacyRow.id));
 

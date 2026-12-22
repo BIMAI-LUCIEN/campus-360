@@ -6,7 +6,7 @@ import { applyEliminatingCriteria, evaluateAts } from '@/lib/cv-ats';
 import { buildCvJuryMessages, parseCvJury } from '@/lib/cv-jury';
 import { juryPotential, juryScore } from '@/lib/cv-review';
 import { cvToText, officialCvSchema } from '@/lib/cv-schema';
-import { callLlm, CV_MODELS, isLlmConfigured } from '@/lib/llm';
+import { callLlm, cvModels, isLlmConfigured } from '@/lib/llm';
 import { corsPreflight, MobileApiError, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
 import { chargeStageJury, hasPaidStageApplication } from '@/lib/stage-charge';
 import { getStageJob } from '@/lib/stages-db';
@@ -50,13 +50,14 @@ export async function POST(request: NextRequest) {
     const messages = buildCvJuryMessages(cvText, offer);
     const atsFromCode = evaluateAts(cv, { template, requirements: offer.requirements });
     let jury = null;
-    for (let idx = 0; idx < CV_MODELS.length; idx += 1) {
-      const model = CV_MODELS[idx];
+    // Always paid, and two passes at most: the premium model judges both.
+    for (const [idx, model] of cvModels(true).entries()) {
       try {
         const raw = await callLlm(messages, {
           temperature: 0.2,
           maxTokens: 5000,
           title: 'Campus 360 Jury CV',
+          userId,
           models: [model],
           effort: 'low',
           timeoutMs: idx === 0 ? 35_000 : 25_000,

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { careerContextText, careerOfferSchema } from '@/lib/career-context';
 import { cvBackgroundSchema } from '@/lib/cv-background';
 import { getCvBackground } from '@/lib/cv-background-db';
-import { CV_MODELS, modelRequestOptions, outputTokensFor, DRAFTING_MODELS } from '@/lib/llm';
+import { CV_MODELS, modelRequestOptions, openRouterFetch, outputTokensFor, DRAFTING_MODELS } from '@/lib/llm';
 import { corsPreflight, requireMobileUser, mobileErrorResponse, withCors } from '@/lib/mobile-access';
 
 export const runtime = 'nodejs';
@@ -132,7 +132,7 @@ export async function POST(request: NextRequest) {
 
     for (const model of modelsToTry) {
       try {
-        const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        const response = await openRouterFetch(access.user.id, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${apiKey}`,

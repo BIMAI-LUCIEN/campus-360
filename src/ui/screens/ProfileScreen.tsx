@@ -63,6 +63,8 @@ const initialsOf = (name?: string | null) =>
 interface ProfileScreenProps {
   studentProfile: StudentProfile | null;
   balance: number;
+  /** Offered part of the balance: it only pays for applications. */
+  bonusCoins?: number;
   iaCredits: number;
   transactions: Transaction[];
   purchasedDocumentsCount: number;
@@ -142,6 +144,7 @@ function MenuCardGroup({ title, rows }: { title: string; rows: MenuRow[] }) {
 function ProfileScreenBase({
   studentProfile,
   balance = 0,
+  bonusCoins = 0,
   iaCredits = 0,
   transactions,
   purchasedDocumentsCount,
@@ -463,7 +466,11 @@ function ProfileScreenBase({
             </View>
 
             <View style={styles.neobankBottomRow}>
-              <Text style={styles.neobankHint}>MoMo • Orange Money</Text>
+              <Text style={styles.neobankHint} testID="wallet-bonus">
+                {bonusCoins > 0 && balance > 0
+                  ? `Dont ${formatCoins(Math.min(bonusCoins, balance))} offerts, pour postuler`
+                  : 'MoMo • Orange Money'}
+              </Text>
               <Pressable
                 style={({ pressed }) => [styles.neobankRechargeBtn, pressed && { opacity: 0.88 }]}
                 onPress={onRecharge}

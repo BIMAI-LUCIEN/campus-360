@@ -102,7 +102,7 @@ export async function POST(request: NextRequest) {
     const messages = buildCvFillMessages(input);
     let cv = null;
     for (const model of CV_MODELS) {
-      const raw = await callLlm(messages, { temperature: 0.3, maxTokens: 3500, title: 'Campus 360 CV', models: [model], timeoutMs: 45_000 });
+      const raw = await callLlm(messages, { temperature: 0.3, maxTokens: 3500, title: 'Campus 360 CV', models: [model], userId, timeoutMs: 45_000 });
       cv = parseCvFill(raw, input);
       if (cv) break;
       console.warn(`[cv-fill] ${model}: answer unreadable (${raw ? `${raw.length} chars` : 'empty'})`);

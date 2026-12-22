@@ -59,6 +59,8 @@ export function WritingWorkshopModal({
   const [busyChapter, setBusyChapter] = useState<number | null>(null);
   // One free first part per account: a report's first part, or chapter 1 of a thesis.
   const [firstPartFree, setFirstPartFree] = useState(false);
+  // Full reports already paid by a Pack Soutenance.
+  const [reportCredits, setReportCredits] = useState(0);
   const [reportStarted, setReportStarted] = useState(false);
   const [paidChapter, setPaidChapter] = useState(false);
   const generationId = React.useRef('');
@@ -67,7 +69,7 @@ export function WritingWorkshopModal({
 
   React.useEffect(() => {
     if (!visible) return;
-    fetchBonusState().then((state) => setFirstPartFree(state.firstPartFree)).catch(() => setFirstPartFree(false));
+    fetchBonusState().then((state) => { setFirstPartFree(state.firstPartFree); setReportCredits(state.reportCredits); }).catch(() => setFirstPartFree(false));
   }, [visible]);
 
   // "Utiliser ce plan": start from the reference report's field and plan.
@@ -179,6 +181,7 @@ export function WritingWorkshopModal({
       if (content) {
         setGeneratedDoc(content);
         setPhase('done');
+        setReportCredits((left) => Math.max(0, left - 1));
       }
       setIsGenerating(false);
     })();
@@ -353,7 +356,7 @@ export function WritingWorkshopModal({
                   {isGenerating ? (
                     <ActivityIndicator size="small" color={stitchColors.white} />
                   ) : (
-                    <Text style={styles.stepBtnText}>Rédiger le rapport complet (2 000 FCFA)</Text>
+                    <Text style={styles.stepBtnText}>{reportCredits > 0 ? 'Rédiger le rapport complet (inclus dans ton Pack)' : 'Rédiger le rapport complet (2 000 FCFA)'}</Text>
                   )}
                 </Pressable>
               ) : null}

@@ -1,17 +1,21 @@
-import { consumeAllowanceOn, refundAllowanceOn, type AiActionKind, type Allowance } from './ai-allowance-core';
+import { consumeAllowanceOn, refundAllowanceOn, type Allowance } from './ai-allowance-core';
 import { databasePool } from './database';
 import { MobileApiError } from './mobile-access';
+import { FREE_AI_USES_PER_DAY, PASS_DAILY_USES } from './pricing';
 
 export const FREE_AI_EXHAUSTED_MESSAGE =
-  'Tes 3 actions IA gratuites du jour sont utilisées. Prends un Pass Révision (200 F les 24 h, 1 000 F les 7 jours) pour continuer.';
+  `Tes ${FREE_AI_USES_PER_DAY} demandes IA gratuites du jour sont utilisées. Prends un Pass Révision (200 F les 24 h, 1 000 F les 7 jours) pour continuer.`;
+export const PASS_EXHAUSTED_MESSAGE =
+  `Tes ${PASS_DAILY_USES} demandes IA du jour avec le Pass sont utilisées. Elles reviennent à minuit.`;
 
-/** Counts one AI action on a PDF; throws 402 when the free actions of the day are used and no pass is active. */
-export const consumeAiAllowance = async (userId: string, kind: AiActionKind): Promise<Allowance> => {
+/** Counts one AI request on a PDF; 402 when the free ones of the day are used, 429 when those of the Pass are. */
+export const consumeAiAllowance = async (userId: string): Promise<Allowance> => {
   const client = await databasePool.connect();
   try {
     await client.query('begin');
-    const allowance = await consumeAllowanceOn(client, userId, kind);
+    const allowance = await consumeAllowanceOn(client, userId);
     await client.query('commit');
+    if (!allowance.allowed && allowance.pass) throw new MobileApiError(PASS_EXHAUSTED_MESSAGE, 429);
     if (!allowance.allowed) throw new MobileApiError(FREE_AI_EXHAUSTED_MESSAGE, 402);
     return allowance;
   } catch (error) {

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { fullWritingPrice, inTransaction } from './bonus';
 import { databasePool } from './database';
 import { getDocumentSections } from './documents-db';
+import { claimPremium, PREMIUM_USES, releasePremium } from './premium';
 import {
   isDocumentPaidOn,
   isPaidDocumentType,
@@ -20,15 +21,16 @@ export const isWritingUnlocked = async (userId: string, document: AccessDocument
 /**
  * Runs `write` (one AI draft of a section) if the student may have it, else answers
  * 402 WRITING_LOCKED with the price. A failed answer gives the free draft back.
+ * `premium`: a paid document, whose first redos are written by the premium model.
  */
 export const withSectionDraft = async (
   userId: string,
   document: AccessDocument,
   // Older app versions only send the title.
   section: { id?: string; title?: string },
-  write: () => Promise<NextResponse>,
+  write: (premium: boolean) => Promise<NextResponse>,
 ): Promise<NextResponse> => {
-  if (!isPaidDocumentType(document.template_type)) return write();
+  if (!isPaidDocumentType(document.template_type)) return write(false);
 
   const sections = await getDocumentSections(document.id);
   const sectionId = section.id ?? sections.find((s) => s.title === section.title)?.id;
@@ -48,7 +50,10 @@ export const withSectionDraft = async (
     return NextResponse.json({ error: error.message, code: 'WRITING_LOCKED', price: error.price }, { status: 402 });
   }
 
+  const premiumKey = `redo:${document.id}`;
+  const premium = !permit && (await claimPremium(userId, premiumKey, PREMIUM_USES.documentRedo));
   const release = async () => {
+    if (premium) await releasePremium(userId, premiumKey);
     if (!permit) return;
     const held = permit;
     await inTransaction((client) => releaseSectionDraftOn(client, userId, held)).catch((error) =>
@@ -56,7 +61,7 @@ export const withSectionDraft = async (
     );
   };
   try {
-    const response = await write();
+    const response = await write(premium);
     if (!response.ok) await release();
     return response;
   } catch (error) {

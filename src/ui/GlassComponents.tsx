@@ -936,7 +936,7 @@ export function TransactionRow({
   label: string;
   date: string;
   amount: number;
-  type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'stage_token' | 'subscription' | 'contribution_reward' | 'bonus';
+  type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'stage_token' | 'subscription' | 'contribution_reward' | 'pack_purchase' | 'pass_purchase' | 'bonus';
   formatCoins: (n: number) => string;
 }) {
   const isPositive = amount > 0;

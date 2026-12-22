@@ -3,6 +3,11 @@
 
 // Every AI feature runs on Claude Haiku 5.5 first; the others are fallbacks.
 export const PRIMARY_MODEL = 'anthropic/claude-haiku-5.5';
+// What the student paid for (report, thesis, application CV, jury) starts with
+// Gemini Helium, within the limits of lib/premium.ts.
+export const PREMIUM_MODEL = 'google/gemini-helium';
+
+const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
 export const DRAFTING_MODELS = [
   PRIMARY_MODEL,
@@ -21,6 +26,13 @@ export const CV_MODELS = [PRIMARY_MODEL, 'openai/gpt-4o-mini', 'google/gemini-2.
 // The preferred model (OPENROUTER_MODEL, else Haiku) followed by the fallbacks.
 export const modelsToTry = (fallbacks: string[] = DRAFTING_MODELS): string[] =>
   Array.from(new Set([process.env.OPENROUTER_MODEL || PRIMARY_MODEL, ...fallbacks]));
+
+/** Models for a text of the student's document: Helium first when it is a paid one. */
+export const writingModels = (premium: boolean): string[] =>
+  premium ? [PREMIUM_MODEL, ...modelsToTry()] : modelsToTry();
+
+/** Same for a CV. */
+export const cvModels = (premium: boolean): string[] => (premium ? [PREMIUM_MODEL, ...CV_MODELS] : CV_MODELS);
 
 export type ReasoningEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 const EFFORTS: ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
@@ -44,14 +56,78 @@ const THINKING_HEADROOM: Record<ReasoningEffort, number> = {
   max: 32_000,
 };
 
-const isClaude = (model: string) => model.startsWith('anthropic/');
+// Effort of a model that thinks before it answers, null for the others. Helium always
+// thinks and bills it at the output price: medium at most.
+const effortFor = (model: string, effort?: ReasoningEffort): ReasoningEffort | null => {
+  if (model.startsWith('anthropic/')) return reasoningEffort(effort);
+  if (model === PREMIUM_MODEL) return effort === 'low' ? 'low' : 'medium';
+  return null;
+};
 
-export const modelRequestOptions = (model: string, effort?: ReasoningEffort): Record<string, unknown> =>
-  isClaude(model) ? { reasoning: { effort: reasoningEffort(effort) } } : {};
+export const modelRequestOptions = (model: string, effort?: ReasoningEffort): Record<string, unknown> => {
+  const chosen = effortFor(model, effort);
+  return chosen ? { reasoning: { effort: chosen } } : {};
+};
 
 /** max_tokens for a request whose visible answer needs `answerTokens`. */
-export const outputTokensFor = (model: string, answerTokens: number, effort?: ReasoningEffort): number =>
-  isClaude(model) ? answerTokens + THINKING_HEADROOM[reasoningEffort(effort)] : answerTokens;
+export const outputTokensFor = (model: string, answerTokens: number, effort?: ReasoningEffort): number => {
+  const chosen = effortFor(model, effort);
+  return chosen ? answerTokens + THINKING_HEADROOM[chosen] : answerTokens;
+};
+
+type Completion = {
+  model?: string;
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    cost?: number;
+    prompt_tokens_details?: { cached_tokens?: number };
+  };
+};
+
+const recordCost = async (userId: string | undefined, feature: string, data: Completion): Promise<void> => {
+  if (!data.usage) return;
+  const { databasePool } = await import('./database');
+  await databasePool.query(
+    `insert into public.app_ai_costs (user_id, feature, model, prompt_tokens, cached_tokens, completion_tokens, cost_usd)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      userId ?? null,
+      feature,
+      data.model ?? 'inconnu',
+      data.usage.prompt_tokens ?? 0,
+      data.usage.prompt_tokens_details?.cached_tokens ?? 0,
+      data.usage.completion_tokens ?? 0,
+      data.usage.cost ?? null,
+    ],
+  );
+};
+
+/**
+ * The only door to OpenRouter: `fetch`, plus one row in app_ai_costs with the real price
+ * of the answer. The feature is the title header. Recording never delays or fails the answer.
+ */
+export const openRouterFetch = async (
+  userId: string | undefined,
+  init: RequestInit & { headers: Record<string, string> },
+): Promise<Response> => {
+  const response = await fetch(OPENROUTER_URL, init);
+  // A refusal must show in the logs: callers silently try the next model, so an empty
+  // OpenRouter balance (402) would serve paid documents with a cheaper model unnoticed.
+  if (!response.ok && typeof response.clone === 'function') {
+    const detail = (await response.clone().text().catch(() => '')).slice(0, 200);
+    console.error(`[llm] ${init.headers['X-Title'] ?? 'Campus 360'} refused, ${response.status}${response.status === 402 ? ' (OpenRouter credit too low)' : ''}: ${detail}`);
+  }
+  if (response.ok && typeof response.clone === 'function') {
+    const feature = init.headers['X-Title'] ?? init.headers['X-OpenRouter-Title'] ?? 'Campus 360';
+    void response
+      .clone()
+      .json()
+      .then((data) => recordCost(userId, feature, data as Completion))
+      .catch((error) => console.warn('[llm] cost not recorded:', error instanceof Error ? error.message : String(error)));
+  }
+  return response;
+};
 
 export type LlmContentPart =
   | { type: 'text'; text: string }
@@ -65,6 +141,8 @@ export type LlmOptions = {
   title?: string;
   timeoutMs?: number;
   effort?: ReasoningEffort;
+  /** Whose request it is, for the cost log. */
+  userId?: string;
   /** Replaces the drafting models, e.g. VISION_MODELS for a message with images. */
   models?: string[];
 };
@@ -77,7 +155,7 @@ export const callLlm = async (messages: LlmMessage[], options: LlmOptions = {}):
   const models = options.models ?? modelsToTry();
   for (const model of models) {
     try {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      const response = await openRouterFetch(options.userId, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
@@ -94,10 +172,7 @@ export const callLlm = async (messages: LlmMessage[], options: LlmOptions = {}):
         }),
         signal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
       });
-      if (!response.ok) {
-        console.warn(`[llm] ${model} answered ${response.status}: ${(await response.text().catch(() => '')).slice(0, 200)}`);
-        continue;
-      }
+      if (!response.ok) continue;
       const data = (await response.json()) as { choices?: { message?: { content?: string } }[] };
       const content = data.choices?.[0]?.message?.content?.trim();
       if (content) return content;
@@ -110,5 +185,11 @@ export const callLlm = async (messages: LlmMessage[], options: LlmOptions = {}):
 };
 
 // The rewrite function expected by `polishAiTics`.
-export const llmRewrite = (prompt: string) =>
-  callLlm([{ role: 'user', content: prompt }], { temperature: 0.2, maxTokens: 2500, title: 'Campus 360 Proofreading' });
+export const llmRewriteFor = (userId: string, premium = false) => (prompt: string) =>
+  callLlm([{ role: 'user', content: prompt }], {
+    temperature: 0.2,
+    maxTokens: 2500,
+    title: 'Campus 360 Proofreading',
+    userId,
+    models: writingModels(premium),
+  });

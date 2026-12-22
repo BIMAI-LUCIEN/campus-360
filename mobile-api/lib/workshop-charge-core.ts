@@ -7,7 +7,15 @@
 //   THESIS chapter     flat price once (all chapters), or one price per chapter;
 //                      a chapter already covered is never paid again
 
-import { claimFirstPartOn, isFirstPartReference, releaseFirstPartOn } from './bonus-core';
+import {
+  claimFirstPartOn,
+  fundsMessage,
+  isFirstPartReference,
+  readWalletOn,
+  releaseFirstPartOn,
+  type Wallet,
+} from './bonus-core';
+import { giveReportCreditBackOn, REPORT_CREDIT, takeReportCreditOn } from './document-unlock-core';
 
 export type WorkshopClient = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 
@@ -22,8 +30,8 @@ export type WorkshopStep = {
 export type WorkshopPrices = { REPORT: number; CV: number; THESIS_FLAT: number; THESIS_CHAPTER: number };
 
 export class WorkshopFundsError extends Error {
-  constructor(public readonly price: number, public readonly balance: number) {
-    super(`Solde insuffisant : ce document coûte ${price} FCFA, ton solde est de ${balance} FCFA.`);
+  constructor(public readonly price: number, wallet: Wallet | null) {
+    super(fundsMessage('ce document coûte', price, wallet));
   }
 }
 
@@ -47,8 +55,7 @@ export const chargeWorkshopOn = async (
 ): Promise<{ charged: number; reference: string | null }> => {
   if (input.step === 'plan') return { charged: 0, reference: null };
 
-  const wallet = await client.query('select balance_coins from public.app_wallets where user_id = $1 for update', [userId]);
-  const balance = Number(wallet.rows[0]?.balance_coins ?? 0);
+  const wallet = await readWalletOn(client, userId, true);
   const reference = workshopReference(input);
 
   if (input.step === 'first_part') {
@@ -73,7 +80,7 @@ export const chargeWorkshopOn = async (
       gift = await claimFirstPartOn(client, userId, `workshop:${input.generationId}`);
       if (gift) price = 0;
     }
-    if (!wallet.rows[0] || balance < price) throw new WorkshopFundsError(price, balance);
+    if (!wallet || wallet.usable < price) throw new WorkshopFundsError(price, wallet);
     await client.query(
       `insert into public.app_thesis_purchases (user_id, generation_id, mode, chapters)
        values ($1, $2, $3, $4)
@@ -89,7 +96,8 @@ export const chargeWorkshopOn = async (
     );
     if (already.rows[0]) return { charged: 0, reference: null };
     price = input.type === 'REPORT' ? prices.REPORT : prices.CV;
-    if (!wallet.rows[0] || balance < price) throw new WorkshopFundsError(price, balance);
+    if (input.type === 'REPORT' && (await takeReportCreditOn(client, userId, reference))) return { charged: 0, reference };
+    if (!wallet || wallet.usable < price) throw new WorkshopFundsError(price, wallet);
   }
 
   if (gift) return { charged: 0, reference: gift };
@@ -129,9 +137,10 @@ export const refundWorkshopOn = async (
     `update public.app_wallet_transactions
         set status = 'failed', failure_message = 'Rédaction IA échouée : coins rendus.'
       where user_id = $1 and reference_id = $2 and type = 'purchase' and status = 'success'
-      returning amount_coins`,
+      returning amount_coins, pack_type`,
     [userId, reference],
   );
+  if (removed.rows[0]?.pack_type === REPORT_CREDIT) return giveReportCreditBackOn(client, userId);
   const amount = Math.abs(Number(removed.rows[0]?.amount_coins ?? 0));
   if (amount <= 0) return;
   await client.query(

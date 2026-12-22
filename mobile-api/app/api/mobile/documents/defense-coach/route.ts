@@ -80,6 +80,7 @@ Réponds uniquement avec ce JSON strict, sans balises markdown ni texte autour :
 
     // Low effort and a bounded answer keep the call well under the app's 45 s read timeout.
     const raw = await callLlm([{ role: 'user', content: prompt }], {
+      userId: access.user.id,
       temperature: 0.3,
       maxTokens: 3500,
       effort: 'low',

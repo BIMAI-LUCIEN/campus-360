@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { consumeAiAllowance, refundAiAllowance } from '@/lib/ai-allowance';
-import type { AiActionKind, Allowance } from '@/lib/ai-allowance-core';
+import type { Allowance } from '@/lib/ai-allowance-core';
 import { enforceAiQuota } from '@/lib/ai-quota';
 import { loadCatalogPdfText } from '@/lib/catalog-pdf';
 import { databasePool } from '@/lib/database';
@@ -16,7 +16,7 @@ import {
   type StudyKind,
   type StudyResult,
 } from '@/lib/pdf-study';
-import { outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
+import { openRouterFetch, outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
@@ -39,10 +39,6 @@ type DocumentRow = {
   ai_study_plan: unknown;
 };
 
-// A summary is 1 action, a plan counts as a revision sheet, a quiz as a quiz (contexte.md §19).
-const ACTION_OF: Record<StudyKind, AiActionKind> = { summary: 'summary', plan: 'sheet', quiz: 'quiz' };
-
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const CANDIDATE_MODELS = DRAFTING_MODELS;
 // Under this, the PDF is a scan or nearly empty: the metadata alone is used if it says enough.
 const MIN_COURSE_CHARS = 300;
@@ -57,11 +53,11 @@ const storedResult = (kind: StudyKind, row: DocumentRow): StudyResult | null => 
   return null;
 };
 
-const callModel = async (messages: { role: string; content: string }[], kind: StudyKind, apiKey: string, avoid: string[]) => {
+const callModel = async (userId: string, messages: { role: string; content: string }[], kind: StudyKind, apiKey: string, avoid: string[]) => {
   const preferred = process.env.OPENROUTER_MODEL || CANDIDATE_MODELS[0];
   for (const model of Array.from(new Set([preferred, ...CANDIDATE_MODELS]))) {
     try {
-      const response = await fetch(OPENROUTER_URL, {
+      const response = await openRouterFetch(userId, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
@@ -122,7 +118,7 @@ export async function POST(request: NextRequest) {
       return withCors(NextResponse.json({ error: "L'assistant est indisponible pour le moment." }, { status: 503 }), request);
     }
 
-    const allowance: Allowance = await consumeAiAllowance(userId, ACTION_OF[kind]);
+    const allowance: Allowance = await consumeAiAllowance(userId);
     try {
       const pages = document.file_path ? await loadCatalogPdfText(document.id, document.file_path) : [];
       let courseText = pickCourseText(pages);
@@ -138,6 +134,7 @@ export async function POST(request: NextRequest) {
       }
 
       const result = await callModel(
+        userId,
         buildStudyMessages(
           kind,
           { title: document.title, subject: document.subject, level: document.level, description: document.description ?? '' },

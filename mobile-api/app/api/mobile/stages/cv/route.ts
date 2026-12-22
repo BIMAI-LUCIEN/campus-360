@@ -6,8 +6,9 @@ import { cvBackgroundSchema, cvBackgroundToText } from '@/lib/cv-background';
 import { getCvBackground } from '@/lib/cv-background-db';
 import { buildCvFillMessages, buildKitCoverLetter, cvFillRequestSchema, juryAnswersText, parseCvFill } from '@/lib/cv-fill';
 import { cvToText, officialCvSchema } from '@/lib/cv-schema';
-import { CV_MODELS, callLlm, isLlmConfigured } from '@/lib/llm';
+import { callLlm, cvModels, isLlmConfigured } from '@/lib/llm';
 import { MobileApiError, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
+import { claimPremium, PREMIUM_USES, releasePremium } from '@/lib/premium';
 import { chargeStageApplication, hasPaidStageJury, isCharged, refundStageApplication } from '@/lib/stage-charge';
 import { upsertStageKitLetter } from '@/lib/stage-kits';
 import { getStageJob } from '@/lib/stages-db';
@@ -72,16 +73,21 @@ export async function POST(request: NextRequest) {
     const messages = buildCvFillMessages(input);
 
     const payment = await chargeStageApplication(userId, job);
-    const refund = () =>
-      isCharged(payment) ? refundStageApplication(userId, job.id).catch(() => undefined) : undefined;
+    const premiumKey = `cv:${job.id}`;
+    const premium = await claimPremium(userId, premiumKey, PREMIUM_USES.applicationCv);
+    const refund = async () => {
+      if (premium) await releasePremium(userId, premiumKey);
+      if (isCharged(payment)) await refundStageApplication(userId, job.id).catch(() => undefined);
+    };
 
     let cv = null;
     try {
-      for (const model of CV_MODELS) {
+      for (const model of cvModels(premium)) {
         const raw = await callLlm(messages, {
           temperature: 0.3,
           maxTokens: 3500,
-          title: 'Campus 360 CV',
+          title: 'Campus 360 CV application',
+          userId,
           models: [model],
           timeoutMs: 45_000,
         });

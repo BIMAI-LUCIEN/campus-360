@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { corsPreflight, requireMobileUser, mobileErrorResponse, withCors } from '@/lib/mobile-access';
 import { SVG_DIAGRAMS, ACADEMIC_TABLE_SAMPLE } from '@/lib/academic-stage-template';
-import { PRIMARY_MODEL, modelRequestOptions, outputTokensFor } from '@/lib/llm';
+import { PRIMARY_MODEL, modelRequestOptions, openRouterFetch, outputTokensFor } from '@/lib/llm';
 
 export const runtime = 'nodejs';
 
@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       const apiKey = process.env.OPENROUTER_API_KEY;
       if (apiKey && prompt) {
         try {
-          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          const res = await openRouterFetch(access.user.id, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${apiKey}`,

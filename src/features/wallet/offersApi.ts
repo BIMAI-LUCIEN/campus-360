@@ -1,9 +1,9 @@
-import { authFetch } from '../auth/betterAuth';
+import { authFetch, authFetchRaw } from '../auth/betterAuth';
 
 // Packs (application credits) and Revision Passes, bought once from the wallet
 // (contexte.md §19). The catalogue and prices come from the server.
 
-export type OfferCode = 'STARTER' | 'RECHERCHE_ACTIVE' | 'PASS_24H' | 'PASS_7J';
+export type OfferCode = 'STARTER' | 'RECHERCHE_ACTIVE' | 'SOUTENANCE' | 'PASS_24H' | 'PASS_7J';
 
 export type Offer = {
   code: OfferCode;
@@ -20,6 +20,10 @@ export type OffersState = {
   credits: number;
   creditsExpireAt: string | null;
   passUntil: string | null;
+  /** Full reports included in a Pack Soutenance, not written yet. */
+  reportCredits: number;
+  /** Balance that buys packs and passes: the offered coins are left out. */
+  usableCoins: number;
 };
 
 const readError = async (response: Response, fallback: string) => {
@@ -50,7 +54,8 @@ export const purchaseOffer = async (
   code: OfferCode,
   purchaseId: string = newPurchaseId(),
 ): Promise<OffersState & { balance: number }> => {
-  const response = await authFetch('/api/mobile/offers/purchase', {
+  // Raw: authFetch throws on any refusal, and the 409 must open the top-up.
+  const response = await authFetchRaw('/api/mobile/offers/purchase', {
     method: 'POST',
     body: JSON.stringify({ code, purchaseId }),
   });
@@ -58,7 +63,7 @@ export const purchaseOffer = async (
   if (!response.ok) throw new Error(await readError(response, "L'achat n'a pas abouti."));
   const payload = (await response.json()) as {
     balance: number;
-    state: { credits: number; creditsExpireAt: string | null; passUntil: string | null };
+    state: Omit<OffersState, 'offers'>;
   };
   const offers = (await fetchOffers().catch(() => null))?.offers ?? [];
   return { offers, balance: payload.balance, ...payload.state };

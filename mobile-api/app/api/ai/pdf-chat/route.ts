@@ -7,13 +7,11 @@ import { z } from 'zod';
 import { databasePool } from '@/lib/database';
 import { corsPreflight, MobileApiError, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
 import { enforceRateLimit, rateLimitFailedResponse } from '@/lib/route-rate-limit';
-import { outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
+import { openRouterFetch, outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
 
 const bodySchema = z
   .object({
     question: z.string().max(4_000).optional().default('Explique ce cours'),
-    // What the student asked for: counted against the 3 free AI actions of the day.
-    action: z.enum(['summary', 'sheet', 'quiz', 'question']).optional().default('question'),
     // Extracted text of the PDF, cut to what the model is given anyway.
     pdfContext: z
       .any()
@@ -39,7 +37,6 @@ const bodySchema = z
   })
   .passthrough();
 
-const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const CANDIDATE_MODELS = DRAFTING_MODELS;
 
 export const runtime = 'nodejs';
@@ -61,7 +58,7 @@ export async function POST(request: NextRequest) {
     const parsed = bodySchema.safeParse(raw);
     // An invalid or oversized request is refused, never answered as another question.
     if (!parsed.success) throw new MobileApiError('Question trop longue ou invalide.', 400);
-    const { question, pdfContext, messages, action } = parsed.data;
+    const { question, pdfContext, messages } = parsed.data;
     const rawZone = parsed.data.zone;
     let zone: PdfZone | null = null;
     if (rawZone !== undefined && rawZone !== null) {
@@ -79,7 +76,7 @@ export async function POST(request: NextRequest) {
         request,
       );
     }
-    const allowance = await consumeAiAllowance(userId, action);
+    const allowance = await consumeAiAllowance(userId);
 
     let contextStr = '';
     if (typeof pdfContext === 'string') {
@@ -142,7 +139,7 @@ export async function POST(request: NextRequest) {
     let lastError: unknown = null;
     for (const model of modelsToTry) {
       try {
-        const response = await fetch(OPENROUTER_URL, {
+        const response = await openRouterFetch(userId, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${apiKey}`,

@@ -50,13 +50,13 @@ export type StudentProfileUpdateInput = {
 
 export type StudentAccount = {
   user: StudentProfile;
-  wallet: { balanceCoins: number; iaCredits: number; reportCredits: number; freeLaunch?: boolean; freeLaunchUntil?: string | null };
+  wallet: { balanceCoins: number; /** Part that only pays for applications. */ bonusCoins?: number; iaCredits: number; reportCredits: number; freeLaunch?: boolean; freeLaunchUntil?: string | null };
   purchasedDocumentIds: string[];
   purchasedPackIds: string[];
   transactions: Array<{
     id: string;
     amount_coins: number;
-    type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'contribution_reward' | 'bonus';
+    type: 'topup' | 'purchase' | 'withdrawal' | 'commission' | 'report' | 'contribution_reward' | 'pack_purchase' | 'pass_purchase' | 'bonus';
     status: 'success' | 'pending' | 'failed';
     reference_id?: string | null;
     reference_title?: string | null;
@@ -703,7 +703,7 @@ export const topUpStudentWallet = async (amountCoins: number, providerName: stri
   (await authFetch('/api/mobile/wallet/topup', {
     method: 'POST',
     body: JSON.stringify({ amountCoins, providerName, phoneNumber }),
-  })).json() as Promise<{ reference: string; status: string; paymentUrl?: string }>;
+  })).json() as Promise<{ reference: string; status: string; paymentUrl?: string; debitedAmount?: number }>;
 
 export const checkTopUpStatus = async (reference: string): Promise<{ status: PaymentStatus; balanceCoins?: number; failureMessage?: string }> => {
   const data = (await (await authFetch(`/api/mobile/wallet/topup/${encodeURIComponent(reference)}`, {

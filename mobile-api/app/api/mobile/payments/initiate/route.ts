@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
         paymentUrl: paymentResult.paymentUrl,
         directDebitPrompt: paymentResult.directDebitPrompt,
         message: paymentResult.message,
+        debitedAmount: paymentResult.debitedAmount,
         ...(paymentResult.mock ? { mock: true } : {}),
       }),
       request,

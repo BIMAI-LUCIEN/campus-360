@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { enforceAiQuota } from '@/lib/ai-quota';
-import { callLlm, isLlmConfigured } from '@/lib/llm';
+import { isFirstPartReference } from '@/lib/bonus-core';
+import { callLlm, isLlmConfigured, writingModels } from '@/lib/llm';
 import { MobileApiError, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
+import { claimPremium, PREMIUM_USES, releasePremium } from '@/lib/premium';
 import { buildWorkshopMessages, chargeWorkshop, refundWorkshop, workshopRequestSchema } from '@/lib/workshop';
 
 export const runtime = 'nodejs';
@@ -24,8 +26,14 @@ export async function POST(request: NextRequest) {
     const userId = access.user.id;
     await enforceAiQuota(request, { userId, route: 'workshop' });
     const payment = await chargeWorkshop(userId, parsed.data);
-    const refund = () =>
-      payment.reference ? refundWorkshop(userId, parsed.data, payment.reference).catch(() => undefined) : undefined;
+    // Helium writes each paid step once; the plan, the free first part and any redo stay on Haiku.
+    const paidStep = parsed.data.step !== 'plan' && !(payment.reference && isFirstPartReference(payment.reference));
+    const premiumKey = `workshop:${parsed.data.generationId}:${parsed.data.chapterIndex ?? 'full'}`;
+    const premium = paidStep && (await claimPremium(userId, premiumKey, PREMIUM_USES.workshopStep));
+    const refund = async () => {
+      if (premium) await releasePremium(userId, premiumKey);
+      if (payment.reference) await refundWorkshop(userId, parsed.data, payment.reference).catch(() => undefined);
+    };
 
     let content: string | null = null;
     try {
@@ -34,6 +42,8 @@ export async function POST(request: NextRequest) {
         maxTokens: parsed.data.step === 'plan' ? 1200 : 2500,
         title: 'Campus 360 Atelier',
         timeoutMs: 60_000,
+        userId,
+        models: writingModels(premium),
       });
     } catch (error) {
       await refund();

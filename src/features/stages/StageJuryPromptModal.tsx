@@ -18,7 +18,7 @@ export function StageJuryPromptModal({ busy, error, balanceCoins, onAccept, onSk
         <Text style={styles.copy}>{STAGE_JURY_PRICE} FCFA. Évaluation par 7 juges + réécriture corrective et seconde relecture incluses.</Text>
         {balanceCoins !== null && balanceCoins !== undefined ? (
           <Text testID="stage-jury-balance" style={styles.balanceCopy}>
-            Solde actuel : {balanceCoins} FCFA
+            Solde hors coins offerts : {balanceCoins} FCFA
             {lowBalance ? ' · Solde insuffisant : une recharge te sera proposée.' : ''}
           </Text>
         ) : null}

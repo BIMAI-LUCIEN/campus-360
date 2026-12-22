@@ -281,7 +281,8 @@ test('stages/cv : brouillon et réponses ancrés, correction sans nouveau débit
       return { titrePoste: 'Assistant' };
     } },
     '@/lib/cv-schema': { officialCvSchema, cvToText },
-    '@/lib/llm': { CV_MODELS: ['test'], isLlmConfigured: () => true, callLlm: async () => '{}' },
+    '@/lib/premium': { PREMIUM_USES: { applicationCv: 3 }, claimPremium: async () => true, releasePremium: async () => {} },
+    '@/lib/llm': { cvModels: () => ['test'], isLlmConfigured: () => true, callLlm: async () => '{}' },
     '@/lib/stage-charge': {
       hasPaidStageJury: async () => hasJury,
       chargeStageApplication: async () => { if (!paid) { debits += 1; paid = true; } return {}; },

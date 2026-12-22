@@ -1231,7 +1231,7 @@ export function PdfStudentSection({
                     <View style={styles.previewUnlockBanner}>
                       <Lock size={20} color={$.sienna} style={{ marginBottom: 6 }} />
                       <Text style={styles.previewUnlockText}>
-                        Ce document contient {readerDocument.pageCount} pages. Ouvre-le gratuitement : l'IA te donne 3 actions par jour.
+                        Ce document contient {readerDocument.pageCount} pages. Ouvre-le gratuitement : l'IA répond gratuitement à 5 demandes par jour.
                       </Text>
                       <Pressable
                         style={styles.previewUnlockButton}

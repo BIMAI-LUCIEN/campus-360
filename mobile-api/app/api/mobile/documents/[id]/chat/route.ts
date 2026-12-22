@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { getDocumentById, getDocumentSections } from '@/lib/documents-db';
 import { mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
-import { llmRewrite, outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
+import { llmRewriteFor, openRouterFetch, outputTokensFor, modelRequestOptions, writingModels } from '@/lib/llm';
 import { enforceRateLimit } from '@/lib/route-rate-limit';
 import { markCited, retrieveSourcesContext, stripHtml, type Citation } from '@/lib/source-context';
 import { sanitizeHtml, stripCodeFence } from '@/lib/sanitize-html';
@@ -14,7 +14,6 @@ import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, polishAiTics, stripRepeatedTit
 
 export const runtime = 'nodejs';
 
-const CANDIDATE_MODELS = DRAFTING_MODELS;
 
 // Per group: the student's own documents and the references are searched separately.
 const RETRIEVED_CHUNKS = 6;
@@ -71,7 +70,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     const documentType = document.template_type || 'document';
     const adviceOnly = action === 'chat' && !(await isWritingUnlocked(userId, document));
 
-    const answer = async () => {
+    const answer = async (premium = false) => {
       let outline = '';
       try {
         const sections = await getDocumentSections(id);
@@ -156,12 +155,10 @@ ${HTML_FORMAT_RULE}`
         );
       }
 
-      const preferredModel = process.env.OPENROUTER_MODEL || CANDIDATE_MODELS[0];
-      const modelsToTry = Array.from(new Set([preferredModel, ...CANDIDATE_MODELS]));
 
-      for (const model of modelsToTry) {
+      for (const model of writingModels(premium)) {
         try {
-          const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          const response = await openRouterFetch(userId, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${apiKey}`,
@@ -183,7 +180,7 @@ ${HTML_FORMAT_RULE}`
           const reply = data.choices?.[0]?.message?.content;
           if (!reply) continue;
           if (action !== 'draft_section') return respond(reply);
-          const polished = await polishAiTics(reply, llmRewrite);
+          const polished = await polishAiTics(reply, llmRewriteFor(userId));
           // Inserted as HTML in the editor: sanitized here, not only when the section is saved.
           const draft = sanitizeHtml(stripCodeFence(stripRepeatedTitle(polished.html, currentSectionTitle || '')));
           if (!draft) continue;

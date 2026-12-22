@@ -4,6 +4,15 @@ Une entrée par action de tout skill qui agit (`date · tâche · skill · commi
 
 ---
 
+**2026-12-22 · Module 40 · execute · non commité · Modèle économique v3**
+
+- **Fait :** règles de `contexte.md` §27 côté API, app et site ; migration `0039` ; `lib/premium.ts` ; `openRouterFetch` comme seul accès à OpenRouter dans `mobile-api`.
+- **Preuve :** `mobile-api` 594 tests, 577 réussis, 0 échec, 17 ignorés, puis les fichiers HTTP rejoués contre l'API locale : 86 réussis sur 88, 2 ignorés ; `tsc` à 0 sur les 4 services ; `lint:colors` 133/146. API réelle sur Postgres jetable : double envoi du Pack débité une fois, 5 demandes acceptées sur 9 simultanées, 40 sur 45 avec un Pass, 300 coins sur 9 jours. App à 375 px : profil, packs, recharge simulée, achat du Pack, mention du rapport inclus.
+- **Trouvé :** crédit OpenRouter à 4,93 $ sur 5 $ : sur 28 réponses, 1 vient de Helium, le reste de Haiku et des modèles de secours. Rapport en 91 s, mémoire en 119 s, 0,055 $ les deux, donc **pas** une mesure de Helium. La recharge ne s'ouvrait jamais depuis « Packs et Pass » quand le solde manquait : corrigé.
+- **Points ouverts :** recharger OpenRouter puis mesurer Helium ; recharge réelle de 500 F ; jury, candidature et lecteur PDF non rejoués à l'écran ; non testé sur téléphone ; non déployé.
+- **À reporter dans contexte-code.md :** `lib/premium.ts`, tables `app_premium_uses` et `app_ai_costs`, colonne `app_wallets.bonus_coins`, `openRouterFetch`.
+
+
 **2026-12-22 · hors plan · — · non commité · Correction des quatre limites : partage, assistant, écran filmé, vidéos et visuels**
 
 - **Demande :** Miguel, « corriger toutes ces erreurs ». Règles : `contexte.md` §26.3.

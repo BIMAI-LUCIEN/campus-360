@@ -69,9 +69,7 @@ export const chargeStageJury = async (userId: string, jobId: string, second: boo
       : await checkStageJuryOn(databasePool, userId, jobId, second, STAGE_JURY_PRICE, false);
   } catch (error) {
     if (error instanceof StageJuryPassError) throw new MobileApiError(error.message, error.status);
-    if (error instanceof InsufficientFundsError) {
-      throw new MobileApiError(`Solde insuffisant : le jury coûte ${error.price} FCFA.`, 409);
-    }
+    if (error instanceof InsufficientFundsError) throw new MobileApiError(error.message, 409);
     throw error;
   }
 };

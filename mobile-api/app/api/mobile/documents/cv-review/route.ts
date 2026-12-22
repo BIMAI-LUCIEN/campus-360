@@ -9,7 +9,7 @@ import { decideReviewBilling, juryScore, ReviewBillingError, settleReview, sqlRe
 import { cvToText, officialCvSchema } from '@/lib/cv-schema';
 import { databasePool } from '@/lib/database';
 import { aiCost } from '@/lib/free-launch';
-import { CV_MODELS, callLlm, isLlmConfigured } from '@/lib/llm';
+import { callLlm, cvModels, isLlmConfigured } from '@/lib/llm';
 import { MobileApiError, corsPreflight, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
 
 export const runtime = 'nodejs';
@@ -60,12 +60,13 @@ export async function POST(request: NextRequest) {
     });
     // An answer cut off or unreadable goes to the next model, not to the student.
     let jury = null;
-    for (let idx = 0; idx < CV_MODELS.length; idx += 1) {
-      const model = CV_MODELS[idx];
+    // Free during the launch: the premium model only judges what credits pay for.
+    for (const [idx, model] of cvModels(cost > 0).entries()) {
       const raw = await callLlm(messages, {
         temperature: 0.2,
         maxTokens: 5000,
         title: 'Campus 360 Jury CV',
+        userId,
         models: [model],
         effort: 'low',
         timeoutMs: idx === 0 ? 35_000 : 25_000,

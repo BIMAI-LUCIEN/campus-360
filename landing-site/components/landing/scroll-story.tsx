@@ -36,7 +36,7 @@ const steps = [
   {
     n: "05",
     title: "Révise avec les annales",
-    desc: "Épreuves et cours PDF en lecture gratuite, rangés par université et matière. 3 actions IA offertes chaque jour.",
+    desc: "Épreuves et cours PDF en lecture gratuite, rangés par université et matière. 5 demandes IA offertes chaque jour.",
     shot: "/images/screens/ressources.webp",
     alt: "Ressources académiques : annales et PDF par matière",
   },
