@@ -252,6 +252,9 @@ function HomeScreenBase({
             matchSource: ai.source,
           };
         }
+        if (typeof job.matchScore === 'number') {
+          return job;
+        }
         const det = analyzeJobMatch(job, matchProfile);
         return {
           ...job,

@@ -1906,3 +1906,12 @@ Lit `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXPO_APP_ORIGIN`, 
   - `app.json` : splash via le plugin `expo-splash-screen` (masquage natif automatique, aucun import JS : l'OTA reste compatible avec les anciens APK 1.2.0), `expo-system-ui`, `backgroundColor` blanc. Nouvel APK requis.
   - `src/AppShell.tsx` : `loadCachedStudentSession` ouvre l'app, `loadStudentSession` contrôle ensuite ; pas de `reloadAsync` automatique ; `activeSection` (barre) et `shownSection` (écran, différé).
   - `stageMatchingCore.ts` ↔ `stage-matching-core.ts` : caches de `normalizeText` et des groupes de synonymes ; `aiMatchEngine.ts` : cache d'analyse par offre. Ne pas les retirer : sans eux, environ 3 s de calcul bloquant pour 111 offres.
+
+- **2026-12-23** — **Optimisations vitesse app mobile (`/accelerer-app mobile`, local non commité)** :
+  - `src/AppShell.tsx` : imports ciblés `@expo-google-fonts/*` (28 → 7 polices, **6,51 → 1,24 Mo**, **−5,29 Mo** dans l'export ; ne jamais revenir aux imports racine), `Intl.NumberFormat` partagé, `setWatermarkIdentity` déplacé dans `useEffect`, `getStudentAccount()` + `fetchOffers()` en parallèle, fin du second appel compte après le bonus quotidien (`collectDailyVisit` met à jour `balance` et `bonusCoins` directement).
+  - `src/features/stages/stagesApi.ts` : filtrage local à partir du cache complet `''` lorsqu'il est frais (TTL 5 min) au lieu de rappeler `/api/mobile/stages?sector=...&kind=...&q=...` à chaque filtre.
+  - `src/features/pdf/pdfApi.ts` : `listPublishedPdfCatalog` charge `documents`, `pdf_packs` et `pdf_pack_items` en un seul `Promise.all` avec cache mémoire 5 min.
+  - `src/ui/AdaptiveOfferImage.tsx` : suppression du `Image.getSize(uri)` en parallèle de `<Image onLoad>` (qui doublait les requêtes réseau/décodages par affiche).
+  - `src/ui/screens/HomeScreen.tsx` : réutilisation des scores `job.matchScore` déjà calculés par `stagesApi.ts` quand `aiMatches[job.id]` est absent.
+  - `mobile-api/app/api/mobile/stages/route.ts` : `Cache-Control: public, max-age=60, stale-while-revalidate=300`.
+  - À valider : 12 images inutilisées dans `assets/` (**14,13 Mo**, 0 référence) non exclues de `.easignore` ; non supprimées sans accord.

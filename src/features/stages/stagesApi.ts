@@ -134,16 +134,27 @@ const stageJobsSuffix = (params?: StageJobsParams) => {
   return search.toString() ? `?${search.toString()}` : '';
 };
 
+const FULL_LIST_KEY = '';
+
 async function loadServerStageJobs(suffix: string, force: boolean): Promise<StageJob[]> {
+  // When the unfiltered catalog is already cached and fresh, filter locally instead of
+  // hitting the network again on every sector/kind/search change.
+  const fullCached = stageJobsCache.get(FULL_LIST_KEY);
+  const fullFresh = Boolean(fullCached && Date.now() - fullCached.at < STAGE_JOBS_TTL_MS);
+  if (!force && fullFresh) return fullCached!.jobs;
+
   const cached = stageJobsCache.get(suffix);
   if (!force && cached && Date.now() - cached.at < STAGE_JOBS_TTL_MS) return cached.jobs;
-  const pending = stageJobsInFlight.get(suffix);
+
+  // Prefer fetching the full catalog once so Home, Stages and every filter share one cache entry.
+  const targetSuffix = suffix && !fullFresh ? FULL_LIST_KEY : suffix;
+  const pending = stageJobsInFlight.get(targetSuffix) ?? stageJobsInFlight.get(suffix);
   if (pending) return pending;
 
   const request = (async () => {
     let response: Response;
     try {
-      response = await authFetchRaw(`/api/mobile/stages${suffix}`);
+      response = await authFetchRaw(`/api/mobile/stages${targetSuffix}`);
     } catch {
       throw new Error('Pas de connexion au serveur. Vérifie ta connexion et réessaie.');
     }
@@ -152,25 +163,29 @@ async function loadServerStageJobs(suffix: string, force: boolean): Promise<Stag
       throw new Error(payload.error || 'Offres indisponibles pour le moment.');
     }
     const jobs = Array.isArray(payload.jobs) ? payload.jobs : [];
-    stageJobsCache.set(suffix, { at: Date.now(), jobs });
+    stageJobsCache.set(targetSuffix, { at: Date.now(), jobs });
     return jobs;
   })();
-  stageJobsInFlight.set(suffix, request);
+  stageJobsInFlight.set(targetSuffix, request);
   try {
     return await request;
   } finally {
-    stageJobsInFlight.delete(suffix);
+    stageJobsInFlight.delete(targetSuffix);
   }
 }
 
 /** Ranked offers already in memory for these filters, or null when nothing is cached yet. */
 export function peekStageJobs(params?: StageJobsParams): StageJob[] | null {
+  const full = stageJobsCache.get(FULL_LIST_KEY);
+  if (full) return rankStageJobs(full.jobs, params);
   const cached = stageJobsCache.get(stageJobsSuffix(params));
   return cached ? rankStageJobs(cached.jobs, params) : null;
 }
 
 /** True when the cached list for these filters is recent enough to skip the network. */
 export function isStageJobsCacheFresh(params?: StageJobsParams): boolean {
+  const full = stageJobsCache.get(FULL_LIST_KEY);
+  if (full && Date.now() - full.at < STAGE_JOBS_TTL_MS) return true;
   const cached = stageJobsCache.get(stageJobsSuffix(params));
   return Boolean(cached && Date.now() - cached.at < STAGE_JOBS_TTL_MS);
 }

@@ -108,28 +108,8 @@ export const AdaptiveOfferImage = React.memo(function AdaptiveOfferImage({
     }
     setRatio(null);
     setLoaded(false);
-
-    let cancelled = false;
-    try {
-      Image.getSize(
-        uri,
-        (w, h) => {
-          if (cancelled) return;
-          const next = cacheRatio(uri, w, h);
-          if (next !== null) setRatio(next);
-          setLoaded(true);
-        },
-        () => {
-          // On certains appareils ou réseaux, onLoad fournit aussi la taille naturelle.
-        },
-      );
-    } catch {
-      // Ignoré : onLoad gérera la mesure si disponible.
-    }
-
-    return () => {
-      cancelled = true;
-    };
+    // Natural dimensions come from `<Image onLoad>` below: calling `Image.getSize`
+    // in parallel duplicates the network request/decode for every uncached flyer.
   }, [uri]);
 
   const handleLayout = useCallback((e: LayoutChangeEvent) => {

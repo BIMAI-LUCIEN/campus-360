@@ -226,6 +226,69 @@ const CATALOGUE_COLUMNS = [
   'suggested_price_coins', 'quality_score', 'ai_study_plan', 'ai_quiz', 'created_at',
 ].join(',');
 
+const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+let catalogCache: { at: number; documents: CampusDocument[]; packs: CampusPdfPack[] } | null = null;
+let catalogInFlight: Promise<{ documents: CampusDocument[]; packs: CampusPdfPack[] }> | null = null;
+
+/**
+ * Fetches documents, packs and pack items in parallel (single round-trip instead of
+ * waiting for documents before requesting packs) with a short in-memory TTL cache.
+ */
+export const listPublishedPdfCatalog = async (options?: {
+  force?: boolean;
+}): Promise<{ documents: CampusDocument[]; packs: CampusPdfPack[] }> => {
+  if (!isSupabaseConfigured()) {
+    throw new Error('Catalogue indisponible pour le moment.');
+  }
+  if (!options?.force && catalogCache && Date.now() - catalogCache.at < CATALOG_CACHE_TTL_MS) {
+    return { documents: catalogCache.documents, packs: catalogCache.packs };
+  }
+  if (catalogInFlight) return catalogInFlight;
+
+  const request = (async () => {
+    const base = getBaseUrl();
+    const headers = getHeaders();
+    const [docsRes, packsRes, itemsRes] = await Promise.all([
+      fetch(`${base}/rest/v1/documents?select=${CATALOGUE_COLUMNS}&order=created_at.desc`, { headers }),
+      fetch(`${base}/rest/v1/pdf_packs?status=eq.published&select=*&order=created_at.desc`, { headers }).catch(() => null),
+      fetch(`${base}/rest/v1/pdf_pack_items?select=pack_id,document_id,sort_order`, { headers }).catch(() => null),
+    ]).catch(() => {
+      throw new Error('Catalogue indisponible pour le moment. Vérifie ta connexion et réessaie.');
+    });
+
+    if (!docsRes.ok) {
+      throw new Error('Catalogue indisponible pour le moment.');
+    }
+
+    const [docRows, packRows, itemRows] = await Promise.all([
+      docsRes.json() as Promise<SupabaseDocumentRow[]>,
+      packsRes && packsRes.ok ? (packsRes.json() as Promise<SupabasePackRow[]>).catch(() => []) : Promise.resolve([]),
+      itemsRes && itemsRes.ok ? (itemsRes.json() as Promise<SupabasePackItemRow[]>).catch(() => []) : Promise.resolve([]),
+    ]);
+
+    const documents = Array.isArray(docRows) ? docRows.map(mapDocumentRow) : [];
+    const safePacks = Array.isArray(packRows) ? packRows : [];
+    const safeItems = Array.isArray(itemRows) ? itemRows : [];
+    const remotePacks = safePacks.map((pack) => {
+      const documentIds = safeItems
+        .filter((item) => item.pack_id === pack.id)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+        .map((item) => item.document_id);
+      return mapPackRow(pack, documentIds, documents);
+    });
+    const packs = remotePacks.length ? remotePacks : buildSuggestedPacks(documents);
+    catalogCache = { at: Date.now(), documents, packs };
+    return { documents, packs };
+  })();
+
+  catalogInFlight = request;
+  try {
+    return await request;
+  } finally {
+    catalogInFlight = null;
+  }
+};
+
 export const listPublishedPdfDocuments = async (): Promise<CampusDocument[]> => {
   if (!isSupabaseConfigured()) {
     throw new Error('Catalogue indisponible pour le moment.');

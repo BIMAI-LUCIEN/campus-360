@@ -14,7 +14,17 @@ export async function GET(request: NextRequest) {
       sector: searchParams.get('sector') || undefined,
       kind: searchParams.get('kind') || undefined,
     });
-    return withCors(NextResponse.json({ success: true, count: jobs.length, jobs }), request);
+    return withCors(
+      NextResponse.json(
+        { success: true, count: jobs.length, jobs },
+        {
+          headers: {
+            'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+          },
+        },
+      ),
+      request,
+    );
   } catch (error) {
     console.warn('[stages route] GET stages failed:', error);
     return withCors(

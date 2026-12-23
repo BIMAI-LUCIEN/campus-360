@@ -55,3 +55,17 @@ error-*.txt
 /*.png
 get_api_*.json
 token.txt
+
+# Unused legacy images (0 code references, 14.13 MB) kept locally for reference
+assets/wallet-card.png
+assets/packs-card.png
+assets/ai-card.png
+assets/wallet-card-v2.png
+assets/catalog-card.png
+assets/campus-hero.png
+assets/stage_tech_banner.jpg
+assets/stage_finance_banner.jpg
+assets/icon_documents_3d.jpg
+assets/icon_annales_3d.jpg
+assets/icon_stage_3d.jpg
+assets/icon_candidatures_3d.jpg

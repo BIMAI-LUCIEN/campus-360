@@ -37,9 +37,13 @@ import {
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFonts } from 'expo-font';
-import { Sora_400Regular, Sora_600SemiBold, Sora_700Bold } from '@expo-google-fonts/sora';
-import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
-import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
+import { Sora_400Regular } from '@expo-google-fonts/sora/400Regular';
+import { Sora_600SemiBold } from '@expo-google-fonts/sora/600SemiBold';
+import { Sora_700Bold } from '@expo-google-fonts/sora/700Bold';
+import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif/400Regular_Italic';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 
 import {
   clearStudentSession,
@@ -80,9 +84,7 @@ import { DeleteAccountModal } from './features/account/DeleteAccountModal';
 import { Toast, type ToastMessage, type ToastVariant } from './ui/Toast';
 import { PdfStudentSection } from './features/pdf/PdfStudentSection';
 import {
-  buildSuggestedPacks,
-  listPublishedPdfDocuments,
-  listPublishedPdfPacks,
+  listPublishedPdfCatalog,
   recordPdfAnalyticsEvent,
 } from './features/pdf/pdfApi';
 import type { CampusDocument, CampusPdfPack, Transaction } from './types';
@@ -180,8 +182,8 @@ const bonusLabel = (reference?: string | null): string => {
   return 'Coins offerts';
 };
 
-const formatCoins = (value: number) =>
-  new Intl.NumberFormat('fr-CM', { maximumFractionDigits: 0 }).format(value);
+const coinsFormatter = new Intl.NumberFormat('fr-CM', { maximumFractionDigits: 0 });
+const formatCoins = (value: number) => coinsFormatter.format(value);
 
 const makeTransaction = (label: string, amount: number, type: Transaction['type']): Transaction => ({
   id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
@@ -435,7 +437,9 @@ function AppShellInner() {
   const [onboardingIndex, setOnboardingIndex] = React.useState(0);
   const [studentSession, setStudentSession] = React.useState<StudentSession | null>(null);
   const [studentProfile, setStudentProfile] = React.useState<StudentProfile | null>(null);
-  setWatermarkIdentity(studentProfile?.name, studentProfile?.email);
+  React.useEffect(() => {
+    setWatermarkIdentity(studentProfile?.name, studentProfile?.email);
+  }, [studentProfile?.name, studentProfile?.email]);
   const [syncingAccount, setSyncingAccount] = React.useState(false);
   const [clientTab, setClientTab] = React.useState<ClientCatalogTab>('packs');
   const [activeSection, setActiveSection] = React.useState<AppSection>('home');
@@ -820,13 +824,11 @@ function AppShellInner() {
   }, [studentSession]);
 
   // ── Handlers (copied verbatim from App.tsx) ──────────────────────────────
-  const refreshDocuments = async (mounted = true) => {
+  const refreshDocuments = async (mounted = true, force = false) => {
     setDocumentsLoading(true);
     setDocumentsError('');
-    listPublishedPdfDocuments()
-      .then(async (documents) => {
-        const remotePacks = await listPublishedPdfPacks(documents);
-        const packs = remotePacks.length ? remotePacks : buildSuggestedPacks(documents);
+    listPublishedPdfCatalog({ force })
+      .then(({ documents, packs }) => {
         if (mounted) setPdfDocuments(documents);
         if (mounted) setPdfPacks(packs);
         recordPdfAnalyticsEvent({ eventType: 'catalog_view', accessToken: studentSession ? 'better-auth' : undefined, metadata: { documentCount: documents.length, packCount: packs.length } });
@@ -839,12 +841,12 @@ function AppShellInner() {
 
   syncAccountRef.current = () => void syncStudentAccount(studentSession ?? undefined);
   // Coins of the daily visit: asked at every sync, credited once a day by the server.
-  const collectDailyVisit = async (): Promise<number | null> => {
+  const collectDailyVisit = async (): Promise<{ balance: number; amount: number } | null> => {
     try {
       const claim = await claimBonus('login');
       if (!claim.granted) return null;
       showToast(`+${claim.amount} coins pour ta connexion du jour.`, 'success');
-      return claim.balance;
+      return { balance: claim.balance, amount: claim.amount };
     } catch {
       return null; // Offline or server busy: the next sync asks again.
     }
@@ -853,18 +855,29 @@ function AppShellInner() {
   // Solde en temps réel : bonus, achat ou recharge confirmée s'affichent sans rafraîchir.
   const signedIn = !!studentSession;
   // The stream only carries the balance: the offered part is read again after each change.
-  const showBalance = (next: number) => {
+  const showBalance = (next: number, skipAccountRefetch = false) => {
     setBalance(next);
-    void getStudentAccount().then((account) => setBonusCoins(account.wallet.bonusCoins ?? 0)).catch(() => undefined);
+    if (!skipAccountRefetch) {
+      void getStudentAccount().then((account) => setBonusCoins(account.wallet.bonusCoins ?? 0)).catch(() => undefined);
+    }
   };
-  React.useEffect(() => (signedIn ? subscribeWallet(showBalance) : undefined), [signedIn]);
+  React.useEffect(() => (signedIn ? subscribeWallet((next) => showBalance(next)) : undefined), [signedIn]);
 
   const syncStudentAccount = async (_session?: StudentSession): Promise<boolean> => {
     setSyncingAccount(true);
     try {
-      // The account is created by the first request, so the visit is credited after it.
-      const account = await getStudentAccount();
-      void collectDailyVisit().then((next) => { if (next !== null) showBalance(next); });
+      // Load account and pack credits in parallel instead of sequentially.
+      const [account, offersState] = await Promise.all([
+        getStudentAccount(),
+        fetchOffers().catch(() => null),
+      ]);
+      // Daily login coins only add bonusCoins; apply locally instead of refetching the full account.
+      void collectDailyVisit().then((claim) => {
+        if (claim !== null) {
+          setBalance(claim.balance);
+          setBonusCoins((prev) => Math.min(claim.balance, prev + claim.amount));
+        }
+      });
       setStudentProfile(account.user);
       if (account.user?.skills && account.user.skills.length > 0) {
         setIsOnboardingCompleted(true);
@@ -873,7 +886,7 @@ function AppShellInner() {
       }
       setBalance(account.wallet.balanceCoins);
       setBonusCoins(account.wallet.bonusCoins ?? 0);
-      void fetchOffers().then((state) => setIaCredits(state.credits)).catch(() => setIaCredits(0));
+      setIaCredits(offersState?.credits ?? 0);
       setFreeLaunch(account.wallet.freeLaunch === true, account.wallet.freeLaunchUntil ?? null);
       setPurchasedDocuments(account.purchasedDocumentIds);
       setPurchasedPacks(account.purchasedPackIds);
@@ -1330,7 +1343,7 @@ function AppShellInner() {
       void refreshInbox().then(() => markNotificationsRead()).then(() => setServerUnread(0));
     }
   });
-  const refreshDocsStable = useLatestCallback(() => refreshDocuments());
+  const refreshDocsStable = useLatestCallback(() => refreshDocuments(true, true));
   const syncAccountStable = useLatestCallback(() => syncStudentAccount(studentSession ?? undefined));
   const buyDocumentStable = useLatestCallback(buyDocument);
   const buyPackStable = useLatestCallback(buyPack);
