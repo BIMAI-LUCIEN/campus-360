@@ -1,0 +1,46 @@
+name: Checks (types and tests)
+
+# Production runs on the VPS (deploy-vps.yml). These checks used to live in the Vercel workflows.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile-api/**'
+      - 'recruiter-web/**'
+      - 'src/**'
+      - '.github/workflows/checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mobile-api:
+    name: mobile-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile-api/package-lock.json
+      - run: cd mobile-api && npm ci --no-audit --no-fund
+      - run: cd mobile-api && npm run typecheck && npm test
+
+  recruiter-web:
+    name: recruiter-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: recruiter-web/package-lock.json
+      - run: cd recruiter-web && npm ci --no-audit --no-fund
+      - run: cd recruiter-web && npm run typecheck && npm run build

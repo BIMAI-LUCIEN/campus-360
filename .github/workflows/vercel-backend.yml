@@ -1,12 +1,8 @@
 name: Deploy Backend to Vercel
 
+# Manual only: production runs on the VPS (deploy-vps.yml). Needs a valid VERCEL_TOKEN secret.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - 'recruiter-web/**'
 
 env:
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}

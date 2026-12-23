@@ -1,12 +1,8 @@
 name: Deploy Landing Site to Vercel
 
+# Manual only: production runs on the VPS (deploy-vps.yml). Needs a valid VERCEL_TOKEN secret.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - 'landing-site/**'
 
 env:
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
