@@ -589,6 +589,8 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
 
+- **Vitesse (2026-12-23), à respecter :** les pages publiques sont statiques (`revalidate` d'un jour dans `app/layout.tsx`). Ne jamais lire la session dans `Navbar`, `SiteShell` ou le layout : le navigateur la demande à `app/api/session/route.ts`. Captures importées depuis `public/images/screens` (nom haché, AVIF, cache d'un an) ; un `Image` caché sur mobile reste en `lazy`, sinon il est téléchargé. Film : chargé à l'approche de l'écran, version 540p `presentation-mobile.mp4` sous 768 px (à régénérer avec `presentation.mp4`). Pas d'animation d'entrée en opacité 0 en haut de page.
+
 ### 3.7 Agents de scraping (`scripts/agents/`)
 
 
@@ -1757,6 +1759,8 @@ Lit `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXPO_APP_ORIGIN`, 
 
 
 ## 13. Journal des mises à jour
+
+- **2026-12-23** — Vitesse de la landing : pages statiques, session côté navigateur, images et film allégés (§3.6).
 
 - **2026-12-06** — **10 modèles de CV « Templates PRO » :** migration `0036_cv_templates_pro.sql` (à appliquer au déploiement), copies dans `cvHtml.ts` et `cv-templates-core.ts`, vignettes `assets/cv-templates/*.png` branchées dans `CvTemplatePickerModal.tsx`, option `--only` de `render-cv-thumbnails.mjs`, test de parité app/API/SQL. Correctif : langues séparées par « · » dans la famille `timeline`. Voir §3 (Modèles de CV).
 - **2026-12-05** — **Mise en forme des rapports/mémoires sur le rapport de référence :** `lib/document-outlines.ts` ↔ `src/features/documents/documentOutlines.ts` (ordre des pages de la référence, Table des matières en fin) ; nouveau `mobile-api/lib/reference-style.ts` (`referenceReportStyle()`), posé par `createDocument` (`documents-db.ts`) sur tout rapport ou mémoire sans modèle ; preset « classique » inchangé. Test `tests/reference-style.test.mjs`. Vérifié : typecheck app & API, `npm test` 536 pass / 0 fail.

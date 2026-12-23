@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, type CSSProperties } from "react";
+import accueil from "@/public/images/screens/accueil.webp";
 import { FileText, GraduationCap, Sparkles, Wallet } from "lucide-react";
 
 const chips = [
@@ -54,12 +55,11 @@ export function HeroPhone() {
           <div className="absolute left-1/2 top-4 z-10 h-6 w-24 -translate-x-1/2 rounded-full bg-[#0F172A]" />
           <div className="relative aspect-[9/19.5] overflow-hidden rounded-[2.1rem] bg-white">
             <Image
-              src="/images/screens/accueil.webp"
+              src={accueil}
               alt="Écran d'accueil de l'application Campus 360"
               fill
               priority
               sizes="(max-width: 640px) 260px, 320px"
-              quality={90}
               className="object-cover object-top"
             />
           </div>

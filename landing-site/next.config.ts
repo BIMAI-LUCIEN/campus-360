@@ -31,12 +31,19 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "www.campus360b.site" },
     ],
     unoptimized: false,
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2_678_400,
   },
   async headers() {
     return [
       {
         source: "/:path*",
         headers: securityHeaders,
+      },
+      {
+        // Unhashed file names: one day in the browser, then checked in the background.
+        source: "/:folder(brand|images|motion)/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
     ];
   },

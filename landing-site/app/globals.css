@@ -143,11 +143,15 @@ p { text-wrap: pretty; }
   color: var(--color-sienna-deep);
 }
 
-/* Reveal-on-load choreography — content is visible by default; motion only
+/* Notice already read: hidden before the first paint (script in app/layout.tsx). */
+html[data-cookie-notice="seen"] .cookie-notice { display: none; }
+
+/* Reveal-on-load choreography (movement only, never an opacity of 0: it would
+   delay the largest paint) — content is visible by default; motion only
    enhances devices that support it (see brand.md: never gate visibility). */
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(14px); }
+  to   { transform: translateY(0); }
 }
 .rise-in {
   animation: rise-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;

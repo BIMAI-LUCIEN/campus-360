@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import localFont from "next/font/local";
 import { siteUrl } from "@/lib/site";
 import { CookieNotice } from "@/components/cookie-notice";
+import { COOKIE_NOTICE_SCRIPT } from "@/lib/cookie-notice";
 import "./globals.css";
 
 // Brand fonts (brand book v1), self-hosted: Sora for titles, Inter for text,
@@ -103,6 +103,9 @@ export const metadata: Metadata = {
   category: "education",
 };
 
+// Pages are static and rebuilt at most once a day (the footer shows the current year).
+export const revalidate = 86400;
+
 export const viewport: Viewport = {
   themeColor: "#7C3AED",
   width: "device-width",
@@ -170,8 +173,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`scroll-smooth ${displayFont.variable} ${sansFont.variable} ${accentFont.variable}`}>
+    <html lang="fr" suppressHydrationWarning className={`scroll-smooth ${displayFont.variable} ${sansFont.variable} ${accentFont.variable}`}>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: COOKIE_NOTICE_SCRIPT }} />
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <link rel="apple-touch-icon" href="/images/icon.png" />
         <link rel="manifest" href="/manifest.json" />
@@ -184,10 +188,9 @@ export default function RootLayout({
         <meta name="geo.placename" content="Cameroun" />
       </head>
       <body className="font-sans antialiased bg-[var(--color-paper)] text-[var(--color-ink)]">
-        <Script
+        <script
           id="ld-json-org"
           type="application/ld+json"
-          strategy="afterInteractive"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
         {children}

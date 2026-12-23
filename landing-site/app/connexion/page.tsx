@@ -2,9 +2,6 @@ import type { Metadata } from "next";
 import { SiteShell } from "@/components/site-shell";
 import ConnexionForm from "@/components/connexion-form";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 export const metadata: Metadata = {
   title: "Connexion à ton compte Campus 360",
   description: "Connecte-toi à ton compte Campus 360 pour retrouver tes achats, favoris et progression.",

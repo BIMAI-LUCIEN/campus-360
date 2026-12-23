@@ -2,20 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { COOKIE_NOTICE_KEY } from "@/lib/cookie-notice";
 
 // Informational notice only: the site sets strictly necessary cookies (session,
 // OAuth state), which need no consent. If a non-essential cookie is ever added,
 // this must become a real accept/refuse banner that blocks it until accepted.
-const STORAGE_KEY = "campus360.cookie-notice";
-
 export function CookieNotice() {
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(STORAGE_KEY) !== "seen") setVisible(true);
+      if (window.localStorage.getItem(COOKIE_NOTICE_KEY) === "seen") setVisible(false);
     } catch {
-      setVisible(true);
+      // Storage blocked: the notice stays visible.
     }
   }, []);
 
@@ -23,7 +22,7 @@ export function CookieNotice() {
 
   const close = () => {
     try {
-      window.localStorage.setItem(STORAGE_KEY, "seen");
+      window.localStorage.setItem(COOKIE_NOTICE_KEY, "seen");
     } catch {
       // Storage blocked: the notice simply comes back next visit.
     }
@@ -34,7 +33,7 @@ export function CookieNotice() {
     <div
       role="region"
       aria-label="Information sur les cookies"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:max-w-sm z-50 rounded-xl border border-[var(--color-border)] bg-[var(--color-paper)] p-4 shadow-lg text-sm text-[var(--color-ink-light)]"
+      className="cookie-notice fixed bottom-4 left-4 right-4 sm:left-auto sm:max-w-sm z-50 rounded-xl border border-[var(--color-border)] bg-[var(--color-paper)] p-4 shadow-lg text-sm text-[var(--color-ink-light)]"
     >
       <p>
         Nous n&apos;utilisons que des cookies de connexion et de sécurité. Pas de publicité, pas de pistage.{" "}

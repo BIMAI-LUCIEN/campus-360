@@ -1,7 +1,7 @@
 import { NavbarClient } from "./navbar-client";
-import { getServerSession } from "@/lib/session";
 
-export async function Navbar() {
-  const session = await getServerSession();
-  return <NavbarClient user={session?.user} />;
+// Never read the session here: it would make every public page render on each visit.
+// The browser asks /api/session after the page is displayed.
+export function Navbar() {
+  return <NavbarClient />;
 }

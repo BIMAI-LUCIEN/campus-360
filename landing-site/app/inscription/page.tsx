@@ -4,9 +4,6 @@ import { SiteShell } from "@/components/site-shell";
 import InscriptionForm from "@/components/inscription-form";
 import { Check, Gift } from "lucide-react";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 export const metadata: Metadata = {
   title: "Inscription gratuite — Stage IA & CV officiel RH",
   description:

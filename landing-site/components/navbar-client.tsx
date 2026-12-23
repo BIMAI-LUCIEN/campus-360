@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -12,8 +12,29 @@ const navLinks = [
   { href: "/aide", label: "Aide" },
 ];
 
-export function NavbarClient({ user }: { user?: { name?: string | null; email?: string | null } | null }) {
+type NavUser = { name?: string | null; email?: string | null };
+
+// Last known visitor, kept between client-side navigations so the menu does not flicker.
+let lastUser: NavUser | null = null;
+
+export function NavbarClient() {
   const [open, setOpen] = useState(false);
+  const [user, setUser] = useState<NavUser | null>(lastUser);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/session")
+      .then((response) => (response.ok ? (response.json() as Promise<{ user: NavUser | null }>) : null))
+      .then((data) => {
+        if (!data) return;
+        lastUser = data.user;
+        if (active) setUser(data.user);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const initial = user
     ? (user.name || user.email || "").trim().charAt(0).toUpperCase()

@@ -2,6 +2,12 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import accueil from "@/public/images/screens/accueil.webp";
+import stages from "@/public/images/screens/stages.webp";
+import candidature from "@/public/images/screens/candidature.webp";
+import creer from "@/public/images/screens/creer.webp";
+import ressources from "@/public/images/screens/ressources.webp";
+import profil from "@/public/images/screens/profil.webp";
 
 // Screens are real captures of the current app (scripts/landing-captures.cjs at the repo root).
 const steps = [
@@ -9,42 +15,42 @@ const steps = [
     n: "01",
     title: "Un accueil fait pour ta filière",
     desc: "Université, filière, compétences : Campus 360 classe les offres selon ton profil et te montre ton score de correspondance.",
-    shot: "/images/screens/accueil.webp",
+    shot: accueil,
     alt: "Accueil de l'app avec les offres recommandées selon la filière",
   },
   {
     n: "02",
     title: "Des stages et emplois qui te correspondent",
     desc: "Stages académiques, professionnels et premiers emplois. Filtre par domaine, ouvre l'offre, postule en un clic.",
-    shot: "/images/screens/stages.webp",
+    shot: stages,
     alt: "Liste des stages et emplois avec filtres par domaine",
   },
   {
     n: "03",
     title: "Ton CV adapté et ta lettre, prêts à envoyer",
     desc: "Préparer, vérifier, envoyer. Tu choisis ton modèle de CV, l'IA l'adapte à l'offre avec la lettre. Dès 300 FCFA, rendu si l'envoi échoue.",
-    shot: "/images/screens/candidature.webp",
+    shot: candidature,
     alt: "Dossier de candidature : choix du modèle de CV et étapes Préparer, Vérifier, Envoyer",
   },
   {
     n: "04",
     title: "Rapport, mémoire, CV : rédige avec l'IA",
     desc: "Le plan est gratuit. Rapport de stage 2 000 FCFA, mémoire 4 000 FCFA. Tu relis et modifies tout avant d'exporter.",
-    shot: "/images/screens/creer.webp",
+    shot: creer,
     alt: "Atelier de rédaction : CV, lettre, rapport de stage et mémoire",
   },
   {
     n: "05",
     title: "Révise avec les annales",
     desc: "Épreuves et cours PDF en lecture gratuite, rangés par université et matière. 5 demandes IA offertes chaque jour.",
-    shot: "/images/screens/ressources.webp",
+    shot: ressources,
     alt: "Ressources académiques : annales et PDF par matière",
   },
   {
     n: "06",
     title: "Un wallet, zéro abonnement",
     desc: "Recharge par MTN MoMo ou Orange Money dès 500 FCFA. 1 000 coins offerts à l'inscription pendant le lancement.",
-    shot: "/images/screens/profil.webp",
+    shot: profil,
     alt: "Profil avec le wallet Campus 360 Pay et les crédits de candidature",
   },
 ];
@@ -113,7 +119,7 @@ export function ScrollStory() {
             <div className="absolute inset-0 [transform-style:preserve-3d]">
               {steps.map((step, i) => (
                 <div key={step.n} className="story-shot absolute inset-0" data-active={active === i}>
-                  <Image src={step.shot} alt={step.alt} fill sizes="310px" className="object-cover object-top" loading={i === 0 ? "eager" : "lazy"} />
+                  <Image src={step.shot} alt={step.alt} fill sizes="310px" className="object-cover object-top" loading="lazy" />
                 </div>
               ))}
             </div>

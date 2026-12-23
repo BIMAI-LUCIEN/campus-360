@@ -23,12 +23,23 @@ export function DemoFilm() {
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(60);
   const [blocked, setBlocked] = useState(false);
+  const [near, setNear] = useState(false);
   const userPaused = useRef(false);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     let inView = false;
+    // Poster and film stay off the network until the block is close to the screen.
+    const nearObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setNear(true);
+        nearObserver.disconnect();
+      },
+      { rootMargin: "600px 0px" },
+    );
+    nearObserver.observe(video);
     const tryPlay = () => {
       if (document.visibilityState !== "visible" || userPaused.current) return;
       video.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
@@ -52,9 +63,6 @@ export function DemoFilm() {
     const onMeta = () => setDuration(video.duration || 60);
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
-    // autoPlay may already have started the video before these listeners exist.
-    setPlaying(!video.paused);
-    if (video.duration) setDuration(video.duration);
     document.addEventListener("visibilitychange", onVisibility);
     video.addEventListener("canplay", onCanPlay);
     video.addEventListener("timeupdate", onTime);
@@ -63,6 +71,7 @@ export function DemoFilm() {
     video.addEventListener("pause", onPause);
     return () => {
       observer.disconnect();
+      nearObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       video.removeEventListener("canplay", onCanPlay);
       video.removeEventListener("timeupdate", onTime);
@@ -112,15 +121,15 @@ export function DemoFilm() {
         <video
           ref={videoRef}
           className="h-full w-full object-cover"
-          poster="/motion/presentation-poster.jpg"
+          poster={near ? "/motion/presentation-poster.jpg" : undefined}
           muted
           loop
           playsInline
-          autoPlay
-          preload="metadata"
+          preload="none"
           onClick={togglePlay}
           aria-label="Présentation de Campus 360 en une minute : accueil, stages et score de correspondance, candidature avec CV adapté et lettre, révisions avec les annales, rédaction avec l'IA et wallet Mobile Money."
         >
+          <source src="/motion/presentation-mobile.mp4" type="video/mp4" media="(max-width: 767px)" />
           <source src="/motion/presentation.mp4" type="video/mp4" />
         </video>
 
