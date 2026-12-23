@@ -94,12 +94,13 @@ const segmentSql = (segment: PushSegment): { where: string; values: unknown[] } 
   }
 };
 
+/** One row per student and device; push_token is null for a student without any device. */
 const segmentTokensQuery = (segment: PushSegment) => {
   const { where, values } = segmentSql(segment);
   return {
     sql: `select u.id as user_id, p.push_token
             from public.app_users u
-            join public.app_user_push_tokens p on p.user_id = u.id
+            left join public.app_user_push_tokens p on p.user_id = u.id
             left join public."user" bu on bu.id = u.better_auth_user_id
            where coalesce(bu.banned, false) = false and ${where}`,
     values,
@@ -111,7 +112,7 @@ const isExpoToken = (token: string) => token.startsWith('ExponentPushToken') || 
 export async function previewPushAudience(segment: PushSegment): Promise<{ users: number; devices: number }> {
   const { sql, values } = segmentTokensQuery(segment);
   const { rows } = await databasePool.query<{ users: number; devices: number }>(
-    `select count(distinct user_id)::int as users, count(*)::int as devices from (${sql}) q`,
+    `select count(distinct user_id)::int as users, count(push_token)::int as devices from (${sql}) q`,
     values,
   );
   return { users: Number(rows[0]?.users ?? 0), devices: Number(rows[0]?.devices ?? 0) };
@@ -125,9 +126,22 @@ export async function sendPushCampaign(input: {
   adminEmail: string;
 }): Promise<{ users: number; sent: number; failed: number }> {
   const { sql, values } = segmentTokensQuery(input.segment);
-  const { rows } = await databasePool.query<{ user_id: string; push_token: string }>(sql, values);
-  const tokens = rows.map((r) => r.push_token).filter(isExpoToken);
-  const users = new Set(rows.map((r) => r.user_id)).size;
+  const { rows } = await databasePool.query<{ user_id: string; push_token: string | null }>(sql, values);
+  const tokens = [...new Set(rows.map((r) => r.push_token).filter((t): t is string => Boolean(t) && isExpoToken(t!)))];
+  const userIds = [...new Set(rows.map((r) => r.user_id))];
+  const users = userIds.length;
+  const data = { type: 'campaign', ...(input.link ? { url: input.link } : {}) };
+
+  // The bell of the app first (app_notifications, migration 0028): the message reaches
+  // every student of the segment, even without push permission.
+  if (users) {
+    await databasePool.query(
+      `insert into public.app_notifications (user_id, type, title, body, data)
+       select id, 'campaign', $2::text, $3::text, $4::jsonb from unnest($1::uuid[]) as id`,
+      [userIds, input.title, input.body, JSON.stringify(data)],
+    );
+  }
+  const invalidTokens: string[] = [];
 
   let sent = 0;
   let failed = 0;
@@ -141,25 +155,33 @@ export async function sendPushCampaign(input: {
           chunk.map((to) => ({
             to,
             sound: 'default',
+            priority: 'high',
             title: input.title,
             body: input.body,
-            data: input.link ? { url: input.link } : {},
+            data,
             channelId: 'default',
           })),
         ),
       });
-      const payload = (await response.json().catch(() => null)) as { data?: Array<{ status?: string }> } | null;
+      const payload = (await response.json().catch(() => null)) as { data?: Array<{ status?: string; details?: { error?: string } }> } | null;
       if (!response.ok || !payload?.data) {
         failed += chunk.length;
       } else {
-        for (const ticket of payload.data) {
+        payload.data.forEach((ticket, index) => {
           if (ticket.status === 'ok') sent += 1;
           else failed += 1;
-        }
+          if (ticket.details?.error === 'DeviceNotRegistered' && chunk[index]) invalidTokens.push(chunk[index]);
+        });
       }
     } catch {
       failed += chunk.length;
     }
+  }
+
+  if (invalidTokens.length) {
+    await databasePool
+      .query('delete from public.app_user_push_tokens where push_token = any($1::text[])', [invalidTokens])
+      .catch((err) => console.warn('[app-control] invalid tokens not purged:', (err as Error).message));
   }
 
   await databasePool.query(

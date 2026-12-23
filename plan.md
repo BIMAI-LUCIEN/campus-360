@@ -3931,3 +3931,18 @@ La plus récente en haut.
 - [!] **40.8** 🔒 Répartition Helium / Haiku codée et testée ; Helium refusé en réel (402, crédit OpenRouter épuisé). Après recharge : mesurer coût et durée d'un rapport et d'un mémoire
 - [!] **40.9** 🔒 Recharge réelle de 500 F : cause exacte des 10 refus opérateur non établie
 - [ ] **40.10** 🔒 Commit, déploiement, OTA
+
+## 🔔 MODULE 41 : Notifications sans doublon et campagnes dans la boîte
+
+- [X] **41.1** Offres scrapées : le push Python à tous les téléphones est supprimé ; les agents appellent `stages/alerts` une fois en fin de passage réel
+- [X] **41.2** Campagnes admin : enregistrées dans `app_notifications` pour tout le segment (même sans push), `priority: high`, jetons morts purgés, lien `https://` seulement
+- [X] **41.3** App : lien de campagne, `share_bonus` et `STAGE_REPORT` ouvrent un écran ; point « non lue » ; cloche rafraîchie au retour dans l'app
+- [ ] **41.4** 🔒 Commit, déploiement, OTA ; vérifier que `N8N_INGESTION_SECRET` est lu par les agents sur le VPS (sinon plus d'alerte d'offre scrapée) et l'état du cron 32.6
+- [ ] **41.5** 🔒 Réception d'un push écran verrouillé sur téléphone Android
+
+## 🔥 MODULE 42 : Rappels quotidiens façon Duolingo
+
+- [X] **42.1** Migration `0040_daily_reminders.sql` (jouée deux fois sur un Postgres jetable, jamais sur la base partagée)
+- [X] **42.2** Moteur `lib/reminders.ts` : 12 h-14 h et 18 h-21 h (Douala), jamais si l'étudiant est déjà passé ; 0-7 jours d'absence : 2 par jour, 8-14 : 1, 15-30 : mardi et vendredi, 31-90 : lundi, puis rien
+- [X] **42.3** Série de jours visible dans « Tes coins du jour » ; interrupteur « Rappels quotidiens » dans « Gérer les notifications »
+- [ ] **42.4** 🔒 Appliquer 0040 **avant** le déploiement, puis commit, VPS, OTA ; contrôler que le cron de `stages/alerts` tourne bien aux deux créneaux

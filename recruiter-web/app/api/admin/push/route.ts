@@ -18,7 +18,7 @@ const actionSchema = z.discriminatedUnion('action', [
     segment: segmentSchema,
     title: z.string().trim().min(2).max(65),
     body: z.string().trim().min(2).max(240),
-    link: z.string().trim().url().max(500).optional().or(z.literal('')),
+    link: z.string().trim().url().regex(/^https:\/\//i, 'Le lien doit commencer par https://').max(500).optional().or(z.literal('')),
   }),
 ]);
 
@@ -55,10 +55,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       ...result,
-      message: `Notification envoyée à ${result.sent} appareil(s)${result.failed ? `, ${result.failed} échec(s)` : ''}.`,
+      message: `Message déposé dans la cloche de ${result.users} étudiant(s), push envoyé à ${result.sent} appareil(s)${result.failed ? `, ${result.failed} échec(s)` : ''}.`,
     });
   } catch (err) {
     console.error('[api/admin/push] POST failed:', err);
-    return NextResponse.json({ error: 'Envoi impossible : la migration 0021 est-elle appliquée ?' }, { status: 500 });
+    return NextResponse.json({ error: 'Envoi impossible : les migrations 0021 et 0028 sont-elles appliquées ?' }, { status: 500 });
   }
 }

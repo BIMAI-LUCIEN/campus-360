@@ -216,8 +216,6 @@ class ScraperOrchestrator:
                     if result["status"] in ("published", "pending_review"):
                         added_today += 1
                     logger.info(f"   -> {result['status']} ({result.get('kind')}, {result.get('confidence')}) : {result.get('reason')}")
-                    if result["status"] == "published" and not dry_run:
-                        self._notify_published(result, item)
                 except Exception as e:
                     logger.error(f"Erreur lors du traitement de l'élément : {e}")
             # Agent 6: no offer waits for a human. Real runs only (one model call per offer).
@@ -232,6 +230,10 @@ class ScraperOrchestrator:
         finally:
             store.finish_run(run_id, len(collected_items), statuses, cap_reached, run_error)
             store.close()
+
+        # Once per run, after the review: one digest per student instead of one push per offer.
+        if not dry_run and (statuses["published"] or (reviewed or {}).get("published")):
+            self._trigger_job_alerts()
 
         duration = round(time.time() - start_time, 2)
         summary = {
@@ -304,12 +306,9 @@ class ScraperOrchestrator:
         except Exception as page_err:
             logger.debug(f"Lecture de la page de l'offre ignorée : {page_err}")
 
-    def _notify_published(self, result: dict, item: dict):
+    def _trigger_job_alerts(self):
         try:
             from in_app_push_notifier_agent import InAppPushNotifierAgent
-            InAppPushNotifierAgent().notify_new_stage_job(
-                job_title=result.get("title", ""), company=item.get("company") or "", location=item.get("location") or "Cameroun",
-                job_id=result.get("job_id"),
-            )
+            InAppPushNotifierAgent().trigger_job_alerts()
         except Exception as push_err:
-            logger.debug(f"Push notification ignorée : {push_err}")
+            logger.warning(f"Alertes stages non déclenchées : {type(push_err).__name__}")

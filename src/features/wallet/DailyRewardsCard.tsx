@@ -52,6 +52,9 @@ export function DailyRewardsCard({ balance, onEarned }: { balance: number; onEar
       <View style={styles.titleRow}>
         <Gift size={16} color={stitchColors.primary} strokeWidth={2} />
         <Text style={styles.title}>Tes coins du jour</Text>
+        {state.streak ? (
+          <Text style={styles.streak} testID="daily-streak">🔥 {state.streak} jour{state.streak > 1 ? 's' : ''} d’affilée</Text>
+        ) : null}
       </View>
       <View style={styles.row}>
         <Text style={styles.label}>Connexion du jour</Text>
@@ -114,6 +117,7 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontFamily: fontFamilies.outfit, fontSize: 15, fontWeight: '700', color: stitchColors.ink },
+  streak: { marginLeft: 'auto', fontSize: 13, fontWeight: '700', color: stitchColors.warningDeep },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 36 },
   label: { flex: 1, fontSize: 14, color: stitchColors.inkSoft },
   labelBox: { flex: 1, gap: 2 },

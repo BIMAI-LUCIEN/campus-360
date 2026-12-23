@@ -83,7 +83,7 @@ export function NotificationsClient() {
 
   return (
     <div>
-      <PageTitle title="Notifications" lead="Envoyez une notification push sur le téléphone des étudiants. Seuls les comptes qui ont autorisé les notifications la reçoivent." />
+      <PageTitle title="Notifications" lead="Le message arrive dans la cloche de l’app pour tous les étudiants choisis, et en push sur les téléphones qui ont autorisé les notifications." />
       {notice ? <Notice tone={notice.tone} onClose={() => setNotice(null)}>{notice.text}</Notice> : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
@@ -115,7 +115,7 @@ export function NotificationsClient() {
             <span className="text-[13px] text-fg-muted">
               {reach ? <>Portée : <b className="font-mono text-fg">{num(reach.users)}</b> étudiant(s), {num(reach.devices)} appareil(s)</> : 'Portée inconnue'}
             </span>
-            <button type="submit" disabled={sending || !reach?.devices} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50">
+            <button type="submit" disabled={sending || !reach?.users} className="inline-flex h-9 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:opacity-50">
               {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Envoyer
             </button>
           </div>

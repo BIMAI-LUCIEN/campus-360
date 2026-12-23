@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { databasePool } from '@/lib/database';
 import { MobileApiError, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
+import { recordVisit } from '@/lib/reminders';
 
 export const runtime = 'nodejs';
 
@@ -14,6 +15,8 @@ export async function GET(request: NextRequest) {
     const access = await requireMobileUser(request, { readBudgetPerMinute: 60 });
     if (access.response || !access.user) return withCors(access.response!, request);
     const userId = access.user.id;
+    // The app reads the bell each time it opens or comes back to the front.
+    void recordVisit(userId);
     const [list, unread] = await Promise.all([
       databasePool.query<{ id: string; type: string; title: string; body: string; data: unknown; created_at: string; read_at: string | null }>(
         `select id, type, title, body, data, created_at, read_at

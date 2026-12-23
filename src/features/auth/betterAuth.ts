@@ -763,6 +763,13 @@ export const registerPushToken = async (
     body: JSON.stringify({ pushToken, deviceName, deviceType }),
   })).json() as Promise<{ ok: boolean }>;
 
+export const fetchRemindersEnabled = async (): Promise<boolean> =>
+  ((await (await authFetch('/api/mobile/notifications/preferences')).json()) as { reminders: boolean }).reminders;
+
+export const saveRemindersEnabled = async (reminders: boolean): Promise<void> => {
+  await authFetch('/api/mobile/notifications/preferences', { method: 'PATCH', body: JSON.stringify({ reminders }) });
+};
+
 export type PushTestResult = {
   ok: boolean;
   tokenCount: number;

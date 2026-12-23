@@ -1,7 +1,7 @@
 """
 Campus 360 — Agent de Notifications Push In-App
-Dispatche les alertes mobiles (offres de stage au Cameroun, nouveaux rapports)
-directement sur l'application mobile via l'API Expo Push Notifications.
+Offres : déclenche le moteur d'alertes de mobile-api, seul à prévenir les étudiants.
+Nouveaux rapports : push direct via l'API Expo Push Notifications.
 (Aucune notification WhatsApp : 100% In-App Mobile Push).
 """
 
@@ -15,7 +15,7 @@ if hasattr(sys.stdout, 'reconfigure'):
 if hasattr(sys.stderr, 'reconfigure'):
     sys.stderr.reconfigure(encoding='utf-8', errors='replace')
 
-from config import SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+from config import MOBILE_API_URL, N8N_INGESTION_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("InAppPushNotifierAgent")
@@ -96,18 +96,30 @@ class InAppPushNotifierAgent:
 
         return {"status": "success", "delivered_count": delivered}
 
-    def notify_new_stage_job(self, job_title: str, company: str, location: str, job_id: Optional[str] = None):
+    def trigger_job_alerts(self) -> Dict[str, Any]:
         """
-        Notifie l'arrivée d'une nouvelle offre de stage au Cameroun.
+        Demande à mobile-api d'annoncer les offres publiées (lib/job-alerts.ts) : alerte ciblée
+        ou résumé quotidien, enregistrés dans la boîte de l'app, une seule fois par offre.
+        En cas d'échec les offres restent à annoncer : le prochain appel les reprend.
         """
-        title = f"⚡ Nouveau stage : {job_title[:45]}"
-        body = f"{company} recrute à {location}. Postule maintenant dans Campus 360 !"
-        data = {
-            "screen": "StagesScreen",
-            "jobId": job_id,
-            "type": "STAGE_OFFER"
-        }
-        return self.send_push(title=title, body=body, data=data)
+        if not N8N_INGESTION_SECRET:
+            logger.warning("Alertes stages non déclenchées : N8N_INGESTION_SECRET absent.")
+            return {"status": "not_configured"}
+        try:
+            resp = requests.post(
+                f"{MOBILE_API_URL}/api/mobile/stages/alerts",
+                headers={"x-n8n-api-key": N8N_INGESTION_SECRET},
+                timeout=120,
+            )
+            if resp.status_code != 200:
+                logger.warning(f"Alertes stages refusées par l'API : code {resp.status_code}")
+                return {"status": "error", "code": resp.status_code}
+            result = resp.json()
+            logger.info(f"📲 Alertes stages : {result.get('jobs')} offre(s), {result.get('matchAlerts')} ciblée(s), {result.get('digests')} résumé(s)")
+            return {"status": "success", **result}
+        except Exception as e:
+            logger.warning(f"Alertes stages non déclenchées : {type(e).__name__}")
+            return {"status": "error"}
 
     def notify_new_stage_report(self, report_title: str, field: str, school: Optional[str] = None):
         """
@@ -123,12 +135,4 @@ class InAppPushNotifierAgent:
         return self.send_push(title=title, body=body, data=data)
 
 if __name__ == "__main__":
-    agent = InAppPushNotifierAgent()
-    tokens = agent.get_active_push_tokens()
-    print(f"Tokens push actifs trouvés : {len(tokens)}")
-    res = agent.notify_new_stage_job(
-        job_title="Développeur Mobile Flutter / React Native",
-        company="MTN Cameroon",
-        location="Douala, Cameroun"
-    )
-    print("Résultat notification push :", res)
+    print(f"Tokens push actifs trouvés : {len(InAppPushNotifierAgent().get_active_push_tokens())}")

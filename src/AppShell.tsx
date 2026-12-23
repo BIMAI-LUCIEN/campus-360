@@ -2,12 +2,14 @@
 import React from 'react';
 import {
   StatusBar,
+  AppState,
   Linking,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -60,6 +62,8 @@ import {
   registerPushToken,
   unregisterPushToken,
   sendTestPushNotification,
+  fetchRemindersEnabled,
+  saveRemindersEnabled,
   fetchNotificationsInbox,
   markNotificationsRead,
   clearNotificationsInbox,
@@ -476,6 +480,8 @@ function AppShellInner() {
   const [pushIssue, setPushIssue] = React.useState<string | null>(null);
   const [pushRegistered, setPushRegistered] = React.useState(false);
   const [pushBusy, setPushBusy] = React.useState(false);
+  // Daily reminders, chosen by the student (null until the server answered).
+  const [remindersOn, setRemindersOn] = React.useState<boolean | null>(null);
   const [pushTestState, setPushTestState] = React.useState<{ ok: boolean; message: string } | null>(null);
 
   // ── Effects ──────────────────────────────────────────────────────────────
@@ -605,7 +611,13 @@ function AppShellInner() {
   }, []);
 
   React.useEffect(() => {
-    if (studentSession) void refreshInbox();
+    if (!studentSession) return undefined;
+    void refreshInbox();
+    // Back in the app: without push on this phone, this is what updates the bell.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshInbox();
+    });
+    return () => subscription.remove();
   }, [studentSession, refreshInbox]);
 
   React.useEffect(() => {
@@ -1300,8 +1312,17 @@ function AppShellInner() {
     Notifications.getPermissionsAsync()
       .then((perm) => setNotifPermission(perm.granted ? 'granted' : 'denied'))
       .catch(() => setNotifPermission('unknown'));
+    setRemindersOn(null);
+    if (studentSession) fetchRemindersEnabled().then(setRemindersOn).catch(() => undefined);
     setNotificationsSettingsVisible(true);
-  }, []);
+  }, [studentSession]);
+  const toggleReminders = (next: boolean) => {
+    setRemindersOn(next);
+    saveRemindersEnabled(next).catch(() => {
+      setRemindersOn(!next);
+      showToast('Réglage non enregistré. Réessaie.', 'error');
+    });
+  };
   const openBellStable = useLatestCallback(() => {
     setNotificationsVisible(true);
     setNotificationsSeenAt(Date.now());
@@ -1358,7 +1379,12 @@ function AppShellInner() {
       if (typeof jobId === 'string' && jobId) setFocusJobId(jobId);
       openSection('stages');
     } else if (type === 'job_digest' || type === 'welcome') openSection('stages');
-    else if (type === 'wallet_topup') { openSection('account'); void syncStudentAccount(studentSession); }
+    else if (type === 'STAGE_REPORT') openSection('resources');
+    else if (type === 'reminder') {
+      const screen = (data as { screen?: unknown }).screen;
+      openSection(screen === 'stages' || screen === 'documents' || screen === 'account' ? screen : 'home');
+    }
+    else if (type === 'wallet_topup' || type === 'share_bonus') { openSection('account'); void syncStudentAccount(studentSession); }
     else if (type === 'purchase' || type === 'pack_purchase') { openSection('library'); void syncStudentAccount(studentSession); }
     else if (type === 'contribution_published') { setContributionsVisible(true); void syncStudentAccount(studentSession); }
     else if (type === 'document_generated') {
@@ -1366,6 +1392,11 @@ function AppShellInner() {
       if (typeof documentId === 'string' && documentId) setEditingDocumentId(documentId);
       else openSection('documents');
     } else if (type === 'application' || type === 'application_status' || type === 'application_followup') openSection('applications');
+    else {
+      // Admin campaign with a link: web pages only.
+      const url = data && typeof data === 'object' ? (data as { url?: unknown }).url : undefined;
+      if (typeof url === 'string' && /^https:\/\//i.test(url)) Linking.openURL(url).catch(() => undefined);
+    }
   };
   notificationTapRef.current = openFromNotification;
   React.useEffect(() => {
@@ -1940,6 +1971,9 @@ function AppShellInner() {
                           <Text style={{ fontSize: 14, color: stitchColors.inkMuted, marginTop: 2 }}>{notif.body}</Text>
                           <Text style={{ fontSize: 12, color: stitchColors.inkSubtle, marginTop: 4 }}>{timeStr}</Text>
                         </View>
+                        {notif.read === false ? (
+                          <View accessibilityLabel="Non lue" style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: stitchColors.sienna, marginTop: 6 }} />
+                        ) : null}
                       </Pressable>
                     );
                   })}
@@ -2007,8 +2041,24 @@ function AppShellInner() {
                       : `Appareil non encore enregistré · v${Constants.expoConfig?.version ?? '1.2.0'}`}
                 </Text>
                 <Text style={{ fontSize: 13, color: stitchColors.inkMuted, lineHeight: 19 }}>
-                  Campus 360 te prévient des nouveaux stages qui te correspondent, de tes candidatures et de tes recharges. Pour les activer ou les couper, passe par les réglages de ton téléphone.
+                  Campus 360 te prévient des nouveaux stages qui te correspondent, de tes candidatures et de tes recharges. Pour tout activer ou tout couper, passe par les réglages de ton téléphone.
                 </Text>
+                {remindersOn !== null ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 15, fontWeight: '700', color: stitchColors.inkSoft }}>Rappels quotidiens</Text>
+                      <Text style={{ fontSize: 12.5, color: stitchColors.inkMuted, lineHeight: 18 }}>Deux par jour au plus, seulement si tu n’es pas encore passé.</Text>
+                    </View>
+                    <Switch
+                      testID="switch-reminders"
+                      accessibilityLabel="Rappels quotidiens"
+                      value={remindersOn}
+                      onValueChange={toggleReminders}
+                      trackColor={{ false: stitchColors.inkFaint, true: stitchColors.sienna }}
+                      thumbColor={stitchColors.white}
+                    />
+                  </View>
+                ) : null}
                 {pushIssue ? (
                   <Text testID="push-issue-text" style={{ fontSize: 13, color: stitchColors.warningDeep, lineHeight: 19 }}>{pushIssue}</Text>
                 ) : null}

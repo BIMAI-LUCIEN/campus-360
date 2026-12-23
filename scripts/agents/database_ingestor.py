@@ -291,15 +291,7 @@ class DatabaseIngestor:
             j_resp = requests.post(job_url, headers=self.headers, json=job_payload, timeout=15)
             if j_resp.status_code in [200, 201]:
                 logger.info(f"✅ Offre de stage insérée avec succès : {title} chez {company_name}")
-                try:
-                    from in_app_push_notifier_agent import InAppPushNotifierAgent
-                    InAppPushNotifierAgent().notify_new_stage_job(
-                        job_title=title,
-                        company=company_name,
-                        location=location
-                    )
-                except Exception as push_err:
-                    logger.debug(f"Push notification job ignorée : {push_err}")
+                # Announced by mobile-api (stages/alerts), never pushed from here.
                 return {"status": "job_inserted"}
             else:
                 logger.warning(f"Réponse Supabase job {j_resp.status_code} : {j_resp.text}")

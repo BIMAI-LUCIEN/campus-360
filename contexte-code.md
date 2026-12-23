@@ -629,7 +629,7 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
 
-- **Autres :** `company_direct_reach_agent.py`, `defense_coach_agent.py`, `in_app_push_notifier_agent.py` (notifications sur chaque offre publiée), `reprocess_existing.py` (relance du pipeline sur `stage_jobs`), `llm_client.py` (client LLM unique).
+- **Autres :** `company_direct_reach_agent.py`, `defense_coach_agent.py`, `in_app_push_notifier_agent.py` (`trigger_job_alerts` : un appel à `POST /api/mobile/stages/alerts` en fin de passage réel ; push direct pour les rapports seulement), `reprocess_existing.py` (relance du pipeline sur `stage_jobs`), `llm_client.py` (client LLM unique).
 
 
 
@@ -762,7 +762,7 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
 
-4. Publication → `in_app_push_notifier_agent.py` (notification).
+4. Fin de passage → `in_app_push_notifier_agent.py` appelle `mobile-api` (`stages/alerts`, `lib/job-alerts.ts`), seul à prévenir les étudiants d'une offre.
 
 
 
@@ -839,6 +839,7 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
 | `app_user_push_tokens` | Jetons de notification | `notifications/register` |
+| `app_daily_visits`, `app_reminders` (0040) | Jours d'ouverture (série) ; rappels réservés, un par jour et créneau | `lib/reminders.ts`, textes et créneaux dans `lib/reminders-core.ts`, envoi par `stages/alerts` |
 
 
 
@@ -972,6 +973,7 @@ Méthodes relevées dans le code. Toutes les routes `mobile/*` exigent une sessi
 
 
 | POST | `/api/mobile/notifications/register` | `mobile/notifications/register/route.ts` | Oui |
+| GET, PATCH | `/api/mobile/notifications/preferences` | `mobile/notifications/preferences/route.ts` (rappels quotidiens) | Oui |
 
 
 
@@ -1490,7 +1492,7 @@ Lit `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXPO_APP_ORIGIN`, 
 
 
 
-`DATABASE_URL`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `SCRAPER_MODEL`, `SCRAPER_FALLBACK_MODEL`, `APIFY_API_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TREG_API_KEY`, `TREG_BASE_URL`, `TREG_CLI`, `TREG_MAX_CALLS_PER_RUN`, `TREG_MAX_COST_PER_CALL_USD`, `TREG_MAX_VERIFY_CALLS_PER_RUN`, `TREG_MAX_PAGE_READS_PER_RUN`, `DAILY_OFFER_CAP`.
+`DATABASE_URL`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `SCRAPER_MODEL`, `SCRAPER_FALLBACK_MODEL`, `APIFY_API_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TREG_API_KEY`, `TREG_BASE_URL`, `TREG_CLI`, `TREG_MAX_CALLS_PER_RUN`, `TREG_MAX_COST_PER_CALL_USD`, `TREG_MAX_VERIFY_CALLS_PER_RUN`, `TREG_MAX_PAGE_READS_PER_RUN`, `DAILY_OFFER_CAP`, `MOBILE_API_URL` (défaut `https://api.campus360b.site`), `N8N_INGESTION_SECRET` (alertes stages ; absent = aucune alerte déclenchée).
 
 
 

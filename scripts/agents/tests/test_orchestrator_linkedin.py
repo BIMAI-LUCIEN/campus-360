@@ -13,6 +13,9 @@ import orchestrator  # noqa: E402
 from orchestrator import ScraperOrchestrator  # noqa: E402
 from company_check_agent import CompanyCheckAgent  # noqa: E402
 from offer_page_reader import OfferPageReader  # noqa: E402
+import in_app_push_notifier_agent as notifier  # noqa: E402
+
+notifier.N8N_INGESTION_SECRET = ""  # a test run never reaches the real API
 
 
 class FakeTreg:
@@ -156,7 +159,7 @@ class DailyCapTests(unittest.TestCase):
         FakeStore.added_today = added_today
         decision = {"status": "published", "kind": "stage", "confidence": 0.85, "reason": "ok", "stage": "verifier"}
         with mock.patch.object(orchestrator, "process_offer", return_value=decision) as process, \
-                mock.patch.object(orchestrator.ScraperOrchestrator, "_notify_published"), \
+                mock.patch.object(orchestrator.ScraperOrchestrator, "_trigger_job_alerts") as self.alerts, \
                 mock.patch.object(orchestrator.config, "DAILY_OFFER_CAP", 20):
             summary = orch.run_full_pipeline(query="informatique", platforms=["LINKEDIN"], limit_per_platform=5, **kwargs)
         return summary, process
@@ -166,6 +169,7 @@ class DailyCapTests(unittest.TestCase):
         summary, process = self.run_pipeline(make(treg), added_today=20, live=True)
         self.assertEqual(treg.calls, [])
         self.assertEqual(process.call_count, 0)
+        self.assertEqual(self.alerts.call_count, 0)
         self.assertTrue(summary["cap_reached"])
         self.assertTrue(FakeStore.instances[0].finished["cap_reached"])
 
@@ -180,7 +184,12 @@ class DailyCapTests(unittest.TestCase):
         treg = FakeTreg(items=[OFFER])
         summary, process = self.run_pipeline(make(treg), added_today=0, live=True)
         self.assertEqual(process.call_count, 2)
+        self.assertEqual(self.alerts.call_count, 1)  # one trigger per run, not one push per offer
         self.assertFalse(summary["cap_reached"])
+
+    def test_dry_run_never_triggers_alerts(self):
+        self.run_pipeline(make(FakeTreg(items=[OFFER])), added_today=0, dry_run=True)
+        self.assertEqual(self.alerts.call_count, 0)
 
     def test_real_run_expires_and_journals_dry_run_does_not(self):
         self.run_pipeline(make(FakeTreg()), added_today=0, live=True)
@@ -254,6 +263,28 @@ class SearchTermsTests(unittest.TestCase):
         self.assertEqual(orchestrator._search_terms("stage", "stage Cameroun", "", "Cameroun"), "stage Cameroun")
         self.assertEqual(orchestrator._search_terms("recrutement emploi", "stage Cameroun", " Douala", "Cameroun"),
                          "recrutement emploi stage Cameroun Douala")
+
+
+class JobAlertsTriggerTests(unittest.TestCase):
+    def test_without_secret_no_network_call(self):
+        with mock.patch.object(notifier.requests, "post") as post:
+            self.assertEqual(notifier.InAppPushNotifierAgent().trigger_job_alerts()["status"], "not_configured")
+        post.assert_not_called()
+
+    def test_calls_mobile_api_with_the_secret(self):
+        response = mock.Mock(status_code=200)
+        response.json.return_value = {"ok": True, "jobs": 2, "matchAlerts": 1, "digests": 3}
+        with mock.patch.object(notifier, "N8N_INGESTION_SECRET", "s3cret"), \
+                mock.patch.object(notifier.requests, "post", return_value=response) as post:
+            result = notifier.InAppPushNotifierAgent().trigger_job_alerts()
+        self.assertEqual(result["jobs"], 2)
+        self.assertTrue(post.call_args.args[0].endswith("/api/mobile/stages/alerts"))
+        self.assertEqual(post.call_args.kwargs["headers"], {"x-n8n-api-key": "s3cret"})
+
+    def test_api_error_is_reported_not_raised(self):
+        with mock.patch.object(notifier, "N8N_INGESTION_SECRET", "s3cret"), \
+                mock.patch.object(notifier.requests, "post", side_effect=OSError("down")):
+            self.assertEqual(notifier.InAppPushNotifierAgent().trigger_job_alerts()["status"], "error")
 
 
 if __name__ == "__main__":

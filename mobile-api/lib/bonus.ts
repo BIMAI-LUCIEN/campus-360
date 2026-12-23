@@ -6,6 +6,7 @@ import { claimDailyOn, dailyReference, doualaDay, firstPartAvailableOn, monthEar
 import { databasePool } from './database';
 import { payForWritingOn, refundWritingOn, FirstPartUsedError, UnlockFundsError, type WriteScope } from './document-unlock-core';
 import { sendPushToUser } from './push';
+import { recordVisit, visitStreak } from './reminders';
 import { creditShareVisitOn, ownShareCodeOn } from './share-core';
 import { DAILY_LOGIN_REWARD, DAILY_REWARDS_MONTHLY_CAP, DAILY_SHARE_REWARD, REPORT_PRICE, THESIS_FLAT_PRICE } from './pricing';
 
@@ -41,7 +42,8 @@ const newShareCode = (): string =>
 /** What the student already collected today, their share link, and whether the free first part is still there. */
 export const bonusState = async (userId: string, ip: string) => {
   const day = doualaDay();
-  const [shareCode, claimed, firstPartFree, earned, reports] = await Promise.all([
+  await recordVisit(userId);
+  const [shareCode, claimed, firstPartFree, earned, reports, streak] = await Promise.all([
     ownShareCodeOn(databasePool, userId, newShareCode(), fingerprint(ip)),
     databasePool.query(
       `select reference_id from public.app_wallet_transactions
@@ -51,6 +53,7 @@ export const bonusState = async (userId: string, ip: string) => {
     firstPartAvailableOn(databasePool, userId),
     monthEarnedOn(databasePool, userId),
     databasePool.query('select report_credits from public.app_wallets where user_id = $1', [userId]),
+    visitStreak(userId).catch(() => 0),
   ]);
   const references = claimed.rows.map((row) => String(row.reference_id));
   return {
@@ -59,6 +62,7 @@ export const bonusState = async (userId: string, ip: string) => {
     firstPartFree,
     month: { earned, cap: DAILY_REWARDS_MONTHLY_CAP },
     reportCredits: Number(reports.rows[0]?.report_credits ?? 0),
+    streak,
   };
 };
 

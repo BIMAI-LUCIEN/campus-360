@@ -37,6 +37,9 @@ APIFY_API_TOKEN = os.getenv("APIFY_API_TOKEN", "")
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
 SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 DATABASE_URL = os.getenv("DATABASE_URL", "")
+# Job alerts are sent by mobile-api (POST /api/mobile/stages/alerts, shared secret).
+MOBILE_API_URL = (os.getenv("MOBILE_API_URL") or "https://api.campus360b.site").rstrip("/")
+N8N_INGESTION_SECRET = os.getenv("N8N_INGESTION_SECRET", "").strip()
 
 
 def _positive_int(name: str, default: int) -> int:

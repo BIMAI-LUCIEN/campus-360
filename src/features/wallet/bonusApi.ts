@@ -15,6 +15,8 @@ export type BonusState = {
   month: { earned: number; cap: number };
   /** Full reports already paid by a Pack Soutenance. */
   reportCredits: number;
+  /** Consecutive days with a visit (absent from an older server). */
+  streak?: number;
 };
 export type BonusClaim = { granted: boolean; amount: number; balance: number; state: BonusState };
 

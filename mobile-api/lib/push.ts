@@ -14,6 +14,8 @@ export type PushInput = {
   title: string;
   body: string;
   data?: Record<string, unknown>;
+  /** Drops the push when the phone was unreachable for longer. */
+  ttlSeconds?: number;
 };
 
 export type PushDeliveryReport = {
@@ -39,6 +41,7 @@ export const buildExpoPushMessages = (tokens: string[], msg: PushInput) =>
     body: msg.body,
     data: msg.data ?? {},
     channelId: 'default',
+    ...(msg.ttlSeconds ? { ttl: msg.ttlSeconds } : {}),
   }));
 
 /**
