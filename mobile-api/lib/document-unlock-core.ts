@@ -14,7 +14,7 @@ import {
 } from './bonus-core';
 
 export type WriteScope = 'first_part' | 'full';
-type Section = { id: string; title: string; content_html?: string | null };
+type Section = { id: string; title: string; content_html?: string | null; later_part?: boolean };
 
 export class FirstPartUsedError extends Error {}
 export class UnlockFundsError extends Error {
@@ -53,18 +53,30 @@ const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g,
 const isChapter = (title: string) =>
   /^(chapitre|partie\b|(premiere|deuxieme|troisieme|quatrieme) partie|[ivx]+\s*[.):-]|\d+\s*[.):-])/.test(fold(title));
 
+/** "Chapitre 2", "II.", "Deuxième partie", a conclusion: never the first part, wherever it was moved. */
+export const isLaterPart = (title: string): boolean =>
+  /^((chapitre|partie)\s+([2-9]|1\d|ii|iii|iv|v|vi)\b|([2-9]|1\d)\s*[.):-]|(ii|iii|iv|v|vi)\s*[.):-]|(deuxieme|troisieme|quatrieme|cinquieme|sixieme)\b|conclusion)/.test(
+    fold(title),
+  );
+
 /** Everything up to the first chapter included; without chapters, up to the introduction. */
-export const firstPartOf = <T extends Section>(sections: T[]): T[] => {
+export const firstPartOf = <T extends Section>(all: T[]): T[] => {
+  // A chapter of the paid part stays out, wherever it was moved and whatever its new name.
+  const sections = all.filter((s) => !s.later_part && !isLaterPart(s.title));
   let end = sections.findIndex((s) => isChapter(s.title));
   if (end < 0) end = sections.findIndex((s) => fold(s.title).startsWith('introduction'));
+  // A plan without either: its first real section.
+  if (end < 0) end = sections.findIndex((s) => !/^(page de garde|sommaire|table des|liste des|dedicace|remerciement|resume|abstract)/.test(fold(s.title)));
   return sections.slice(0, end < 0 ? 1 : end + 1);
 };
 
+// Written last, from the real text: never part of the free first part.
+const isSummary = (title: string) => /^(resume|abstract)\b/.test(fold(title));
 const isEmpty = (section: Section) => !String(section.content_html ?? '').replace(/<[^>]*>|&nbsp;/g, '').trim();
 
 /** Sections the AI writes: never over text that is already there when the rest is paid. */
 export const sectionsToWrite = <T extends Section>(sections: T[], scope: WriteScope): T[] =>
-  (scope === 'first_part' ? firstPartOf(sections) : sections).filter(isEmpty);
+  (scope === 'first_part' ? firstPartOf(sections).filter((s) => !isSummary(s.title)) : sections).filter(isEmpty);
 
 export const unlockReference = (documentId: string): string => `doc-full:${documentId}`;
 
@@ -72,7 +84,7 @@ export const unlockReference = (documentId: string): string => `doc-full:${docum
 export const payForWritingOn = async (
   client: BonusClient,
   userId: string,
-  input: { documentId: string; scope: WriteScope; price: number; isReport?: boolean },
+  input: { documentId: string; scope: WriteScope; price: number; isReport?: boolean; retry?: boolean },
 ): Promise<{ charged: number; reference: string | null }> => {
   const wallet = await readWalletOn(client, userId, true);
   const reference = unlockReference(input.documentId);
@@ -84,6 +96,15 @@ export const payForWritingOn = async (
   if (paid.rows[0]) return { charged: 0, reference: null };
 
   if (input.scope === 'first_part') {
+    // Sections that failed in this document's own free part are written again without a new gift.
+    if (input.retry) {
+      const held = await client.query(
+        `select 1 from public.app_wallet_transactions
+          where user_id = $1 and reference_id = $2 and type = 'bonus' and status = 'success' limit 1`,
+        [userId, `first-part:doc:${input.documentId}`],
+      );
+      if (held.rows[0]) return { charged: 0, reference: null };
+    }
     const gift = await claimFirstPartOn(client, userId, `doc:${input.documentId}`);
     if (!gift) throw new FirstPartUsedError();
     return { charged: 0, reference: gift };

@@ -70,7 +70,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const [sections, writingUnlocked] = await Promise.all([getDocumentSections(id), isWritingUnlocked(userId, document)]);
     return withCors(
       NextResponse.json({
-        document: { ...document, document_style: resolveStyle(document.document_style), writing_unlocked: writingUnlocked },
+        document: { ...document, writing_job: undefined, document_style: resolveStyle(document.document_style), writing_unlocked: writingUnlocked },
         sections,
       }),
       request,
@@ -125,7 +125,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     const document = await updateDocumentSettings(id, userId, { ...settings, ...styleUpdate });
     return withCors(
-      NextResponse.json({ document: { ...document, document_style: resolveStyle(document.document_style) } }),
+      NextResponse.json({ document: { ...document, writing_job: undefined, document_style: resolveStyle(document.document_style) } }),
       request,
     );
   } catch (error) {

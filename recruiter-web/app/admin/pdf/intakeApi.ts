@@ -19,6 +19,9 @@ export type IntakeSheet = {
   kind?: string;
   summary?: string;
   keywords?: string[];
+  /** How useful the content is, judged by the AI (never editable). */
+  value?: 'forte' | 'moyenne' | 'faible';
+  value_reason?: string;
 };
 
 export type IntakeUpload = {
@@ -93,4 +96,16 @@ const patchIntake = async (id: string, body: Record<string, unknown>) => {
 export const publishIntake = (id: string, sheet: IntakeSheet, force = false) =>
   patchIntake(id, { action: 'publish', sheet, force });
 export const rejectIntake = (id: string, reason: string) => patchIntake(id, { action: 'reject', reason });
+export type FingerprintResult = { checked: number; next: string | null; problems: { id: string; title: string; reason: string }[] };
+
+// Next few catalogue PDFs without a fingerprint, after the given document id.
+export const fingerprintCatalogue = async (after: string) => {
+  const response = await fetch('/api/pdf/intake/fingerprints', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ after }),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return (await response.json()) as FingerprintResult;
+};
 export const reanalyzeIntake = (id: string) => patchIntake(id, { action: 'reanalyze' });

@@ -85,10 +85,17 @@ type Completion = {
   };
 };
 
+type CostDatabase = { query: (sql: string, params: unknown[]) => Promise<unknown> };
+let costDatabase: CostDatabase | null = null;
+/** Where a script outside the API records its AI costs (scripts/index-catalog-pdfs.mjs). */
+export const setCostDatabase = (db: CostDatabase): void => {
+  costDatabase = db;
+};
+
 const recordCost = async (userId: string | undefined, feature: string, data: Completion): Promise<void> => {
   if (!data.usage) return;
-  const { databasePool } = await import('./database');
-  await databasePool.query(
+  const db = costDatabase ?? (await import('./database')).databasePool;
+  await db.query(
     `insert into public.app_ai_costs (user_id, feature, model, prompt_tokens, cached_tokens, completion_tokens, cost_usd)
      values ($1, $2, $3, $4, $5, $6, $7)`,
     [

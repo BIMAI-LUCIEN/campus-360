@@ -6,7 +6,7 @@
 import { z } from 'zod';
 
 import type { StudyField } from './document-outlines';
-import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, studentVoiceRules } from './writing-rules';
+import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, studentVoiceRules, voiceFor } from './writing-rules';
 
 export type InterviewQuestion = { id: string; question: string; hint: string };
 export type InterviewAnswers = Record<string, string>;
@@ -224,7 +224,7 @@ export const buildDraftMessages = (input: DraftPromptInput): { role: 'system' | 
     'Ses réponses sont la matière du texte : reprends ses faits, ses chiffres et ses exemples, dans un français correct, sans en ajouter.',
     isDedication ? 'Une dédicace tient en une à trois lignes courtes, sans titre.' : '',
     '',
-    studentVoiceRules(input.kind === 'memoire' ? 'nous' : 'je'),
+    studentVoiceRules(voiceFor(input.kind)),
     input.sourcesContext
       ? `- Tu peux aussi t'appuyer sur les extraits de ses sources ci-dessous ; cite chaque fait tiré d'un extrait avec son étiquette, par exemple [Source 2, p.3].
 - Ses propres documents (rapports journaliers, notes) donnent les faits vécus ; les références donnent l'appui théorique et méthodologique, jamais ses faits.`

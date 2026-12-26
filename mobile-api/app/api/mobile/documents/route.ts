@@ -21,6 +21,9 @@ const createDocumentSchema = z.object({
   field: z.enum(STUDY_FIELDS).optional(),
   // Module 24: start from a published report template.
   templateId: z.string().uuid().optional(),
+  // Module 43: plan accepted in the workshop; the same key never creates a second document.
+  outline: z.array(z.string().trim().min(1).max(200)).min(1).max(30).optional(),
+  originKey: z.string().trim().min(8).max(200).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -66,7 +69,10 @@ export async function POST(request: NextRequest) {
       }
       template = { id: found.id, outline: found.outline, style: found.document_style };
     }
-    const document = await createDocument(userId, title, description || '', templateType, field, template);
+    const document = await createDocument(userId, title, description || '', templateType, field, template, {
+      key: parsed.data.originKey,
+      outline: academic ? parsed.data.outline : undefined,
+    });
 
     return withCors(NextResponse.json({ document, id: document.id }), request);
   } catch (error) {

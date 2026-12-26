@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, RefreshCw, ShieldAlert } from 'lucide-react';
 
 import { IntakeBadge, SheetEditor } from './BatchImport';
-import { listIntake, publishIntake, reanalyzeIntake, rejectIntake, type IntakeSheet, type IntakeUpload } from './intakeApi';
+import { fingerprintCatalogue, listIntake, publishIntake, reanalyzeIntake, rejectIntake, type FingerprintResult, type IntakeSheet, type IntakeUpload } from './intakeApi';
 
 const FILTERS = [
   ['review', 'À valider'],
@@ -39,6 +39,35 @@ export function ContributionsReview({ onPublished }: { onPublished: () => Promis
     void refresh();
   }, [refresh]);
 
+  // The catalogue PDFs without a fingerprint are checked first: publishing
+  // compares a contribution with them.
+  const [checking, setChecking] = useState(true);
+  const [problems, setProblems] = useState<FingerprintResult['problems']>([]);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      let after: string | null = '';
+      const found: FingerprintResult['problems'] = [];
+      try {
+        while (active && after !== null) {
+          const result: FingerprintResult = await fingerprintCatalogue(after);
+          found.push(...result.problems);
+          after = result.next;
+        }
+      } catch (e) {
+        if (active) setCheckError(e instanceof Error ? e.message : 'Vérification impossible.');
+      }
+      if (!active) return;
+      setProblems(found);
+      setChecking(false);
+    };
+    void check();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -63,6 +92,29 @@ export function ContributionsReview({ onPublished }: { onPublished: () => Promis
           <RefreshCw size={16} />
         </button>
       </div>
+
+      {checking && (
+        <p className="text-sm text-stitch-on-surface-variant" role="status">
+          Vérification des PDF déjà au catalogue pour repérer les doublons…
+        </p>
+      )}
+      {(checkError || problems.length > 0) && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
+          {checkError && <p>Le catalogue n’a pas pu être vérifié en entier : {checkError} Compare à la main avant de publier.</p>}
+          {problems.length > 0 && (
+            <>
+              <p className="font-semibold">PDF du catalogue à regarder :</p>
+              <ul className="list-disc pl-5">
+                {problems.map((item) => (
+                  <li key={item.id}>
+                    {item.title} : {item.reason}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
 
       {error && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-stitch-error/20 bg-stitch-error-light p-4 text-sm text-stitch-error">
@@ -92,6 +144,7 @@ export function ContributionsReview({ onPublished }: { onPublished: () => Promis
           <ReviewCard
             key={upload.id}
             upload={upload}
+            checking={checking}
             onDone={async (published) => {
               await refresh();
               if (published) await onPublished();
@@ -103,13 +156,15 @@ export function ContributionsReview({ onPublished }: { onPublished: () => Promis
   );
 }
 
-function ReviewCard({ upload, onDone }: { upload: IntakeUpload; onDone: (published: boolean) => Promise<void> }) {
+function ReviewCard({ upload, checking, onDone }: { upload: IntakeUpload; checking: boolean; onDone: (published: boolean) => Promise<void> }) {
   const [sheet, setSheet] = useState<IntakeSheet>(upload.sheet ?? {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
-  const needsConfirmation = upload.status === 'probable_duplicate' || upload.copyrightFlag || upload.personalDataFlag;
+  const value = upload.sheet?.value;
+  const doubtfulValue = upload.source === 'student' && value !== undefined && value !== 'forte';
+  const needsConfirmation = upload.status === 'probable_duplicate' || upload.copyrightFlag || upload.personalDataFlag || doubtfulValue;
   const reviewable = ['pending_review', 'probable_duplicate', 'ready'].includes(upload.status);
 
   const run = async (action: () => Promise<unknown>, published = false) => {
@@ -127,7 +182,7 @@ function ReviewCard({ upload, onDone }: { upload: IntakeUpload; onDone: (publish
   const publish = () => {
     if (
       needsConfirmation &&
-      !window.confirm('Ce PDF demande une vérification (doublon probable, droits d’auteur ou données personnelles). Publier quand même ?')
+      !window.confirm('Ce PDF demande une vérification (doublon probable, contenu moyen, droits d’auteur ou données personnelles). Publier quand même ?')
     ) {
       return;
     }
@@ -146,6 +201,19 @@ function ReviewCard({ upload, onDone }: { upload: IntakeUpload; onDone: (publish
         </div>
         <IntakeBadge status={upload.status} />
       </div>
+
+      {value && (
+        <p className="mt-3 text-sm text-stitch-on-surface-variant">
+          <span
+            className={`mr-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+              value === 'forte' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
+            }`}
+          >
+            Valeur {value}
+          </span>
+          {upload.sheet?.value_reason}
+        </p>
+      )}
 
       {(upload.copyrightFlag || upload.personalDataFlag) && (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -203,11 +271,11 @@ function ReviewCard({ upload, onDone }: { upload: IntakeUpload; onDone: (publish
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || checking}
               onClick={publish}
               className="rounded-lg bg-stitch-primary px-4 py-2 text-sm font-semibold text-stitch-on-primary hover:opacity-90 disabled:opacity-40"
             >
-              {upload.source === 'student' ? 'Publier (+50 coins)' : 'Publier'}
+              Publier
             </button>
             <button
               type="button"

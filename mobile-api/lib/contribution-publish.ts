@@ -1,11 +1,17 @@
 import crypto from 'node:crypto';
 
+import { DUPLICATE_THRESHOLD, PROBABLE_THRESHOLD, similarity } from './pdf-dedup';
+
 // Publication of an analysed upload into the catalogue (Module 27), with the
-// 10-coin reward of a student contribution, in one transaction on one client.
-// The unique keys decide: documents.file_sha256 (no duplicate in the catalogue)
-// and contribution_rewards.upload_id (one reward per upload).
+// reward of a student contribution, in one transaction on one client.
+// The reward is paid by batch: 50 coins once 5 published PDFs have not been
+// rewarded yet. Each of them then gets its share (10 coins) in
+// contribution_rewards, whose key upload_id makes a second payment impossible.
+// The duplicates are looked up again here: the catalogue may have changed since
+// the analysis, and documents.file_sha256 only catches identical files.
 
 export const CONTRIBUTION_REWARD_COINS = 50; // = CONTRIBUTION_REWARD in pricing.ts (test)
+export const CONTRIBUTION_REWARD_EVERY = 5; // = CONTRIBUTION_REWARD_EVERY in pricing.ts (test)
 
 export class PublishError extends Error {
   status: number;
@@ -25,9 +31,61 @@ export type PublishResult = {
   alreadyPublished: boolean;
   contributorId: string | null;
   title: string;
+  /** Published PDFs waiting for the next reward (0 when it has just been paid). */
+  pending: number;
 };
 
 const str = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+
+// Closest catalogue document by text, whatever its file.
+const closestDocument = async (client: PublishClient, upload: Record<string, any>) => {
+  if (!upload.text_fingerprint && !upload.minhash) return null;
+  const { rows } = await client.query(
+    `select id, title, text_fingerprint, minhash from public.documents
+      where status <> 'archived' and (text_fingerprint = $1 or minhash is not null)`,
+    [upload.text_fingerprint ?? null],
+  );
+  let best: { id: string; title: string; score: number } | null = null;
+  for (const row of rows) {
+    const same = upload.text_fingerprint && row.text_fingerprint === upload.text_fingerprint;
+    const score = same ? 1 : upload.minhash && row.minhash ? similarity(upload.minhash.map(Number), row.minhash.map(Number)) : 0;
+    if (!best || score > best.score) best = { id: String(row.id), title: String(row.title ?? ''), score };
+  }
+  return best;
+};
+
+// Pays the batch when it is complete. The student's row is locked: two PDFs
+// published at the same time cannot both miss, or both pay, the fifth one.
+// "no key": a plain "for update" deadlocks with the documents.contributor_id check.
+const rewardStudent = async (client: PublishClient, userId: string, uploadId: string) => {
+  await client.query('select id from public.app_users where id = $1 for no key update', [userId]);
+  const { rows } = await client.query(
+    `select u.id from public.pdf_uploads u
+      where u.uploader_id = $1 and u.source = 'student' and u.status = 'published'
+        and not exists (select 1 from public.contribution_rewards r where r.upload_id = u.id)
+      order by u.reviewed_at, u.id`,
+    [userId],
+  );
+  if (rows.length < CONTRIBUTION_REWARD_EVERY) return { credited: false, pending: rows.length };
+
+  const batch = rows.slice(0, CONTRIBUTION_REWARD_EVERY).map((row) => row.id);
+  await client.query(
+    `insert into public.contribution_rewards (upload_id, user_id, amount_coins)
+     select id, $2, $3 from unnest($1::uuid[]) as id`,
+    [batch, userId, CONTRIBUTION_REWARD_COINS / CONTRIBUTION_REWARD_EVERY],
+  );
+  await client.query(
+    `insert into public.app_wallets (user_id, balance_coins) values ($1, $2)
+     on conflict (user_id) do update set balance_coins = public.app_wallets.balance_coins + excluded.balance_coins, updated_at = now()`,
+    [userId, CONTRIBUTION_REWARD_COINS],
+  );
+  await client.query(
+    `insert into public.app_wallet_transactions (user_id, type, amount_coins, reference_id, status, note)
+     values ($1, 'contribution_reward', $2, $3, 'success', $4)`,
+    [userId, CONTRIBUTION_REWARD_COINS, `contribution:${uploadId}`, `${CONTRIBUTION_REWARD_EVERY} PDF publiés`],
+  );
+  return { credited: true, pending: rows.length - CONTRIBUTION_REWARD_EVERY };
+};
 
 const formatSize = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`;
 
@@ -45,17 +103,42 @@ export const publishUpload = async (
 
     if (upload.status === 'published') {
       await client.query('commit');
-      return { documentId: upload.document_id, credited: false, alreadyPublished: true, contributorId: null, title };
+      return { documentId: upload.document_id, credited: false, alreadyPublished: true, contributorId: null, title, pending: 0 };
     }
     if (!['ready', 'pending_review', 'probable_duplicate'].includes(upload.status)) {
       throw new PublishError('Cet envoi ne peut pas être publié.', 409);
     }
-    const needsConfirmation = upload.status === 'probable_duplicate' || upload.copyright_flag || upload.personal_data_flag;
-    if (needsConfirmation && !options.force) throw new PublishError('Confirmation explicite requise.', 409);
     if (!upload.storage_url) throw new PublishError("Le fichier de cet envoi n'est pas stocké.", 409);
+    const student = upload.source === 'student';
+
+    const closest = await closestDocument(client, upload);
+    if (closest && closest.score > DUPLICATE_THRESHOLD) {
+      await client.query(
+        `update public.pdf_uploads set status = 'duplicate', reject_reason = 'Ce PDF existe déjà dans le catalogue.',
+                duplicate_of_document = $2, similarity = $3, updated_at = now() where id = $1`,
+        [options.uploadId, closest.id, closest.score],
+      );
+      await client.query('commit');
+      throw new PublishError(`Ce PDF existe déjà dans le catalogue : « ${closest.title} ».`, 409);
+    }
+    if (closest && closest.score >= PROBABLE_THRESHOLD && upload.status !== 'probable_duplicate') {
+      // New since the analysis: the admin has not seen it, even when forcing.
+      await client.query(
+        `update public.pdf_uploads set status = 'probable_duplicate', duplicate_of_document = $2, similarity = $3,
+                updated_at = now() where id = $1`,
+        [options.uploadId, closest.id, closest.score],
+      );
+      await client.query('commit');
+      throw new PublishError(`Ce PDF ressemble à « ${closest.title} ». Comparez les deux avant de publier.`, 409);
+    }
+    const needsConfirmation =
+      upload.status === 'probable_duplicate' ||
+      upload.copyright_flag ||
+      upload.personal_data_flag ||
+      (student && sheet.value !== undefined && sheet.value !== 'forte');
+    if (needsConfirmation && !options.force) throw new PublishError('Confirmation explicite requise.', 409);
 
     const documentId = `pdf_${crypto.randomBytes(9).toString('hex')}`;
-    const student = upload.source === 'student';
     const keywords = Array.isArray(sheet.keywords) ? sheet.keywords.filter((k) => typeof k === 'string').slice(0, 8) : [];
     const kind = str(sheet.kind, 20) || 'autre';
     await client.query('savepoint doc');
@@ -100,37 +183,18 @@ export const publishUpload = async (
       throw new PublishError('Ce PDF existe déjà dans le catalogue.', 409);
     }
 
-    let credited = false;
-    if (student) {
-      const reward = await client.query(
-        `insert into public.contribution_rewards (upload_id, user_id, amount_coins) values ($1, $2, $3)
-         on conflict (upload_id) do nothing returning upload_id`,
-        [options.uploadId, upload.uploader_id, CONTRIBUTION_REWARD_COINS],
-      );
-      if (reward.rows.length > 0) {
-        await client.query(
-          `insert into public.app_wallets (user_id, balance_coins) values ($1, $2)
-           on conflict (user_id) do update set balance_coins = public.app_wallets.balance_coins + excluded.balance_coins, updated_at = now()`,
-          [upload.uploader_id, CONTRIBUTION_REWARD_COINS],
-        );
-        await client.query(
-          `insert into public.app_wallet_transactions (user_id, type, amount_coins, reference_id, status, note)
-           values ($1, 'contribution_reward', $2, $3, 'success', $4)`,
-          [upload.uploader_id, CONTRIBUTION_REWARD_COINS, `contribution:${options.uploadId}`, title.slice(0, 500)],
-        );
-        credited = true;
-      }
-    }
-
     await client.query(
       `update public.pdf_uploads set status = 'published', document_id = $2,
               reviewed_by = $3, reviewed_at = now(), updated_at = now() where id = $1`,
       [options.uploadId, documentId, options.adminAppUserId],
     );
+    const { credited, pending } = student
+      ? await rewardStudent(client, upload.uploader_id, options.uploadId)
+      : { credited: false, pending: 0 };
     await client.query('commit');
-    return { documentId, credited, alreadyPublished: false, contributorId: student ? upload.uploader_id : null, title };
+    return { documentId, credited, alreadyPublished: false, contributorId: student ? upload.uploader_id : null, title, pending };
   } catch (error) {
-    if (!(error instanceof PublishError && error.status === 409 && /existe déjà/.test(error.message))) {
+    if (!(error instanceof PublishError && error.status === 409 && /existe déjà|ressemble à/.test(error.message))) {
       await client.query('rollback').catch(() => undefined);
     }
     throw error;

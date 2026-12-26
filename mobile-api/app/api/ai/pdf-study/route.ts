@@ -4,58 +4,75 @@ import { z } from 'zod';
 import { consumeAiAllowance, refundAiAllowance } from '@/lib/ai-allowance';
 import type { Allowance } from '@/lib/ai-allowance-core';
 import { enforceAiQuota } from '@/lib/ai-quota';
-import { loadCatalogPdfText } from '@/lib/catalog-pdf';
 import { databasePool } from '@/lib/database';
 import { corsPreflight, MobileApiError, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
+import { requireAskedPdf, textOfPdf } from '@/lib/pdf-access';
+import { MAX_COURSE_SCAN_PAGES } from '@/lib/pdf-scan';
+import { withOneUse, type AskedPdf } from '@/lib/pdf-search';
 import {
-  buildStudyMessages,
+  courseParts,
+  findStoredStudy,
   MAX_AVOID,
-  parseStudyOutput,
-  pickCourseText,
+  storeStudy,
+  studyCourse,
   StudyOutputError,
+  type AskStudy,
   type StudyKind,
   type StudyResult,
 } from '@/lib/pdf-study';
+import { loadPdfPages, unreadableMessage } from '@/lib/pdf-text';
 import { openRouterFetch, outputTokensFor, modelRequestOptions, DRAFTING_MODELS } from '@/lib/llm';
 
 export const runtime = 'nodejs';
 export const maxDuration = 120;
 
-const bodySchema = z.object({
-  documentId: z.string().trim().min(1).max(128),
-  kind: z.enum(['summary', 'plan', 'quiz']),
-  // Questions of the quizzes already taken, so the next one asks something else.
-  avoid: z.array(z.string().max(500)).max(MAX_AVOID).optional().default([]),
-});
-
-type DocumentRow = {
-  id: string;
-  title: string;
-  subject: string;
-  level: string;
-  description: string | null;
-  file_path: string | null;
-  ai_summary: string | null;
-  ai_study_plan: unknown;
+const target = {
+  documentId: z.string().trim().min(1).max(128).optional(),
+  courseId: z.string().trim().min(1).max(64).optional(),
 };
+const bodySchema = z
+  .object({
+    ...target,
+    kind: z.enum(['summary', 'plan', 'quiz']),
+    // Questions of the quizzes already taken, so the next one asks something else.
+    avoid: z.array(z.string().max(500)).max(MAX_AVOID).optional().default([]),
+  })
+  .refine((body) => Boolean(body.documentId || body.courseId));
 
-const CANDIDATE_MODELS = DRAFTING_MODELS;
-// Under this, the PDF is a scan or nearly empty: the metadata alone is used if it says enough.
+// Under this, the PDF holds almost nothing to revise.
 const MIN_COURSE_CHARS = 300;
-
 const UNAVAILABLE = "L'IA n'a pas pu préparer ce contenu. Réessaie dans un instant.";
+// The notes of a very long course (500 pages: 70 parts) start with the cheapest model.
+const MANY_PARTS = 12;
+const CHEAP_MODEL = 'google/gemini-2.5-flash-lite';
 
-const storedResult = (kind: StudyKind, row: DocumentRow): StudyResult | null => {
-  if (kind === 'summary' && row.ai_summary?.trim()) return { kind, summary: row.ai_summary.trim() };
-  if (kind === 'plan' && Array.isArray(row.ai_study_plan) && row.ai_study_plan.length > 0) {
-    return { kind, plan: row.ai_study_plan.map(String) };
-  }
-  return null;
+/** Everything the two methods need about a PDF; `problem` when the AI cannot read it. */
+const openCourse = async (userId: string, asked: { documentId?: string; courseId?: string }) => {
+  const pdf = await requireAskedPdf(userId, asked);
+  const text = await textOfPdf(pdf);
+  const problem = unreadableMessage(text);
+  const pages = problem ? [] : (await loadPdfPages(databasePool, text.id)).filter((page) => page.readable);
+  const parts = courseParts(pages).length;
+  return { pdf, text, problem, pages, parts };
 };
 
-const callModel = async (userId: string, messages: { role: string; content: string }[], kind: StudyKind, apiKey: string, avoid: string[]) => {
-  const preferred = process.env.OPENROUTER_MODEL || CANDIDATE_MODELS[0];
-  for (const model of Array.from(new Set([preferred, ...CANDIDATE_MODELS]))) {
+// Older content written on the catalogue sheet. On a long course it was made from a
+// sample of the text only: it stays in the database, but is not served any more.
+const sheetResult = async (pdf: AskedPdf, kind: StudyKind, parts: number): Promise<StudyResult | null> => {
+  if (pdf.kind !== 'catalogue' || parts > 1 || kind === 'quiz') return null;
+  const { rows } = await databasePool.query<{ ai_summary: string | null; ai_study_plan: unknown }>(
+    'select ai_summary, ai_study_plan from public.documents where id = $1',
+    [pdf.id],
+  );
+  const row = rows[0];
+  if (kind === 'summary') return row?.ai_summary?.trim() ? { kind, summary: row.ai_summary.trim() } : null;
+  return Array.isArray(row?.ai_study_plan) && row.ai_study_plan.length ? { kind, plan: row.ai_study_plan.map(String) } : null;
+};
+
+const askModels = (userId: string, apiKey: string): AskStudy => async (messages, { task, parts }, parse) => {
+  const preferred = process.env.OPENROUTER_MODEL || DRAFTING_MODELS[0];
+  const first = task === 'notes' && parts > MANY_PARTS ? [CHEAP_MODEL] : [];
+  for (const model of Array.from(new Set([...first, preferred, ...DRAFTING_MODELS]))) {
     try {
       const response = await openRouterFetch(userId, {
         method: 'POST',
@@ -63,9 +80,15 @@ const callModel = async (userId: string, messages: { role: string; content: stri
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
           'HTTP-Referer': process.env.BETTER_AUTH_URL ?? 'https://api.campus360b.site',
-          'X-OpenRouter-Title': 'Campus 360 Revision',
+          'X-OpenRouter-Title': task === 'notes' ? 'Campus 360 Course Notes' : 'Campus 360 Revision',
         },
-        body: JSON.stringify({ model, messages, temperature: kind === 'quiz' ? 0.8 : 0.3, max_tokens: outputTokensFor(model, 3000), ...modelRequestOptions(model) }),
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: task === 'quiz' ? 0.8 : 0.3,
+          max_tokens: outputTokensFor(model, task === 'notes' ? 1500 : 3000, task === 'notes' ? 'low' : undefined),
+          ...modelRequestOptions(model, task === 'notes' ? 'low' : undefined),
+        }),
         signal: AbortSignal.timeout(60_000),
       });
       if (!response.ok) {
@@ -76,7 +99,7 @@ const callModel = async (userId: string, messages: { role: string; content: stri
       const content = payload.choices?.[0]?.message?.content;
       if (!content) continue;
       // An unusable answer moves on to the next model instead of failing.
-      return parseStudyOutput(kind, content, avoid);
+      return parse(content);
     } catch (error) {
       console.warn(`[ai/pdf-study] Model ${model} failed:`, error instanceof StudyOutputError ? error.message : error);
     }
@@ -88,6 +111,40 @@ export async function OPTIONS(request: NextRequest) {
   return corsPreflight(request);
 }
 
+/** What is already written for this PDF, and whether the AI can read it. Free, no AI call. */
+export async function GET(request: NextRequest) {
+  try {
+    const access = await requireMobileUser(request);
+    if (access.response || !access.user) return withCors(access.response!, request);
+    const params = request.nextUrl.searchParams;
+    const asked = z.object(target).parse({ documentId: params.get('documentId') ?? undefined, courseId: params.get('courseId') ?? undefined });
+    const { pdf, text, problem, parts } = await openCourse(access.user.id, asked);
+    const read = async (kind: 'summary' | 'plan') => (await findStoredStudy(databasePool, text.id, kind)) ?? (await sheetResult(pdf, kind, parts));
+    const [summary, plan] = await Promise.all([read('summary'), read('plan')]);
+    const canScanWithPass =
+      pdf.kind === 'course' && text.status === 'scan' && text.pageCount > 0 && text.pageCount <= MAX_COURSE_SCAN_PAGES;
+    const problemMessage =
+      pdf.kind === 'course' && text.status === 'scan' && text.pageCount > MAX_COURSE_SCAN_PAGES
+        ? `Ce scan compte ${text.pageCount} pages : la lecture complète par l'IA est limitée à ${MAX_COURSE_SCAN_PAGES} pages. Entoure une partie de la page pour poser ta question dessus.`
+        : (problem?.message ?? null);
+    return withCors(
+      NextResponse.json({
+        summary: summary?.kind === 'summary' ? summary.summary : null,
+        plan: plan?.kind === 'plan' ? plan.plan : null,
+        pageCount: text.pageCount,
+        long: parts > 1,
+        state: text.status,
+        problem: problemMessage,
+        canScanWithPass,
+        maxScanPages: MAX_COURSE_SCAN_PAGES,
+      }),
+      request,
+    );
+  } catch (error) {
+    return mobileErrorResponse(error, request);
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const access = await requireMobileUser(request);
@@ -96,21 +153,18 @@ export async function POST(request: NextRequest) {
 
     const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) throw new MobileApiError('Demande invalide.', 400);
-    const { documentId, kind, avoid } = parsed.data;
+    const { documentId, courseId, kind, avoid } = parsed.data;
+    const { pdf, text, problem, pages, parts } = await openCourse(userId, { documentId, courseId });
 
-    const { rows } = await databasePool.query<DocumentRow>(
-      `select id, title, subject, level, description, file_path, ai_summary, ai_study_plan
-       from public.documents
-       where id::text = $1 and coalesce(status, 'published') <> 'archived'
-       limit 1`,
-      [documentId],
-    );
-    const document = rows[0];
-    if (!document) throw new MobileApiError('Document non trouve.', 404);
-
-    // A summary or a plan already written for this PDF is shared with every reader, free.
-    const stored = storedResult(kind, document);
+    // Content already written for this PDF is free, and shared for the catalogue.
+    const stored = (await findStoredStudy(databasePool, text.id, kind, avoid)) ?? (await sheetResult(pdf, kind, parts));
     if (stored) return withCors(NextResponse.json({ ...stored, stored: true }), request);
+    if (problem) {
+      return withCors(NextResponse.json({ error: problem.message, code: `PDF_${text.status.toUpperCase()}` }, { status: problem.status }), request);
+    }
+    if (pages.reduce((sum, page) => sum + page.text.length, 0) < MIN_COURSE_CHARS) {
+      throw new MobileApiError("Ce PDF contient trop peu de texte : l'IA ne peut pas en tirer ce contenu.", 422);
+    }
 
     await enforceAiQuota(request, { userId, route: 'ai-pdf-study' });
     const apiKey = process.env.OPENROUTER_API_KEY;
@@ -118,58 +172,46 @@ export async function POST(request: NextRequest) {
       return withCors(NextResponse.json({ error: "L'assistant est indisponible pour le moment." }, { status: 503 }), request);
     }
 
-    const allowance: Allowance = await consumeAiAllowance(userId);
-    try {
-      const pages = document.file_path ? await loadCatalogPdfText(document.id, document.file_path) : [];
-      let courseText = pickCourseText(pages);
-      if (courseText.length < MIN_COURSE_CHARS) {
-        const description = document.description?.trim() ?? '';
-        if (description.length < 120) {
-          throw new MobileApiError(
-            "Ce PDF ne contient pas de texte lisible (document scanné) : l'IA ne peut pas en tirer ce contenu.",
-            422,
-          );
-        }
-        courseText = `${courseText}\n${description}`.trim();
-      }
-
-      const result = await callModel(
-        userId,
-        buildStudyMessages(
+    // The student only pays for content they received, once, however long the course is.
+    const uses = {
+      consume: () => consumeAiAllowance(userId),
+      refund: (allowance: Allowance) => refundAiAllowance(userId, allowance),
+    };
+    return await withOneUse(uses, async (allowance) => {
+      const run = await studyCourse(
+        { db: databasePool, ask: askModels(userId, apiKey) },
+        {
+          textId: text.id,
+          pages,
           kind,
-          { title: document.title, subject: document.subject, level: document.level, description: document.description ?? '' },
-          courseText,
+          document: { title: pdf.title, subject: pdf.subject, level: pdf.level, description: pdf.description },
           avoid,
-        ),
-        kind,
-        apiKey,
-        avoid,
-      );
-      if (!result) throw new MobileApiError(UNAVAILABLE, 503);
-
-      // Kept for the next readers; never overwrites what the admin wrote meanwhile.
-      if (result.kind === 'summary') {
+        },
+      ).catch((error) => {
+        throw error instanceof StudyOutputError ? new MobileApiError(UNAVAILABLE, 503) : error;
+      });
+      if (run.status === 'partial') {
+        // Not finished: nothing is counted, and the app asks again to go on.
+        await uses.refund(allowance);
+        return withCors(NextResponse.json({ progress: { done: run.done, total: run.total } }, { status: 202 }), request);
+      }
+      const { result } = run;
+      await storeStudy(databasePool, text.id, result);
+      // The sheet of a short catalogue PDF shows it too; never overwrites what the admin wrote meanwhile.
+      if (pdf.kind === 'catalogue' && parts === 1 && result.kind === 'summary') {
         await databasePool.query(
           `update public.documents set ai_summary = $2, updated_at = now() where id::text = $1 and coalesce(ai_summary, '') = ''`,
-          [document.id, result.summary],
+          [pdf.id, result.summary],
         );
-      } else if (result.kind === 'plan') {
+      } else if (pdf.kind === 'catalogue' && parts === 1 && result.kind === 'plan') {
         await databasePool.query(
           `update public.documents set ai_study_plan = $2::jsonb, updated_at = now()
            where id::text = $1 and jsonb_array_length(coalesce(ai_study_plan, '[]'::jsonb)) = 0`,
-          [document.id, JSON.stringify(result.plan)],
+          [pdf.id, JSON.stringify(result.plan)],
         );
       }
-
-      return withCors(
-        NextResponse.json({ ...result, freeActionsLeft: allowance.remaining, passActive: allowance.pass }),
-        request,
-      );
-    } catch (error) {
-      // The student only pays for content they received.
-      await refundAiAllowance(userId, allowance);
-      throw error;
-    }
+      return withCors(NextResponse.json({ ...result, freeActionsLeft: allowance.remaining, passActive: allowance.pass }), request);
+    });
   } catch (error) {
     return mobileErrorResponse(error, request);
   }

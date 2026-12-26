@@ -103,5 +103,5 @@ export const SOURCES_GROUNDING_RULES = [
   "- Les documents de l'étudiant décrivent son vécu : reprends ses faits fidèlement (dates, tâches, outils, chiffres), reformulés en prose académique.",
   "- Les références servent d'appui : définitions, cadre, méthode, structure. Cite-les en fin de phrase sous la forme [Source n] quand tu t'en inspires.",
   "- Si les extraits se contredisent, suis les documents de l'étudiant pour les faits et signale l'écart « à vérifier ».",
-  "- Aucun fait absent des extraits et de la discussion : laisse un crochet [à compléter] à la place.",
+  "- Aucun fait absent des extraits et de la discussion : laisse un crochet [À COMPLÉTER : ce qui manque] à la place.",
 ].join('\n');

@@ -75,6 +75,12 @@ export const findAiTics = (text: string): AiTic[] => {
 
 export type WritingVoice = 'je' | 'nous';
 
+/** A thesis says « nous », everything else « je ». The only place that decides it. */
+export const voiceFor = (documentType: string | null | undefined): WritingVoice => (documentType === 'memoire' ? 'nous' : 'je');
+
+/** The one shape of a gap: found by findTodoMarkers and listed in « À compléter ». */
+export const missingInfo = (label: string): string => `[À COMPLÉTER : ${label}]`;
+
 // Placeholder rule: anything the student has not provided is left for them to fill.
 export const MISSING_INFO_RULE =
   "N'invente jamais un fait, un chiffre, une date, un nom de personne ou d'entreprise, une citation ou une référence. " +
@@ -152,11 +158,14 @@ export const polishAiTics = async (
 };
 
 // Models often open with the section title although the document prints it
-// already: drop a leading heading (or bold line) that repeats it.
+// already: drop a leading heading (or bold line) that repeats it, or the only <h1>
+// when it comes after an introduction (the headings below move up a level).
 export const stripRepeatedTitle = (html: string, sectionTitle: string): string => {
   const key = (text: string) => fold(text).replace(/^chapitre [0-9ivxlc]+ /, '');
   const target = key(sectionTitle);
   if (!target) return html;
+  const h1 = html.match(/<h1[\s>][\s\S]*?<\/h1>\s*/gi) ?? [];
+  if (h1.length === 1 && key(h1[0].replace(/<[^>]+>/g, '')) === target) return html.replace(h1[0], '');
   return html.replace(
     /^\s*(?:<(h[1-6])[^>]*>([\s\S]*?)<\/\1>|<p[^>]*>\s*<(strong|b)>([\s\S]*?)<\/\3>\s*<\/p>)\s*/i,
     (match, _h: string, headingText: string | undefined, _s: string, boldText: string | undefined) =>

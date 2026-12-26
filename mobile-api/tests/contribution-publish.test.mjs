@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 
-import { loadTs } from './helpers/load-ts.mjs';
+import { loadTsWithPackages } from './helpers/load-ts.mjs';
 
-const { publishUpload, rejectUpload, CONTRIBUTION_REWARD_COINS } = await loadTs('lib/contribution-publish.ts');
+const { publishUpload, rejectUpload, CONTRIBUTION_REWARD_COINS } = await loadTsWithPackages('lib/contribution-publish.ts', ['lib/pdf-dedup.ts']);
 
 const baseUpload = {
   id: 'u1',
@@ -25,7 +25,7 @@ const baseUpload = {
 };
 
 // Fake pg client: keeps every query, answers the ones publishUpload relies on.
-const fakeClient = ({ upload = baseUpload, rewardInserted = true, documentError = null } = {}) => {
+const fakeClient = ({ upload = baseUpload, unpaid = 5, documentError = null, catalogue = [] } = {}) => {
   const queries = [];
   return {
     queries,
@@ -33,7 +33,9 @@ const fakeClient = ({ upload = baseUpload, rewardInserted = true, documentError 
       queries.push({ sql, params });
       if (sql.includes('from public.pdf_uploads where id = $1 for update')) return { rows: upload ? [upload] : [] };
       if (sql.includes('insert into public.documents') && documentError) throw documentError;
-      if (sql.includes('insert into public.contribution_rewards')) return { rows: rewardInserted ? [{ upload_id: 'u1' }] : [] };
+      if (sql.includes('insert into public.contribution_rewards')) return { rows: [] };
+      if (sql.includes('from public.pdf_uploads u')) return { rows: Array.from({ length: unpaid }, (_, i) => ({ id: `u${i + 1}` })) };
+      if (sql.includes('select id, title, text_fingerprint, minhash from public.documents')) return { rows: catalogue };
       if (sql.includes("set status = 'rejected'")) return { rows: [{ id: 'u1' }] };
       return { rows: [] };
     },
@@ -41,7 +43,7 @@ const fakeClient = ({ upload = baseUpload, rewardInserted = true, documentError 
 };
 const count = (client, fragment) => client.queries.filter((q) => q.sql.includes(fragment)).length;
 
-test('contribution étudiante publiée → un document et un crédit de 10 coins', async () => {
+test('5ᵉ PDF publié → un document et un seul crédit de 50 coins pour le lot', async () => {
   const client = fakeClient();
   const result = await publishUpload(client, { uploadId: 'u1', adminAppUserId: 'admin-1' });
   assert.equal(result.credited, true);
@@ -49,14 +51,44 @@ test('contribution étudiante publiée → un document et un crédit de 10 coins
   const tx = client.queries.find((q) => q.sql.includes('insert into public.app_wallet_transactions'));
   assert.deepEqual(tx.params.slice(0, 3), ['student-1', CONTRIBUTION_REWARD_COINS, 'contribution:u1']);
   assert.match(tx.sql, /'contribution_reward'/);
+  const share = client.queries.find((q) => q.sql.includes('insert into public.contribution_rewards'));
+  assert.deepEqual([share.params[0].length, share.params[2], result.pending], [5, 10, 0]);
   assert.equal(client.queries.at(-1).sql, 'commit');
 });
 
-test('récompense déjà enregistrée (on conflict) → aucun crédit', async () => {
-  const client = fakeClient({ rewardInserted: false });
+test('moins de 5 PDF publiés → publié, aucun crédit, compteur renvoyé', async () => {
+  const client = fakeClient({ unpaid: 4 });
   const result = await publishUpload(client, { uploadId: 'u1', adminAppUserId: 'admin-1' });
-  assert.equal(result.credited, false);
-  assert.equal(count(client, 'app_wallets'), 0);
+  assert.deepEqual([result.credited, result.pending], [false, 4]);
+  assert.equal(count(client, 'insert into public.documents'), 1);
+  assert.equal(count(client, 'app_wallets') + count(client, 'insert into public.contribution_rewards'), 0);
+});
+
+test('même texte au catalogue, autre fichier → 409 et doublon, même en forçant', async () => {
+  const client = fakeClient({ catalogue: [{ id: 'pdf_x', title: 'Déjà là', text_fingerprint: 'fp', minhash: null }] });
+  await assert.rejects(publishUpload(client, { uploadId: 'u1', adminAppUserId: 'a', force: true }), /Déjà là/);
+  assert.equal(count(client, "set status = 'duplicate'"), 1);
+  assert.equal(count(client, 'insert into'), 0);
+});
+
+test('PDF ressemblant arrivé au catalogue depuis l’analyse → à comparer avant de publier', async () => {
+  const minhash = Array.from({ length: 10 }, (_, i) => i);
+  const close = [...minhash.slice(0, 8), 98, 99];
+  const upload = { ...baseUpload, minhash };
+  const catalogue = [{ id: 'pdf_y', title: 'Voisin', text_fingerprint: 'autre', minhash: close }];
+  const client = fakeClient({ upload, catalogue });
+  await assert.rejects(publishUpload(client, { uploadId: 'u1', adminAppUserId: 'a', force: true }), /ressemble à « Voisin »/);
+  assert.equal(count(client, "set status = 'probable_duplicate'"), 1);
+  // Once seen by the admin, the confirmation is enough.
+  const seen = fakeClient({ upload: { ...upload, status: 'probable_duplicate' }, catalogue });
+  assert.equal((await publishUpload(seen, { uploadId: 'u1', adminAppUserId: 'a', force: true })).alreadyPublished, false);
+});
+
+test('contenu moyen : confirmation obligatoire ; contenu fort : publié directement', async () => {
+  const withValue = (value) => fakeClient({ upload: { ...baseUpload, ai_sheet: { ...baseUpload.ai_sheet, value } } });
+  await assert.rejects(publishUpload(withValue('moyenne'), { uploadId: 'u1', adminAppUserId: 'a' }), /Confirmation explicite/);
+  await publishUpload(withValue('moyenne'), { uploadId: 'u1', adminAppUserId: 'a', force: true });
+  await publishUpload(withValue('forte'), { uploadId: 'u1', adminAppUserId: 'a' });
 });
 
 test('envoi déjà publié → réponse idempotente, rien de réécrit', async () => {

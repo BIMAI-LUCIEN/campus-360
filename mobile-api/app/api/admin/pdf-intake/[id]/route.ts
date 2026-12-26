@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 
 import { requireAdminService } from '@/lib/admin-service';
-import { PublishError, publishUpload, rejectUpload } from '@/lib/contribution-publish';
+import { readPublishedPdf } from '@/lib/catalog-pdf';
+import { CONTRIBUTION_REWARD_COINS, CONTRIBUTION_REWARD_EVERY, PublishError, publishUpload, rejectUpload } from '@/lib/contribution-publish';
 import { getUpload, reanalyzeUpload, updateUploadSheet } from '@/lib/contributions-db';
 import { EDITABLE_STATUSES, isUuid, sanitizeSheetPatch } from '@/lib/contributions-rules';
 import { databasePool } from '@/lib/database';
@@ -50,11 +51,17 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         return NextResponse.json({ upload: await getUpload(id, true) });
       }
       const result = await publishUpload(client, { uploadId: id, adminAppUserId: adminId, force: body.action === 'publish' && body.force });
-      if (result.credited && result.contributorId) {
+      // The AI reads its text now, so the first student does not wait. Never blocks the publication.
+      void readPublishedPdf(result.documentId);
+      if (result.contributorId) {
         // D27.5 : best effort, never blocks the publication.
         void sendPushToUser(result.contributorId, {
-          title: '🏆 PDF validé : +50 coins dans ta poche !',
-          body: `« ${result.title} » est en ligne. Tu viens officiellement de sauver la révision d’un camarade !`,
+          title: result.credited
+            ? `🏆 ${CONTRIBUTION_REWARD_EVERY} PDF publiés : +${CONTRIBUTION_REWARD_COINS} coins dans ta poche !`
+            : `✅ PDF publié : ${result.pending} sur ${CONTRIBUTION_REWARD_EVERY}`,
+          body: result.credited
+            ? `« ${result.title} » est en ligne. Tu viens officiellement de sauver la révision d’un camarade !`
+            : `« ${result.title} » est en ligne. Encore ${CONTRIBUTION_REWARD_EVERY - result.pending} pour gagner ${CONTRIBUTION_REWARD_COINS} coins.`,
           data: { type: 'contribution_published', uploadId: id },
         });
       }

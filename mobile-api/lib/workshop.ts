@@ -4,6 +4,7 @@ import { databasePool } from './database';
 import type { LlmMessage } from './llm';
 import { MobileApiError } from './mobile-access';
 import { EXTERNAL_CV_PRICE, REPORT_PRICE, THESIS_CHAPTER_PRICE, THESIS_FLAT_PRICE } from './pricing';
+import { HTML_FORMAT_RULE, studentVoiceRules, voiceFor } from './writing-rules';
 import { chargeWorkshopOn, refundWorkshopOn, WorkshopFirstPartUsedError, WorkshopFundsError, type WorkshopClient } from './workshop-charge-core';
 
 // AI writing workshop (Ressources > Atelier IA / "Utiliser ce plan"): the plan
@@ -38,6 +39,8 @@ export const workshopRequestSchema = z
     topic: text(300).min(3),
     field: text(200).optional(),
     notes: text(3000).optional(),
+    // The chapter goes into this section of a real document (module 43).
+    documentId: z.string().uuid().optional(),
     outline: z.array(text(200)).max(30).optional(),
     // One id per tap: retrying the same generation is never charged twice.
     generationId: text(200).min(8),
@@ -90,8 +93,8 @@ export const buildWorkshopMessages = (input: WorkshopRequest): LlmMessage[] => {
       content:
         "Tu es un encadrant académique au Cameroun. Tu rédiges en français clair, sans jargon creux. " +
         "Tu n'inventes ni chiffre, ni entreprise, ni nom de personne : là où une information précise manque, " +
-        'écris un repère entre crochets comme [Nom de l’entreprise] pour que l’étudiant le complète. ' +
-        'Réponds en Markdown (titres #, ##, listes -), sans préambule.',
+        'écris un repère entre crochets comme [À COMPLÉTER : nom de l’entreprise] pour que l’étudiant le complète. ' +
+        (input.documentId ? `${studentVoiceRules(voiceFor('memoire'))}\n${HTML_FORMAT_RULE}` : 'Réponds en Markdown (titres #, ##, listes -), sans préambule.'),
     },
     {
       role: 'user',

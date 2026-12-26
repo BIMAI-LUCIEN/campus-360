@@ -86,7 +86,9 @@ export const FREE_AI_USES_PER_DAY = 5;
 // Free coins. All of them but the contribution reward only pay for applications.
 export const LAUNCH_SIGNUP_BONUS = 1000;
 export const SIGNUP_BONUS = 300;
+// PDF contributions: 50 coins each time 5 of the student's PDFs have been published.
 export const CONTRIBUTION_REWARD = 50;
+export const CONTRIBUTION_REWARD_EVERY = 5;
 // Once a day each (Douala day): opening the app, and sharing it.
 export const DAILY_LOGIN_REWARD = 50;
 export const DAILY_SHARE_REWARD = 50;

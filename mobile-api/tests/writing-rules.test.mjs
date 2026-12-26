@@ -84,4 +84,8 @@ test('stripRepeatedTitle retire le titre de section répété en tête, et seule
   assert.equal(stripRepeatedTitle('<p><strong>Organisation du service</strong></p><p>x</p>', 'Chapitre 2 : Organisation du service'), '<p>x</p>');
   assert.equal(stripRepeatedTitle('<h1>Historique</h1><p>x</p>', 'Chapitre 1 : Présentation'), '<h1>Historique</h1><p>x</p>');
   assert.equal(stripRepeatedTitle('<p>Remerciements à tous.</p>', 'Remerciements'), '<p>Remerciements à tous.</p>');
+  // After an introduction: only when it is the single h1, so no h2 loses its parent.
+  assert.equal(stripRepeatedTitle("<p>Intro.</p><h1>Présentation de l'entreprise</h1><h2>Lieu</h2>", 'Chapitre 1 : Présentation de l’entreprise'), '<p>Intro.</p><h2>Lieu</h2>');
+  const two = '<p>Intro.</p><h1>Présentation</h1><h2>Lieu</h2><h1>Bilan</h1>';
+  assert.equal(stripRepeatedTitle(two, 'Chapitre 1 : Présentation'), two);
 });

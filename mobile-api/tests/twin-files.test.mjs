@@ -8,6 +8,7 @@ import test from 'node:test';
 const PAIRS = [
   ['lib/document-render.ts', '../src/features/documents/documentRender.ts'],
   ['lib/document-cover.ts', '../src/features/documents/documentCover.ts'],
+  ['lib/source-citations.ts', '../src/features/documents/sourceCitations.ts'],
   ['lib/document-numbering.ts', '../src/features/documents/documentNumbering.ts'],
 ];
 
@@ -26,6 +27,19 @@ for (const [server, client] of PAIRS) {
     assert.equal(copy, read(server), 'modifier les deux fichiers ensemble');
   });
 }
+
+const VIEWER_COPIES = [
+  '../public/pdf-viewer.html',
+  '../recruiter-web/public/pdf-viewer.html',
+  '../landing-site/public/pdf-viewer.html',
+];
+
+test('les 4 copies de pdf-viewer.html sont identiques', () => {
+  const reference = read('public/pdf-viewer.html');
+  for (const copyPath of VIEWER_COPIES) {
+    assert.equal(read(copyPath), reference, `${copyPath} diffère de mobile-api/public/pdf-viewer.html`);
+  }
+});
 
 test('l’éditeur, l’aperçu et la garde par blocs ne contiennent aucune couleur écrite en dur', () => {
   for (const file of ['../src/features/documents/editorTemplate.ts', '../src/features/documents/documentCover.ts']) {

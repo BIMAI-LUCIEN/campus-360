@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 
-import { loadTs } from './helpers/load-ts.mjs';
+import { loadTs, loadTsWithPackages } from './helpers/load-ts.mjs';
+import { A, B, addCatalogPdf, addCourse, openFullDb, skip } from './helpers/pglite.mjs';
 
 const { buildGroundedContext, buildSourcesContext, markCited, PERSONAL_HEADING, REFERENCE_HEADING } =
   await loadTs('lib/source-grounding.ts');
@@ -68,4 +70,56 @@ test('markCited garde le rôle et place les sources citées en tête', () => {
   assert.equal(marked[0].label, 2);
   assert.equal(marked[0].cited, true);
   assert.equal(marked[0].role, 'reference');
+});
+
+test('un PDF du catalogue ou de Mes cours comme source d’un document', { skip }, async (t) => {
+  const { addPdfSource } = await loadTsWithPackages('lib/pdf-source.ts', ['lib/chunking.ts', 'lib/pdf-text.ts', 'lib/source-extraction.ts']);
+  const { findAskedPdf } = await loadTsWithPackages('lib/pdf-search.ts', ['lib/pdf-text.ts', 'lib/source-extraction.ts']);
+  const db = await openFullDb(fs);
+  const documentId = (await db.query(`insert into public.app_documents (user_id, title) values ($1, 'Rapport') returning id`, [A])).rows[0].id;
+  const target = { documentId, userId: A };
+  // Text already stored: three pages, the second one unreadable.
+  const store = async (column, id, path) => {
+    const textId = (await db.query(`insert into public.app_pdf_texts (${column}, source_path, status, page_count, pages_read) values ($1, $2, 'ready', 3, 2) returning id`, [id, path])).rows[0].id;
+    await db.query(`insert into public.app_pdf_text_pages (text_id, page, content, status) values
+      ($1, 1, 'Introduction au réseau.', 'readable'), ($1, 2, '', 'unreadable'), ($1, 3, 'La topologie en étoile relie chaque poste au commutateur.', 'readable')`, [textId]);
+    return { id: textId, status: 'ready', method: 'text', pageCount: 3, pagesRead: 2, error: null };
+  };
+  const rowsOf = async (table) => Number((await db.query(`select count(*) as n from public.${table} where document_id = $1`, [documentId])).rows[0].n);
+
+  await addCatalogPdf(db, 'pdf_reseau', 'https://x/reseau.pdf', 'Réseaux L2');
+  const catalogue = await findAskedPdf(db, A, { documentId: 'pdf_reseau' });
+  const catalogueText = await store('document_id', 'pdf_reseau', 'https://x/reseau.pdf');
+
+  await t.test('source du catalogue : référence, citée avec sa page', async () => {
+    const { file, created } = await addPdfSource(db, target, catalogue, catalogueText);
+    assert.deepEqual([created, file.origin, file.source_role, file.status, file.title, file.page_count], [true, 'catalogue', 'reference', 'ready', 'Réseaux L2', 3]);
+    const { rows } = await db.query(
+      `select c.id as chunk_id, c.file_id, c.page, c.position, c.content, 1 as rank, f.title, f.mime, f.source_url
+         from public.app_document_chunks c join public.app_document_files f on f.id = c.file_id
+        where c.document_id = $1 and c.tsv @@ to_tsquery('french', 'topologie')`, [documentId]);
+    const grounded = buildGroundedContext({ personalIds: [], personalChunks: [], referenceIds: [file.id], referenceChunks: rows });
+    assert.match(grounded.context, /\[Source 1, p\.3\] « Réseaux L2 »/);
+  });
+
+  await t.test('second ajout, même en même temps → aucune nouvelle ligne', async () => {
+    const before = [await rowsOf('app_document_files'), await rowsOf('app_document_chunks')];
+    const again = await Promise.all([addPdfSource(db, target, catalogue, catalogueText), addPdfSource(db, target, catalogue, catalogueText)]);
+    assert.deepEqual(again.map((r) => r.created), [false, false]);
+    assert.deepEqual([await rowsOf('app_document_files'), await rowsOf('app_document_chunks')], before);
+  });
+
+  await t.test('cours privé : son étudiant l’ajoute, un autre compte ne le trouve pas', async () => {
+    const id = await addCourse(db, A, 'sha-a', 'Mon cours');
+    const course = await findAskedPdf(db, A, { courseId: id });
+    const text = await store('course_id', id, course.sourcePath);
+    assert.equal((await addPdfSource(db, target, course, text)).file.origin, 'course');
+    assert.equal(await findAskedPdf(db, B, { courseId: id }), null);
+  });
+
+  await t.test('document d’un autre compte → rien d’ajouté', async () => {
+    const before = await rowsOf('app_document_files');
+    assert.equal(await addPdfSource(db, { documentId, userId: B }, catalogue, catalogueText), null);
+    assert.equal(await rowsOf('app_document_files'), before);
+  });
 });

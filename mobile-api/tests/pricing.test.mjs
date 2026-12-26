@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 
-import { loadTs } from './helpers/load-ts.mjs';
+import { loadTs, loadTsWithPackages } from './helpers/load-ts.mjs';
 
 const p = await loadTs('lib/pricing.ts');
-const { CONTRIBUTION_REWARD_COINS } = await loadTs('lib/contribution-publish.ts');
+const { CONTRIBUTION_REWARD_COINS, CONTRIBUTION_REWARD_EVERY } = await loadTsWithPackages('lib/contribution-publish.ts', ['lib/pdf-dedup.ts']);
 const { MONTHLY_CAP } = await loadTs('lib/bonus-core.ts');
 
 test('grille v2 : packs et pass (contexte.md §19)', () => {
@@ -34,4 +36,11 @@ test('grille v2 : rédaction, IA et coins gratuits', () => {
 test('récompense de contribution alignée sur la grille', () => {
   assert.equal(CONTRIBUTION_REWARD_COINS, p.CONTRIBUTION_REWARD);
   assert.equal(CONTRIBUTION_REWARD_COINS, 50);
+  assert.equal(CONTRIBUTION_REWARD_EVERY, p.CONTRIBUTION_REWARD_EVERY);
+  assert.equal(CONTRIBUTION_REWARD_EVERY, 5);
+  // Each PDF of the batch gets a whole number of coins in contribution_rewards.
+  assert.ok(Number.isInteger(CONTRIBUTION_REWARD_COINS / CONTRIBUTION_REWARD_EVERY));
+  const app = fs.readFileSync(path.resolve('../src/features/pdf/contributionsApi.ts'), 'utf8');
+  assert.match(app, new RegExp(`REWARD_COINS = ${CONTRIBUTION_REWARD_COINS};`));
+  assert.match(app, new RegExp(`REWARD_EVERY = ${CONTRIBUTION_REWARD_EVERY};`));
 });

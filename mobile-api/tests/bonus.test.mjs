@@ -65,7 +65,12 @@ const MEMOIR = ['Page de garde', 'Résumé', 'Introduction générale', 'Chapitr
 
 test('première partie : jusqu’au chapitre 1 inclus, jamais la suite', () => {
   const titles = (list) => list.map((s) => s.title);
-  assert.deepEqual(titles(sectionsToWrite(MEMOIR.map((t) => section(t)), 'first_part')), MEMOIR.slice(0, 4));
+  assert.deepEqual(titles(sectionsToWrite(MEMOIR.map((t) => section(t)), 'first_part')), ['Page de garde', 'Introduction générale', 'Chapitre 1 : Contexte'], 'le résumé s’écrit à la fin');
+  assert.deepEqual(titles(sectionsToWrite(['Page de garde', 'Présentation de l’entreprise', 'Missions'].map((t) => section(t)), 'first_part')), ['Page de garde', 'Présentation de l’entreprise']);
+  // Chapter 2 moved to the front, or renamed: still paid.
+  const [cover, , intro, ch1, ch2] = MEMOIR.map((t) => section(t));
+  assert.deepEqual(titles(sectionsToWrite([cover, ch2, intro, ch1], 'first_part')), ['Page de garde', 'Introduction générale', 'Chapitre 1 : Contexte']);
+  assert.deepEqual(titles(sectionsToWrite([cover, { ...section('Contexte'), later_part: true }, intro, ch1], 'first_part')), ['Page de garde', 'Introduction générale', 'Chapitre 1 : Contexte']);
   assert.deepEqual(titles(sectionsToWrite(['Page de garde', 'Introduction', 'Développement'].map((t) => section(t)), 'first_part')), ['Page de garde', 'Introduction']);
 });
 

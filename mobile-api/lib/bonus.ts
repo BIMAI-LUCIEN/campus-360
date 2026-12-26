@@ -94,11 +94,12 @@ export const creditShareVisit = async (input: { code: string; visitor: string; i
 export const fullWritingPrice = (documentType: string): number =>
   documentType === 'memoire' ? THESIS_FLAT_PRICE : REPORT_PRICE;
 
-export const payForWriting = (userId: string, documentId: string, documentType: string, scope: WriteScope) =>
+export const payForWriting = (userId: string, documentId: string, documentType: string, scope: WriteScope, retry = false) =>
   inTransaction((client) =>
     payForWritingOn(client, userId, {
       documentId,
       scope,
+      retry,
       price: fullWritingPrice(documentType),
       isReport: documentType === 'stage',
     }),

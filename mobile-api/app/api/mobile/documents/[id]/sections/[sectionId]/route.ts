@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { corsPreflight, requireMobileUser, mobileErrorResponse, withCors } from '@/lib/mobile-access';
-import { getDocumentById, updateDocumentSection, deleteDocumentSection } from '@/lib/documents-db';
+import { getDocumentById, updateDocumentSection, deleteDocumentSection, replaceSectionText } from '@/lib/documents-db';
+import { VERSION_REASONS } from '@/lib/section-versions-core';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 
 export const runtime = 'nodejs';
@@ -16,6 +17,8 @@ const updateSectionSchema = z.object({
   content_html: z.string().optional(),
   content_json: z.any().optional(),
   sort_order: z.number().int().optional(),
+  // Set when the text is replaced (AI, restore): the previous one is kept.
+  snapshot: z.enum(VERSION_REASONS).optional(),
 });
 
 type RouteContext = { params: Promise<{ id: string; sectionId: string }> };
@@ -38,12 +41,17 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       return withCors(NextResponse.json({ error: 'Données invalides.' }, { status: 400 }), request);
     }
 
-    const payload = { ...parsed.data };
+    const { snapshot, ...payload } = parsed.data;
     if (typeof payload.content_html === 'string') {
       payload.content_html = sanitizeHtml(payload.content_html);
     }
 
-    const section = await updateDocumentSection(documentId, sectionId, payload);
+    const { content_html: html, ...rest } = payload;
+    const section =
+      snapshot && typeof html === 'string'
+        ? await replaceSectionText(documentId, sectionId, html, snapshot)
+        : await updateDocumentSection(documentId, sectionId, payload);
+    if (snapshot && Object.keys(rest).length > 0) await updateDocumentSection(documentId, sectionId, rest);
     return withCors(NextResponse.json({ section }), request);
   } catch (error) {
     return withCors(mobileErrorResponse(error, request), request);

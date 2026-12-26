@@ -1,5 +1,5 @@
 import { authorLine, coverCss, coverDataFrom, coverHtml, escapeHtml, MARGINS_CM, showsHeaderBand, styleToCss, toRoman } from './document-render';
-import { numberDocument, type CaptionEntry, type NumberedDocument, type TocEntry } from './document-numbering';
+import { numberDocument, tocEntriesFor, type CaptionEntry, type NumberedDocument, type TocEntry } from './document-numbering';
 import type { DocumentStyle, HeaderFooterSlot } from './document-style';
 import { findMarkerPages, stampPdf, type PageStamp } from './pdf-pagination';
 import { renderHtmlToPdf } from './pdf-render';
@@ -74,10 +74,6 @@ export const buildPdfHtml = (
   const cover = coverDataFrom(input.document.cover_data, input.document, style);
   const logos = { school: dataUri(input.logos?.school), company: dataUri(input.logos?.company), department: dataUri(input.logos?.department) };
   const mk = (marker: string) => (options.markers && marker ? `<span class="mk">${marker}</span>` : '');
-  const tocEntries = numbered.toc.filter((e) => {
-    const owner = numbered.sections.find((s) => s.sectionMarker === e.marker);
-    return !owner || owner.kind !== 'toc';
-  });
 
   const body = numbered.sections
     .map((section) => {
@@ -85,7 +81,7 @@ export const buildPdfHtml = (
         return `<section class="doc-section" data-kind="cover">${coverHtml(cover, style, logos)}</section>`;
       }
       let content = section.html;
-      if (section.kind === 'toc') content = tocHtml(tocEntries, options.pages);
+      if (section.kind === 'toc') content = tocHtml(tocEntriesFor(numbered, section.title), options.pages);
       if (section.kind === 'lists') {
         const t = section.title.toLowerCase();
         const wantsFigures = /figure|illustration/.test(t) || !/tableau/.test(t);

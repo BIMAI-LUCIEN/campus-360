@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { enforcePdfIntakeQuota } from '@/lib/ai-quota';
-import { countUploads, listUploadsForUser, recordIntake } from '@/lib/contributions-db';
+import { contributionReward, countUploads, listUploadsForUser, recordIntake } from '@/lib/contributions-db';
 import { checkBatchAllowance, isUuid, sanitizeFileName } from '@/lib/contributions-rules';
 import { FileValidationError, MAX_SOURCE_BYTES } from '@/lib/file-validation';
 import { mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
@@ -24,7 +24,8 @@ export async function GET(request: NextRequest) {
   try {
     const access = await requireMobileUser(request);
     if (access.response || !access.user) return withCors(access.response!, request);
-    return json(request, { uploads: await listUploadsForUser(access.user.id) });
+    const [uploads, reward] = await Promise.all([listUploadsForUser(access.user.id), contributionReward(access.user.id)]);
+    return json(request, { uploads, reward });
   } catch (error) {
     return mobileErrorResponse(error, request);
   }

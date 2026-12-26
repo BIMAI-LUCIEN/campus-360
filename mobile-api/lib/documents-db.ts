@@ -1,8 +1,18 @@
 import { databasePool } from './database';
+import { MobileApiError } from './mobile-error';
+import { isLaterPart } from './document-unlock-core';
+import type { WritingJob } from './full-writing';
+import { keepVersionOn, listVersionsOn, type VersionReason } from './section-versions-core';
 import { DEFAULT_FIELD, outlineFor, type StudyField } from './document-outlines';
 import { referenceReportStyle } from './reference-style';
 import { legacyColumnsFromStyle, type DocumentStyle } from './document-style';
 import { sectionsForNewDocument, styleFromTemplate } from './template-apply';
+
+export class SectionNotFoundError extends MobileApiError {
+  constructor() {
+    super('Section introuvable.', 404);
+  }
+}
 
 export type Document = {
   id: string;
@@ -25,6 +35,8 @@ export type Document = {
   field?: string | null;
   // Module 24: the template the document started from (informative).
   template_id?: string | null;
+  // Module 43: AI writing in progress (lib/full-writing.ts).
+  writing_job?: WritingJob | null;
   created_at: string;
   updated_at: string;
 };
@@ -151,7 +163,7 @@ export async function listUserDocuments(userId: string): Promise<Document[]> {
       'select * from public.app_documents where user_id = $1 order by updated_at desc',
       [targetId]
     );
-    return res.rows.map((row) => ({
+    return res.rows.map(({ writing_job: _job, ...row }) => ({
       ...row,
       line_spacing: Number(row.line_spacing),
     }));
@@ -194,6 +206,12 @@ export async function getDocumentSections(documentId: string): Promise<DocumentS
   }
 }
 
+/** The plan of the workshop, inside the pages every report has. */
+const outlineWithPages = (outline: string[]): string[] => {
+  const automatic = /^(page de garde|sommaire|table des mati[èe]res)$/i;
+  return ['Page de garde', 'Sommaire', ...outline.filter((title) => !automatic.test(title.trim()))];
+};
+
 export async function createDocument(
   userId: string,
   title: string,
@@ -202,6 +220,8 @@ export async function createDocument(
   field: StudyField | null = null,
   // Module 24: a published report template (its sections and style).
   template: { id: string; outline: { title: string }[]; style: DocumentStyle } | null = null,
+  // Module 43: a plan accepted in the workshop, and the key that makes its creation unique.
+  origin: { key?: string; outline?: string[] } = {},
 ): Promise<Document> {
   const targetUserId = await resolveDbUserId(userId);
   const client = await databasePool.connect();
@@ -210,17 +230,28 @@ export async function createDocument(
 
     // 1. Insert document
     const documentRes = await client.query(
-      `insert into public.app_documents (user_id, title, description, template_type, field)
-       values ($1, $2, $3, $4, $5)
+      `insert into public.app_documents (user_id, title, description, template_type, field, origin_key)
+       values ($1, $2, $3, $4, $5, $6)
+       on conflict (user_id, origin_key) where origin_key is not null do nothing
        returning *`,
-      [targetUserId, title, description || null, templateType, field]
+      [targetUserId, title, description || null, templateType, field, origin.key ?? null]
     );
+    if (!documentRes.rows[0]) {
+      const existing = await client.query(
+        'select * from public.app_documents where user_id = $1 and origin_key = $2',
+        [targetUserId, origin.key],
+      );
+      await client.query('commit');
+      return { ...existing.rows[0], line_spacing: Number(existing.rows[0].line_spacing) };
+    }
 
     const document = documentRes.rows[0];
 
     // 2. Generate sections based on template
     // Reports and theses follow the outline of the student's field.
-    const sectionNames = template
+    const sectionNames = origin.outline?.length
+      ? outlineWithPages(origin.outline)
+      : template
       ? sectionsForNewDocument(template.outline)
       : templateType === 'stage' || templateType === 'memoire'
         ? outlineFor(templateType, field || DEFAULT_FIELD)
@@ -323,6 +354,37 @@ export async function deleteDocument(documentId: string, userId: string): Promis
   return res.rows.length > 0;
 }
 
+/** Replaces a text and keeps the previous one (lib/section-versions-core.ts). */
+export async function replaceSectionText(
+  documentId: string,
+  sectionId: string,
+  html: string,
+  reason: VersionReason,
+): Promise<DocumentSection> {
+  const client = await databasePool.connect();
+  try {
+    await client.query('begin');
+    await keepVersionOn(client, { documentId, sectionId, nextHtml: html, reason });
+    const res = await client.query(
+      `update public.app_document_sections set content_html = $3, updated_at = now()
+        where id = $1 and document_id = $2 returning *`,
+      [sectionId, documentId, html],
+    );
+    if (!res.rows[0]) throw new SectionNotFoundError();
+    await client.query('update public.app_documents set updated_at = now() where id = $1', [documentId]);
+    await client.query('commit');
+    return res.rows[0];
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export const listSectionVersions = (documentId: string, sectionId: string) =>
+  listVersionsOn(databasePool, documentId, sectionId);
+
 export async function updateDocumentSection(
   documentId: string,
   sectionId: string,
@@ -339,10 +401,15 @@ export async function updateDocumentSection(
 
   for (const [key, value] of Object.entries(data)) {
     if (value !== undefined) {
-      fields.push(`${key} = $${paramCount}`);
+      // Cover and table of contents keep their title.
+      fields.push(key === 'title' ? `title = case when is_system then title else $${paramCount} end` : `${key} = $${paramCount}`);
       params.push(value);
       paramCount++;
     }
+  }
+  if (data.title !== undefined) {
+    const old = await databasePool.query('select title from public.app_document_sections where id = $1 and document_id = $2', [sectionId, documentId]);
+    if (isLaterPart(String(old.rows[0]?.title ?? ''))) fields.push('later_part = true');
   }
 
   if (fields.length === 0) {
@@ -350,7 +417,7 @@ export async function updateDocumentSection(
       'select * from public.app_document_sections where id = $1 and document_id = $2 limit 1',
       [sectionId, documentId]
     );
-    if (res.rows.length === 0) throw new Error('Section introuvable.');
+    if (res.rows.length === 0) throw new SectionNotFoundError();
     return res.rows[0];
   }
 
@@ -363,7 +430,7 @@ export async function updateDocumentSection(
   );
 
   if (res.rows.length === 0) {
-    throw new Error('Section introuvable.');
+    throw new SectionNotFoundError();
   }
 
   // Also touch the parent document update timestamp

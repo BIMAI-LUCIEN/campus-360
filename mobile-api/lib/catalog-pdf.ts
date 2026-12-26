@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 
 import { getCloudinaryConfig } from './cloudinary';
 import { MobileApiError } from './mobile-error';
-import { extractSource } from './source-extraction';
+import { ensurePdfText, type PdfText } from './pdf-text';
 
 const requireEnv = (name: string) => {
   const value = process.env[name]?.trim();
@@ -83,30 +83,22 @@ export const fetchCatalogPdf = async (targetUrl: string): Promise<ArrayBuffer> =
   return pdfResponse.arrayBuffer();
 };
 
-type CachedText = { pages: { page: number; text: string }[]; at: number };
+/** The stored text of a catalogue PDF, read from its file the first time (lib/pdf-text.ts). */
+export const ensureCatalogPdfText = async (documentId: string, filePath: string): Promise<PdfText> => {
+  const { databasePool } = await import('./database');
+  return ensurePdfText(databasePool, { documentId, sourcePath: filePath }, async () => Buffer.from(await fetchCatalogPdf(filePath)));
+};
 
-// Extracting a long PDF takes seconds: the text of the last PDFs is kept in memory
-// so a second quiz on the same course starts at once.
-const textCache = new Map<string, CachedText>();
-const CACHE_SIZE = 30;
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-
-/** Text of a catalogue PDF, page by page (empty pages when it is a scan). */
-export const loadCatalogPdfText = async (documentId: string, filePath: string) => {
-  const key = `${documentId}:${filePath}`;
-  const cached = textCache.get(key);
-  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.pages;
-
-  let pages: { page: number; text: string }[] = [];
+/** Reads a PDF that has just been published. Never throws: the publication is already done. */
+export const readPublishedPdf = async (documentId: string): Promise<void> => {
   try {
-    const data = await fetchCatalogPdf(filePath);
-    pages = (await extractSource(Buffer.from(data), 'application/pdf')).pages;
+    const { databasePool } = await import('./database');
+    const { rows } = await databasePool.query<{ file_path: string | null }>(
+      'select file_path from public.documents where id = $1',
+      [documentId],
+    );
+    if (rows[0]?.file_path) await ensureCatalogPdfText(documentId, rows[0].file_path);
   } catch (error) {
-    // A missing, scanned or protected PDF has no text: the caller falls back to the metadata.
-    console.warn('[catalog-pdf] Text extraction failed:', (error as Error).message);
+    console.warn('[catalog-pdf] Text not read after publication:', error instanceof Error ? error.message : String(error));
   }
-  textCache.delete(key);
-  textCache.set(key, { pages, at: Date.now() });
-  while (textCache.size > CACHE_SIZE) textCache.delete(textCache.keys().next().value as string);
-  return pages;
 };

@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { databasePool } from '@/lib/database';
 import { listDocumentFiles, toPublicFile } from '@/lib/document-files-db';
 import { getDocumentById } from '@/lib/documents-db';
 import { mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
+import { requireAskedPdf, textOfPdf } from '@/lib/pdf-access';
+import { addPdfSource } from '@/lib/pdf-source';
+import { unreadableMessage } from '@/lib/pdf-text';
 import { enforceRateLimit } from '@/lib/route-rate-limit';
 import { parsePublicUrl, SafeFetchError } from '@/lib/safe-fetch';
 import { ingestTextSource, ingestUrlSource } from '@/lib/source-ingest';
@@ -12,8 +16,9 @@ export const runtime = 'nodejs';
 export const maxDuration = 60;
 
 // Sources of a document. Files (PDF, DOCX, TXT) are uploaded to the files host
-// via /documents/[id]/files; this route lists every source and adds the two
-// kinds that need no upload: a web page (fetched server-side) and pasted text.
+// via /documents/[id]/files; this route lists every source and adds the kinds
+// that need no upload: a web page (fetched server-side), pasted text, and a PDF
+// already known to the app (catalogue or « Mes cours »).
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -53,6 +58,8 @@ const addSourceSchema = z.union([
     title: z.string().trim().min(1).max(200),
     role: roleSchema,
   }),
+  z.object({ catalogueId: z.string().min(1).max(200) }),
+  z.object({ courseId: z.string().uuid() }),
 ]);
 
 export async function POST(request: NextRequest, context: RouteContext) {
@@ -69,7 +76,18 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
     const parsed = addSourceSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) {
-      return json(request, { error: 'Indiquez une adresse web ou un texte avec un titre.' }, 400);
+      return json(request, { error: 'Indiquez une adresse web, un texte avec un titre ou un PDF.' }, 400);
+    }
+
+    if ('catalogueId' in parsed.data || 'courseId' in parsed.data) {
+      const asked = 'courseId' in parsed.data ? { courseId: parsed.data.courseId } : { documentId: parsed.data.catalogueId };
+      const pdf = await requireAskedPdf(userId, asked);
+      const text = await textOfPdf(pdf);
+      const problem = unreadableMessage(text);
+      if (problem) return json(request, { error: problem.message }, problem.status);
+      const added = await addPdfSource(databasePool, { documentId, userId }, pdf, text);
+      if (!added) return json(request, { error: 'Ce PDF ne contient aucun texte exploitable.' }, 422);
+      return json(request, { source: toPublicFile(added.file), alreadyAdded: !added.created });
     }
 
     if ('url' in parsed.data) {

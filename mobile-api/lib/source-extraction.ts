@@ -13,10 +13,17 @@ export const MAX_PDF_PAGES = 200;
 export const MAX_EXTRACTED_CHARS = 2_000_000;
 const MAX_DOCX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024;
 
+/** Why a PDF gave no text; absent for the other formats. */
+export type ExtractionReason = 'scan' | 'protected' | 'damaged';
+
 export class ExtractionError extends Error {
-  constructor(message: string) {
+  reason?: ExtractionReason;
+  pageCount?: number;
+  constructor(message: string, reason?: ExtractionReason, pageCount?: number) {
     super(message);
     this.name = 'ExtractionError';
+    this.reason = reason;
+    this.pageCount = pageCount;
   }
 }
 
@@ -41,7 +48,7 @@ const assertHasText = (pages: { text: string }[], hint: string) => {
   if (!pages.some((p) => p.text.trim().length > 0)) throw new ExtractionError(hint);
 };
 
-const extractPdf = async (data: Buffer): Promise<ExtractedSource> => {
+const extractPdf = async (data: Buffer, maxPages: number): Promise<ExtractedSource> => {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const task = pdfjs.getDocument({
     data: new Uint8Array(data),
@@ -55,12 +62,12 @@ const extractPdf = async (data: Buffer): Promise<ExtractedSource> => {
     doc = await task.promise;
   } catch (error) {
     const name = (error as { name?: string })?.name;
-    if (name === 'PasswordException') throw new ExtractionError('Ce PDF est protégé par un mot de passe.');
-    throw new ExtractionError('Ce PDF est illisible ou endommagé.');
+    if (name === 'PasswordException') throw new ExtractionError('Ce PDF est protégé par un mot de passe.', 'protected');
+    throw new ExtractionError('Ce PDF est illisible ou endommagé.', 'damaged');
   }
   try {
     const pageCount = doc.numPages;
-    const last = Math.min(pageCount, MAX_PDF_PAGES);
+    const last = Math.min(pageCount, maxPages);
     const pages: { page: number; text: string }[] = [];
     for (let n = 1; n <= last; n += 1) {
       const page = await doc.getPage(n);
@@ -72,9 +79,11 @@ const extractPdf = async (data: Buffer): Promise<ExtractedSource> => {
       pages.push({ page: n, text });
       page.cleanup();
     }
-    assertHasText(pages, 'Aucun texte trouvé dans ce PDF (document scanné ?). Ajoutez une version texte.');
+    if (!pages.some((p) => p.text.trim())) {
+      throw new ExtractionError('Aucun texte trouvé dans ce PDF (document scanné ?). Ajoutez une version texte.', 'scan', pageCount);
+    }
     const { kept, truncated } = capText(pages);
-    return { pages: kept, pageCount, paginated: true, truncated: truncated || pageCount > MAX_PDF_PAGES };
+    return { pages: kept, pageCount, paginated: true, truncated: truncated || pageCount > maxPages };
   } finally {
     await doc.destroy();
   }
@@ -140,10 +149,15 @@ const decodeText = (data: Buffer, charset?: string | null): string => {
   }
 };
 
-export const extractSource = async (data: Buffer, mime: string, charset?: string | null): Promise<ExtractedSource> => {
+export const extractSource = async (
+  data: Buffer,
+  mime: string,
+  charset?: string | null,
+  options: { maxPdfPages?: number } = {},
+): Promise<ExtractedSource> => {
   switch (mime) {
     case 'application/pdf':
-      return extractPdf(data);
+      return extractPdf(data, options.maxPdfPages ?? MAX_PDF_PAGES);
     case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
       return extractDocx(data);
     case 'text/plain':

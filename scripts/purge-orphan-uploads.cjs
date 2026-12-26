@@ -49,7 +49,11 @@ const listFiles = (dir) => {
 (async () => {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
   try {
-    const res = await pool.query('select storage_key from public.app_document_files where storage_key is not null');
+    // « Mes cours » shares the folder: without its keys, every private course would be an orphan.
+    const res = await pool.query(
+      `select storage_key from public.app_document_files where storage_key is not null
+       union select storage_key from public.app_courses`,
+    );
     const referenced = new Set(res.rows.map((r) => r.storage_key));
     const now = Date.now();
     

@@ -34,6 +34,8 @@ export const AI_ROUTE_LIMITS = {
   'stage-match': { max: 25, windowMs: 600_000 },
   // Student PDF contributions (D27.1): 30 per hour, still capped at 30 PDF a day.
   'pdf-intake': { max: 30, windowMs: 3_600_000 },
+  // Personal course scan OCR (E1, Pass Révision, <= 40 pages).
+  'course-scan': { max: 20, windowMs: 600_000 },
 } as const;
 
 export type AiRoute = keyof typeof AI_ROUTE_LIMITS;

@@ -29,7 +29,11 @@ export const deleteAccount = async (
     'select storage_key from public.app_document_files where user_id = $1',
     [input.appUserId],
   );
-  const storageKeys = filesRes.rows
+  const coursesRes = await deps.pool.query<{ storage_key: string | null }>(
+    'select storage_key from public.app_courses where user_id = $1',
+    [input.appUserId],
+  );
+  const storageKeys = [...filesRes.rows, ...coursesRes.rows]
     .map((row) => row.storage_key)
     .filter((k): k is string => typeof k === 'string' && k.length > 0);
 

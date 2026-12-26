@@ -7,12 +7,14 @@
 // client (inside its transaction), for tests with a fake client.
 
 import { claimFirstPartOn, lockBalance, releaseFirstPartOn, type BonusClient } from './bonus-core';
-import { firstPartOf, unlockReference } from './document-unlock-core';
+import { firstPartOf, isLaterPart, unlockReference } from './document-unlock-core';
+
+export { isLaterPart };
 
 /** Introduction, first chapter, and one more try. */
 export const FREE_SECTION_DRAFTS = 3;
 
-type Section = { id: string; title: string };
+type Section = { id: string; title: string; later_part?: boolean };
 export type LockReason = 'beyond_first_part' | 'free_part_used' | 'free_drafts_used';
 
 export class WritingLockedError extends Error {
@@ -36,18 +38,8 @@ export const careerOnlyRule = (documentType: string | null | undefined): string 
     ? ''
     : `- Ce document est ${documentType === 'cv' ? 'un CV' : 'une lettre de motivation'} : n'écris rien d'autre. Si on te demande un chapitre, un rapport, un mémoire ou un exposé, réponds en une phrase que cela se fait dans un document de ce type.`;
 
-const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
-
-/** "Chapitre 2", "II.", "Deuxième partie", a conclusion: never the first part, wherever it was moved. */
-export const isLaterPart = (title: string): boolean =>
-  /^((chapitre|partie)\s+([2-9]|1\d|ii|iii|iv|v|vi)\b|([2-9]|1\d)\s*[.):-]|(ii|iii|iv|v|vi)\s*[.):-]|(deuxieme|troisieme|quatrieme|cinquieme|sixieme)\b|conclusion)/.test(
-    fold(title),
-  );
-
-export const inFirstPart = (sections: Section[], sectionId: string | undefined): boolean => {
-  const section = firstPartOf(sections).find((s) => s.id === sectionId);
-  return Boolean(section) && !isLaterPart(section!.title);
-};
+export const inFirstPart = (sections: Section[], sectionId: string | undefined): boolean =>
+  firstPartOf(sections).some((s) => s.id === sectionId);
 
 const draftPrefix = 'first-part-draft:';
 

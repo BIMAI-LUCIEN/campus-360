@@ -5,7 +5,7 @@ import type { TextChunk } from './chunking';
 // extracted from sources. Every query is scoped to the owner's user_id.
 
 export type FileKind = 'image' | 'source';
-export type FileOrigin = 'upload' | 'url' | 'text';
+export type FileOrigin = 'upload' | 'url' | 'text' | 'catalogue' | 'course';
 export type FileStatus = 'pending' | 'ready' | 'failed';
 // What a source is to the AI: supporting material, or the student's own record of the work.
 export type SourceRole = 'reference' | 'personal';
@@ -30,6 +30,9 @@ export type DocumentFileRow = {
   status: FileStatus;
   error: string | null;
   page_count: number;
+  /** PDF of the catalogue or of « Mes cours » this source comes from. */
+  catalogue_id: string | null;
+  course_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -223,7 +226,8 @@ export async function listStorageKeysForDocument(documentId: string, userId: str
 
 export async function listAllStorageKeys(): Promise<Set<string>> {
   const res = await databasePool.query(
-    'select storage_key from public.app_document_files where storage_key is not null',
+    `select storage_key from public.app_document_files where storage_key is not null
+     union select storage_key from public.app_courses`,
   );
   return new Set(res.rows.map((r: { storage_key: string }) => r.storage_key));
 }

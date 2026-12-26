@@ -49,6 +49,9 @@
     .page-container:hover {
       box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
     }
+    .page-container.page-highlight {
+      box-shadow: 0 0 0 3px #7C3AED, 0 8px 32px rgba(124, 58, 237, 0.55);
+    }
     .page-badge {
       position: absolute;
       top: 10px;
@@ -333,6 +336,8 @@
     const urlParams = new URLSearchParams(window.location.search);
     let pdfUrl = urlParams.get('url');
     const knownPageCount = parseInt(urlParams.get('pages'), 10) || 0;
+    const initialPage = parseInt(urlParams.get('page'), 10) || 0;
+    const apiBase = (urlParams.get('api') || 'https://api.campus360b.site').replace(/\/$/, '');
 
     const wrapper = document.getElementById('viewer-wrapper');
     const container = document.getElementById('viewer-container');
@@ -350,8 +355,48 @@
     let currentZoom = 1.0;
     let isEnhanced = true;
     let detectedTotalPages = knownPageCount || 1;
+    let activePageNumber = 1;
+    let pendingTargetPage = initialPage > 0 ? initialPage : null;
+    let lockObserverUntil = 0;
 
     totalPagesSpan.textContent = detectedTotalPages;
+
+    function postToHost(payload) {
+      if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(payload));
+      } else if (parentOrigin) {
+        window.parent.postMessage(payload, parentOrigin);
+      }
+    }
+
+    function reportCurrentPage(pageNum) {
+      const n = parseInt(pageNum, 10);
+      if (!n || n < 1) return;
+      currentPageSpan.textContent = n;
+      if (n !== activePageNumber) {
+        activePageNumber = n;
+        postToHost({ type: 'page', page: n, totalPages: detectedTotalPages });
+      }
+    }
+
+    function goToPage(pageNum) {
+      const n = parseInt(pageNum, 10);
+      if (!n || n < 1) return false;
+      const target = document.getElementById('page-' + n);
+      if (!target) {
+        pendingTargetPage = n;
+        return false;
+      }
+      pendingTargetPage = null;
+      lockObserverUntil = Date.now() + 500;
+      reportCurrentPage(n);
+      target.scrollIntoView({ behavior: 'auto', block: 'start' });
+      target.classList.add('page-highlight');
+      setTimeout(() => target.classList.remove('page-highlight'), 1800);
+      return true;
+    }
+
+    window.__campusGoToPage = goToPage;
 
     function applyZoom(newZoom) {
       currentZoom = Math.max(0.7, Math.min(newZoom, 3.0));
@@ -379,10 +424,11 @@
 
     // IntersectionObserver to update active page number indicator
     const observer = new IntersectionObserver((entries) => {
+      if (Date.now() < lockObserverUntil) return;
       entries.forEach(entry => {
         if (entry.isIntersecting) {
           const pageNum = entry.target.getAttribute('data-page');
-          if (pageNum) currentPageSpan.textContent = pageNum;
+          if (pageNum) reportCurrentPage(pageNum);
         }
       });
     }, { threshold: 0.4 });
@@ -484,6 +530,8 @@
         pageContainer.appendChild(img);
         container.appendChild(pageContainer);
       }
+      if (pendingTargetPage) goToPage(pendingTargetPage);
+      else postToHost({ type: 'page', page: 1, totalPages: detectedTotalPages });
     }
 
     // ---- Zone IA (Module 30) ----
@@ -665,6 +713,16 @@
     window.addEventListener('pointerup', onZonePointerUp);
     window.addEventListener('pointercancel', onZonePointerUp);
     document.addEventListener('touchmove', (e) => { if (zoneMode) e.preventDefault(); }, { passive: false });
+    window.addEventListener('message', (event) => {
+      if (parentOrigin && event.origin !== parentOrigin) return;
+      let data = event.data;
+      if (typeof data === 'string') {
+        try { data = JSON.parse(data); } catch (e) { return; }
+      }
+      if (data && data.type === 'goToPage' && data.page) {
+        goToPage(data.page);
+      }
+    });
     setZoneMode(false);
 
     if (!pdfUrl) {
@@ -674,7 +732,7 @@
       if (pdfUrl.includes('cloudinary.com') && pdfUrl.includes('/image/upload/')) {
         renderCloudinaryImages(pdfUrl);
       } else {
-        const streamUrl = 'https://api.campus360b.site/api/mobile/pdf/stream?url=' + encodeURIComponent(pdfUrl);
+        const streamUrl = apiBase + '/api/mobile/pdf/stream?url=' + encodeURIComponent(pdfUrl);
 
         const fallbackTimer = setTimeout(() => {
           if (container.children.length === 0) {
@@ -752,6 +810,8 @@
                 });
               });
             }
+            if (pendingTargetPage) goToPage(pendingTargetPage);
+            else postToHost({ type: 'page', page: 1, totalPages: detectedTotalPages });
           })
           .catch(err => {
             clearTimeout(fallbackTimer);

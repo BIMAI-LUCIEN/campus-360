@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { enforceAiQuota } from '@/lib/ai-quota';
+import { inTransaction } from '@/lib/bonus';
+import { normalizeHeadings } from '@/lib/document-render';
+import { getDocumentById, getDocumentSections } from '@/lib/documents-db';
+import { saveIfEmptyOn } from '@/lib/full-writing';
+import { sanitizeHtml, stripCodeFence } from '@/lib/sanitize-html';
+import { isBlankHtml } from '@/lib/section-versions-core';
+import { stripRepeatedTitle } from '@/lib/writing-rules';
 import { isFirstPartReference } from '@/lib/bonus-core';
 import { callLlm, isLlmConfigured, writingModels } from '@/lib/llm';
 import { MobileApiError, mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
@@ -25,6 +32,16 @@ export async function POST(request: NextRequest) {
 
     const userId = access.user.id;
     await enforceAiQuota(request, { userId, route: 'workshop' });
+    // Checked before the payment: the chapter must have an empty section to go to.
+    const { documentId, chapterTitle } = parsed.data;
+    let sectionId: string | undefined;
+    if (documentId) {
+      const document = await getDocumentById(documentId, userId);
+      const section = document && (await getDocumentSections(documentId)).find((s) => s.title === chapterTitle);
+      if (!section) throw new MobileApiError('Ce chapitre n’est plus dans le document.', 404);
+      if (!isBlankHtml(section.content_html)) throw new MobileApiError('Ce chapitre contient déjà du texte.', 409);
+      sectionId = section.id;
+    }
     const payment = await chargeWorkshop(userId, parsed.data);
     // Helium writes each paid step once; the plan, the free first part and any redo stay on Haiku.
     const paidStep = parsed.data.step !== 'plan' && !(payment.reference && isFirstPartReference(payment.reference));
@@ -55,6 +72,18 @@ export async function POST(request: NextRequest) {
       throw new MobileApiError("L'IA n'a pas pu rédiger le document. Tes coins t'ont été rendus, réessaie.", 502);
     }
 
+    if (documentId && sectionId) {
+      const target = sectionId;
+      const html = sanitizeHtml(normalizeHeadings(stripRepeatedTitle(sanitizeHtml(stripCodeFence(markdown)), chapterTitle ?? '')));
+      try {
+        if (!html) throw new MobileApiError("L'IA n'a pas pu rédiger ce chapitre. Tes coins t'ont été rendus, réessaie.", 502);
+        await inTransaction((client) => saveIfEmptyOn(client, documentId, target, html));
+      } catch (error) {
+        await refund();
+        throw error;
+      }
+      return withCors(NextResponse.json({ content: html, payment }), request);
+    }
     return withCors(NextResponse.json({ content: markdown, payment }), request);
   } catch (error) {
     return withCors(mobileErrorResponse(error, request), request);

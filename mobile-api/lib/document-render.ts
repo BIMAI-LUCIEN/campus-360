@@ -273,7 +273,7 @@ export const styleToCss = (style: DocumentStyle, options: StyleCssOptions): stri
   .doc-body th, .doc-body td { padding: 4pt 6pt; vertical-align: top; text-align: left; }
   .doc-body th { background: ${tables.headerColor}; color: ${headerText}; font-weight: 700; }
   ${tableRules}
-  .doc-body .doc-table-caption { text-indent: 0; ${captionLook} font-size: ${Math.max(9, ty.bodySize - 1)}pt; margin: 0.8em 0 0.3em; }
+  .doc-body .doc-table-caption { text-indent: 0; ${captionLook} font-size: ${Math.max(9, ty.bodySize - 1)}pt; margin: 0.8em 0 0.3em; page-break-after: avoid; break-after: avoid; }
   .doc-body figure, .doc-body .academic-figure { margin: 0.9em 0; text-align: center; page-break-inside: avoid; break-inside: avoid; }
   .doc-body figure img, .doc-body .academic-figure img { max-width: 85%; height: auto; }
   .doc-body figure.fig-full img { width: 100%; max-width: 100%; }

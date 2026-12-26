@@ -1,8 +1,11 @@
 import { isCloudinaryConfigured, uploadToCloudinary } from './cloudinary';
+import { findCatalogDuplicates, MINHASH_SCAN, toExisting } from './catalog-duplicates';
+import { fetchCatalogPdf } from './catalog-pdf';
+import { CONTRIBUTION_REWARD_COINS, CONTRIBUTION_REWARD_EVERY } from './contribution-publish';
 import { databasePool } from './database';
 import { callLlm } from './llm';
 import { MobileApiError } from './mobile-error';
-import type { DedupExisting } from './pdf-dedup';
+import { minhashSignature, normalizeText, sha256, textFingerprint, type DedupExisting } from './pdf-dedup';
 import { analyzePdf, type DuplicateQuery, type IntakeResult } from './pdf-intake';
 import { extractSource } from './source-extraction';
 
@@ -11,34 +14,13 @@ import { extractSource } from './source-extraction';
 // (/api/mobile/contributions) and the admin route (/api/admin/pdf-intake).
 
 const ACTIVE = ['analyzing', 'ready', 'pending_review', 'probable_duplicate', 'published'];
-const MINHASH_SCAN = 500;
 const INTAKE_MODELS = ['openai/gpt-4o-mini', 'google/gemini-2.5-flash'];
 
 type Row = Record<string, any>;
 
-const toExisting = (row: Row, kind: 'document' | 'upload'): DedupExisting => ({
-  ref: String(row.id),
-  kind,
-  sha256: row.file_sha256 ?? '',
-  fingerprint: row.text_fingerprint ?? null,
-  minhash: Array.isArray(row.minhash) ? row.minhash.map(Number) : null,
-  meta: { school: row.school ?? null, year: row.year ?? null, subject: row.subject ?? null },
-});
-
-// Candidates for classifyDuplicate: same hash or same text, the recent rows
-// carrying a MinHash, and for a sheet the rows with the same year.
+// Candidates for classifyDuplicate: the catalogue, then the uploads still waiting.
 export const findDuplicates = async (query: DuplicateQuery): Promise<DedupExisting[]> => {
-  const docs = await databasePool.query(
-    `select id, file_sha256, text_fingerprint, minhash, university as school, academic_year as year, subject
-       from public.documents
-      where status <> 'archived'
-        and (file_sha256 = $1
-             or ($2::text is not null and text_fingerprint = $2)
-             or ($3 and id in (select id from public.documents where minhash is not null and status <> 'archived'
-                               order by created_at desc limit ${MINHASH_SCAN}))
-             or ($4::text is not null and academic_year = $4))`,
-    [query.sha256, query.fingerprint ?? null, Boolean(query.minhash), query.meta?.year || null],
-  );
+  const docs = await findCatalogDuplicates(databasePool, query);
   const uploads = await databasePool.query(
     `select id, file_sha256, text_fingerprint, minhash,
             ai_sheet->>'school' as school, ai_sheet->>'year' as year, ai_sheet->>'subject' as subject
@@ -52,7 +34,7 @@ export const findDuplicates = async (query: DuplicateQuery): Promise<DedupExisti
              or ($4::text is not null and ai_sheet->>'year' = $4))`,
     [query.sha256, query.fingerprint ?? null, Boolean(query.minhash), query.meta?.year || null, ACTIVE],
   );
-  return [...docs.rows.map((r) => toExisting(r, 'document')), ...uploads.rows.map((r) => toExisting(r, 'upload'))];
+  return [...docs, ...uploads.rows.map((r) => toExisting(r, 'upload'))];
 };
 
 export const countUploads = async (uploaderId: string, batchId: string) => {
@@ -78,7 +60,7 @@ export const intakeDeps = (reserveQuota: () => Promise<void>, userId?: string) =
   findDuplicates,
   reserveQuota,
   callLlm: (messages: { role: 'system' | 'user'; content: string }[]) =>
-    callLlm(messages, { temperature: 0.1, maxTokens: 900, timeoutMs: 20_000, models: INTAKE_MODELS, title: 'Campus 360 PDF Intake', userId }),
+    callLlm(messages, { temperature: 0.1, maxTokens: 1000, timeoutMs: 20_000, models: INTAKE_MODELS, title: 'Campus 360 PDF Intake', userId }),
 });
 
 const storePdf = async (buffer: Buffer, sha: string): Promise<string> => {
@@ -154,6 +136,65 @@ export const listUploadsForUser = async (uploaderId: string): Promise<PublicUplo
   return rows.map((r) => toPublic(r));
 };
 
+// Progress towards the next reward: published PDFs that have not been paid yet.
+export const contributionReward = async (uploaderId: string) => {
+  const { rows } = await databasePool.query(
+    `select (select coalesce(sum(amount_coins), 0)::int from public.contribution_rewards where user_id = $1) as earned,
+            (select count(*)::int from public.pdf_uploads u
+              where u.uploader_id = $1 and u.source = 'student' and u.status = 'published'
+                and not exists (select 1 from public.contribution_rewards r where r.upload_id = u.id)) as pending`,
+    [uploaderId],
+  );
+  return {
+    coins: CONTRIBUTION_REWARD_COINS,
+    every: CONTRIBUTION_REWARD_EVERY,
+    pending: Number(rows[0]?.pending ?? 0),
+    earned: Number(rows[0]?.earned ?? 0),
+  };
+};
+
+const FINGERPRINT_BATCH = 3;
+
+// Documents added from the Catalogue tab have no fingerprint, so a copy sent by
+// a student went unnoticed. Fills them a few at a time, from the stored file;
+// `after` is the last id seen, so an unreadable file never blocks the others.
+export const fingerprintCatalogue = async (after: string) => {
+  const { rows } = await databasePool.query(
+    `select id, title, file_path from public.documents
+      where file_sha256 is null and text_fingerprint is null and status <> 'archived' and file_path like 'http%' and id > $1
+      order by id limit ${FINGERPRINT_BATCH}`,
+    [after],
+  );
+  const problems: { id: string; title: string; reason: string }[] = [];
+  for (const doc of rows) {
+    const problem = (reason: string) => problems.push({ id: doc.id, title: doc.title, reason });
+    let buffer: Buffer;
+    try {
+      buffer = Buffer.from(await fetchCatalogPdf(doc.file_path));
+    } catch {
+      problem('fichier inaccessible');
+      continue;
+    }
+    const hash = sha256(buffer);
+    // A scan has no text: its file hash alone is kept.
+    const text = await extractSource(buffer, 'application/pdf')
+      .then((source) => normalizeText(source.pages.map((page) => page.text)))
+      .catch(() => '');
+    const values = [doc.id, textFingerprint(text), minhashSignature(text)];
+    try {
+      await databasePool.query(
+        'update public.documents set text_fingerprint = $2, minhash = $3, file_sha256 = $4 where id = $1',
+        [...values, hash],
+      );
+    } catch (error) {
+      if ((error as { code?: string }).code !== '23505') throw error;
+      await databasePool.query('update public.documents set text_fingerprint = $2, minhash = $3 where id = $1', values);
+      problem('même fichier qu’un autre document du catalogue');
+    }
+  }
+  return { checked: rows.length, next: rows.length === FINGERPRINT_BATCH ? String(rows[rows.length - 1].id) : null, problems };
+};
+
 export const listUploadsForAdmin = async (filters: { source?: string; status?: string; batchId?: string }) => {
   const { rows } = await databasePool.query(
     `select ${PUBLIC_COLUMNS} from public.pdf_uploads u ${PUBLIC_JOINS}
@@ -194,7 +235,7 @@ export const recordIntake = async (options: {
   reserveQuota: () => Promise<void>;
 }): Promise<PublicUpload> => {
   const result: IntakeResult = await analyzePdf(
-    { buffer: options.buffer, declaredMime: options.declaredMime, batchSiblings: await batchSiblings(options.batchId) },
+    { buffer: options.buffer, declaredMime: options.declaredMime, batchSiblings: await batchSiblings(options.batchId), requireValue: options.source === 'student' },
     intakeDeps(options.reserveQuota, options.uploaderId),
   );
   let status: string = result.status;
@@ -273,7 +314,7 @@ export const reanalyzeUpload = async (id: string): Promise<PublicUpload> => {
   const deps = intakeDeps(async () => undefined, upload.uploader_id);
   const siblings = (await batchSiblings(upload.batch_id)).filter((s) => s.ref !== id);
   const result = await analyzePdf(
-    { buffer, declaredMime: 'application/pdf', batchSiblings: siblings },
+    { buffer, declaredMime: 'application/pdf', batchSiblings: siblings, requireValue: upload.source === 'student' },
     { ...deps, findDuplicates: async (q) => (await findDuplicates(q)).filter((s) => s.ref !== id) },
   );
   let status: string = result.status;

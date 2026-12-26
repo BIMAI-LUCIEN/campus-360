@@ -118,11 +118,7 @@ export async function POST(request: NextRequest) {
 
     if (!apiKey) {
       return withCors(
-        NextResponse.json({
-          reply: documentType === 'memoire'
-            ? `Commençons par le type de mémoire : s'agit-il d'un mémoire académique de recherche ou d'un mémoire professionnel/projet ?`
-            : `Quel est le sujet de ton ${documentType}, et quels sont les deux ou trois points que tu veux absolument y mettre ?`,
-        }),
+        NextResponse.json({ error: "L'assistant n'a pas pu répondre. Réessaie dans un instant." }, { status: 503 }),
         request,
       );
     }
@@ -164,11 +160,7 @@ export async function POST(request: NextRequest) {
     }
 
     return withCors(
-      NextResponse.json({
-        reply: documentType === 'memoire'
-          ? `Très bien. Vérifie maintenant que le type de mémoire, la problématique, les objectifs, la méthodologie, les données et les sources sont bien précisés avant de valider le plan.`
-          : `Très bien ! As-tu d'autres précisions ou missions clés à ajouter, ou souhaites-tu lancer la rédaction complète dès maintenant ?`,
-      }),
+      NextResponse.json({ error: "L'assistant n'a pas pu répondre. Réessaie dans un instant." }, { status: 503 }),
       request,
     );
   } catch (error) {

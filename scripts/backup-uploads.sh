@@ -10,16 +10,18 @@ WEEKLY_DIR="$BACKUP_ROOT/weekly"
 mkdir -p "$DAILY_DIR" "$WEEKLY_DIR"
 chmod 700 "$BACKUP_ROOT" || true
 
-# 1. Resolve UPLOAD_ROOT
+# 1. Resolve UPLOAD_ROOT (.env.local overrides .env.production, matching Next.js; last line wins)
 TARGET_DIR="${UPLOAD_ROOT:-}"
 if [ -z "$TARGET_DIR" ]; then
-  ENV_FILE="/opt/campus-360/mobile-api/.env.production"
-  if [ ! -f "$ENV_FILE" ]; then
-    ENV_FILE="/opt/campus-360/mobile-api/.env.local"
-  fi
-  if [ -f "$ENV_FILE" ]; then
-    TARGET_DIR=$(grep -E '^UPLOAD_ROOT=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d '"'"'")
-  fi
+  for ENV_FILE in "/opt/campus-360/mobile-api/.env.local" "/opt/campus-360/mobile-api/.env.production"; do
+    if [ -f "$ENV_FILE" ]; then
+      FOUND=$(grep -E '^UPLOAD_ROOT=' "$ENV_FILE" | tail -n1 | cut -d= -f2- | tr -d '"'"'\r")
+      if [ -n "$FOUND" ]; then
+        TARGET_DIR="$FOUND"
+        break
+      fi
+    fi
+  done
 fi
 
 if [ -z "$TARGET_DIR" ] || [ ! -d "$TARGET_DIR" ]; then

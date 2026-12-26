@@ -5,7 +5,7 @@ import test from 'node:test';
 
 import { loadTsWithPackages } from './helpers/load-ts.mjs';
 
-const { analyzePdf, AI_PAGES, detectLocalFlags } = await loadTsWithPackages('lib/pdf-intake.ts', [
+const { analyzePdf, contentProblem, samplePages, detectLocalFlags } = await loadTsWithPackages('lib/pdf-intake.ts', [
   'lib/pdf-dedup.ts',
   'lib/file-validation.ts',
 ]);
@@ -139,12 +139,43 @@ test('ISBN dans le texte → copyright_flag', async () => {
   assert.equal(detectLocalFlags('Matricule : 20U1234').personalData, true);
 });
 
-test("l'IA ne reçoit que les 5 premières pages", async () => {
+const richPages = (count) =>
+  Array.from({ length: count }, (_, i) => ({
+    page: i + 1,
+    text: Array.from({ length: 90 }, (_, w) => `notion${i}mot${w}`).join(' '),
+  }));
+
+test('étudiant : contenu faible refusé avec la raison, contenu fort accepté', async () => {
+  const run = async (value, requireValue) => {
+    const { deps } = makeDeps({
+      extract: async () => ({ pages: richPages(3), pageCount: 3 }),
+      callLlm: async () => JSON.stringify({ ...validSheet, value, value_reason: 'Il n’y a que la page de garde.' }),
+    });
+    return analyzePdf({ buffer: pdfBytes, requireValue }, deps);
+  };
+  const weak = await run('faible', true);
+  assert.deepEqual([weak.status, weak.reason], ['rejected', 'Contenu trop faible pour le catalogue. Il n’y a que la page de garde.']);
+  assert.equal((await run('forte', true)).status, 'ready');
+  assert.equal((await run('faible', false)).status, 'ready', "l'import admin n'est pas bloqué");
+  assert.equal((await run('géniale', true)).sheet.value, 'moyenne', 'valeur inconnue → à confirmer');
+});
+
+test('étudiant : presque pas de texte ou pages répétées → refusé sans IA', async () => {
+  const short = [{ page: 1, text: 'Emploi du temps de la semaine. '.repeat(10) }];
+  const { deps, calls } = makeDeps({ extract: async () => ({ pages: short, pageCount: 1 }) });
+  const result = await analyzePdf({ buffer: pdfBytes, requireValue: true }, deps);
+  assert.deepEqual([result.status, calls.llm, calls.quota], ['rejected', 0, 0]);
+  const same = Array.from({ length: 6 }, () => richPages(1)[0]);
+  assert.match(contentProblem('mot '.repeat(10) + richPages(2).map((p) => p.text).join(' '), same), /répète/);
+  assert.equal(contentProblem(richPages(6).map((p) => p.text).join(' '), richPages(6)), null);
+});
+
+test("l'IA reçoit au plus 5 pages, dont le milieu et la fin", async () => {
   const { deps, calls } = makeDeps({ extract: async () => ({ pages: pages(8), pageCount: 8 }) });
   await analyzePdf({ buffer: pdfBytes }, deps);
   const prompt = calls.messages[0][1].content;
-  assert.ok(prompt.includes(`--- Page ${AI_PAGES} ---`));
-  assert.ok(!prompt.includes(`--- Page ${AI_PAGES + 1} ---`));
+  assert.deepEqual([...prompt.matchAll(/--- Page (\d+) ---/g)].map((m) => Number(m[1])), [1, 2, 3, 5, 8]);
+  assert.equal(samplePages(pages(4)).length, 4);
 });
 
 test('même concours, année et matière en base → probable_duplicate', async () => {

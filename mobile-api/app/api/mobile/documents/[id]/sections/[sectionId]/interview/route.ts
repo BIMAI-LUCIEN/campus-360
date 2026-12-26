@@ -16,6 +16,7 @@ import { callLlm, isLlmConfigured, llmRewriteFor, writingModels } from '@/lib/ll
 import { mobileErrorResponse, requireMobileUser, withCors, type MobileUser } from '@/lib/mobile-access';
 import { enforceRateLimit } from '@/lib/route-rate-limit';
 import { sanitizeHtml } from '@/lib/sanitize-html';
+import { citeSources } from '@/lib/source-citations';
 import { markCited, retrieveSourcesContext } from '@/lib/source-context';
 import { withSectionDraft } from '@/lib/writing-access';
 import { isPaidDocumentType } from '@/lib/writing-access-core';
@@ -176,10 +177,13 @@ export async function POST(request: NextRequest, context: RouteContext) {
       }
       const unfenced = raw.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/, '').trim();
       const polished = await polishAiTics(unfenced, llmRewriteFor(userId));
-      const html = sanitizeHtml(normalizeHeadings(stripRepeatedTitle(polished.html, loaded.section.title)));
+      const cited = retrieved ? markCited(polished.html, retrieved.citations) : undefined;
+      const html = sanitizeHtml(
+        normalizeHeadings(stripRepeatedTitle(citeSources(polished.html, retrieved?.citations ?? []), loaded.section.title)),
+      );
 
       return withCors(
-        NextResponse.json(retrieved ? { html, citations: markCited(html, retrieved.citations) } : { html }),
+        NextResponse.json(cited ? { html, citations: cited } : { html }),
         request,
       );
     };

@@ -27,7 +27,7 @@ import {
 
 import { coverBlocksFor, fillTemplate } from './document-cover';
 import { authorLine, coverDataFrom, MARGINS_CM, type CoverData } from './document-render';
-import { numberDocument, type NumberedSection } from './document-numbering';
+import { numberDocument, tocEntriesFor, type NumberedSection } from './document-numbering';
 import type { CoverLogoSlot, DocumentStyle, HeaderFooterSlot } from './document-style';
 import { docxNumberingConfig, htmlToDocxBlocks, type DocxBlock, type DocxImage } from './html-to-docx';
 
@@ -386,13 +386,18 @@ export const buildDocumentDocx = async (input: DocxDocumentInput): Promise<Buffe
   const band = hf.headerStyle === 'band';
   const footerOptions = { accent, topRule: hf.footerRule, numberFrame: hf.pageNumberFrame === 'box', authorLabel: hf.authorLabel.trim() || undefined };
 
-  const tocEntries = numbered.toc
-    .filter((e) => !numbered.sections.some((s) => s.sectionMarker === e.marker && s.kind === 'toc'))
-    .map((e) => ({ title: e.label ? `${e.label} ${e.text}` : e.text, level: e.level + 1 }));
-
   const contentOf = (section: NumberedSection): DocxBlock[] => {
     if (section.kind === 'toc') {
-      return [new TableOfContents('Sommaire', { hyperlink: true, headingStyleRange: '1-3', cachedEntries: tocEntries })];
+      const entries = tocEntriesFor(numbered, section.title);
+      // Same depth when Word updates the field.
+      const short = entries.length < tocEntriesFor(numbered, 'Table des matières').length;
+      return [
+        new TableOfContents(section.title, {
+          hyperlink: true,
+          headingStyleRange: short ? '1-2' : '1-3',
+          cachedEntries: entries.map((e) => ({ title: e.label ? `${e.label} ${e.text}` : e.text, level: e.level + 1 })),
+        }),
+      ];
     }
     if (section.kind === 'lists') {
       const t = section.title.toLowerCase();
