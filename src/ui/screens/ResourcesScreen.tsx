@@ -6,11 +6,12 @@ import {
   Pressable,
   useWindowDimensions,
 } from 'react-native';
-import { BookOpen, Sparkles, FileText, Layers, GraduationCap } from 'lucide-react-native';
+import { BookOpen, Sparkles, FileText, Layers, GraduationCap, FolderLock } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ExploreScreen } from './ExploreScreen';
 import { LibraryScreen } from './LibraryScreen';
 import { ScrapedReportsView } from './ScrapedReportsView';
+import { MyCoursesScreen } from '../../features/pdf/MyCoursesScreen';
 import type { CampusDocument, CampusPdfPack, ScrapedStageReport } from '../../types';
 import { WritingWorkshopModal } from './WritingWorkshopModal';
 import { stitchColors } from '../../theme/stitch';
@@ -31,8 +32,10 @@ interface ResourcesScreenProps {
   onRefreshDocuments?: () => void;
   onOpenAssistant?: () => void;
   onOpenWallet?: () => void;
+  onEditDocument: (documentId: string) => void;
   onSharePdfs?: () => void;
   onOpenContributions?: () => void;
+  onOpenCatalogueDocument?: (documentId: string) => void;
 }
 
 function ResourcesScreenBase({
@@ -51,10 +54,12 @@ function ResourcesScreenBase({
   onRefreshDocuments = () => {},
   onOpenAssistant,
   onOpenWallet,
+  onEditDocument,
   onSharePdfs,
   onOpenContributions,
+  onOpenCatalogueDocument,
 }: ResourcesScreenProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'catalogue' | 'library' | 'reports'>('catalogue');
+  const [activeSubTab, setActiveSubTab] = useState<'catalogue' | 'courses' | 'library' | 'reports'>('catalogue');
   const [writingModalVisible, setWritingModalVisible] = useState(false);
   const [templateReport, setTemplateReport] = useState<ScrapedStageReport | null>(null);
   const { width } = useWindowDimensions();
@@ -126,6 +131,27 @@ function ResourcesScreenBase({
             </Pressable>
 
             <Pressable
+              style={[styles.subTab, activeSubTab === 'courses' && styles.subTabActive]}
+              onPress={() => setActiveSubTab('courses')}
+            >
+              <FolderLock
+                size={14}
+                color={activeSubTab === 'courses' ? stitchColors.white : stitchColors.inkSubtle}
+              />
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={[
+                  styles.subTabText,
+                  activeSubTab === 'courses' && styles.subTabTextActive,
+                ]}
+              >
+                Mes cours
+              </Text>
+            </Pressable>
+
+            <Pressable
               style={[styles.subTab, activeSubTab === 'library' && styles.subTabActive]}
               onPress={() => setActiveSubTab('library')}
             >
@@ -136,13 +162,13 @@ function ResourcesScreenBase({
               <Text
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.82}
+                minimumFontScale={0.8}
                 style={[
                   styles.subTabText,
                   activeSubTab === 'library' && styles.subTabTextActive,
                 ]}
               >
-                {compact ? `Biblio (${ownedCount})` : `Bibliothèque (${ownedCount})`}
+                {compact ? 'Biblio' : `Bibliothèque (${ownedCount})`}
               </Text>
             </Pressable>
 
@@ -184,7 +210,18 @@ function ResourcesScreenBase({
             purchasingDocumentId={purchasingDocumentId}
             purchasingPackId={purchasingPackId}
             onRefresh={onRefreshDocuments}
+            onSharePdfs={onSharePdfs}
             hideHeader={true}
+          />
+        ) : activeSubTab === 'courses' ? (
+          <MyCoursesScreen
+            onOpenPdf={onOpenPdf}
+            onOpenCatalogueDocument={(documentId) => {
+              const found = documents.find((d) => d.id === documentId);
+              if (found) onOpenPdf(found);
+              else onOpenCatalogueDocument?.(documentId);
+            }}
+            onSharePdfs={onSharePdfs}
           />
         ) : activeSubTab === 'library' ? (
           <LibraryScreen
@@ -211,6 +248,10 @@ function ResourcesScreenBase({
           visible={writingModalVisible}
           onClose={() => setWritingModalVisible(false)}
           onOpenWallet={onOpenWallet}
+          onOpenDocument={(id) => {
+            setWritingModalVisible(false);
+            onEditDocument(id);
+          }}
           templateReport={templateReport}
         />
       )}

@@ -14,9 +14,10 @@ import {
   KeyboardAvoidingView,
   Platform,
   useWindowDimensions,
+  Image,
 } from 'react-native';
 
-import { FileText, Mail, Briefcase, GraduationCap, Sparkles, Edit3, Download, Trash2, Eye, X } from 'lucide-react-native';
+import { FileText, Mail, Briefcase, GraduationCap, Sparkles, Edit3, Download, Trash2, Eye, X, Camera, Scale } from 'lucide-react-native';
 import { authBaseUrl, authFetch, authClient, type StudentProfile } from '../auth/betterAuth';
 import { stitchColors, stitchShadows, stitchRadius, fontFamilies } from '../../theme/stitch';
 import { GradientText } from '../../ui/GlassComponents';
@@ -40,27 +41,24 @@ import { PRICE_REPORT, PRICE_THESIS } from '../../types';
 import { writeDocument } from './fullWritingApi';
 import { AppAlert } from '../../ui/AppAlert';
 
-const getDocBadgeTheme = (type: string) => {
-  switch (type) {
-    case 'cv':
-      return { bg: 'rgba(99, 102, 241, 0.15)', text: stitchColors.secondary, border: 'rgba(255, 255, 255, 0.1)' };
-    case 'lettre_motivation':
-      return { bg: 'rgba(56, 189, 248, 0.15)', text: '#38BDF8', border: 'rgba(255, 255, 255, 0.1)' };
-    case 'stage':
-      return { bg: 'rgba(251, 191, 36, 0.15)', text: '#FBBF24', border: 'rgba(255, 255, 255, 0.1)' };
-    case 'memoire':
-      return { bg: 'rgba(168, 85, 247, 0.15)', text: '#C084FC', border: 'rgba(255, 255, 255, 0.1)' };
-    default:
-      return { bg: 'rgba(99, 102, 241, 0.15)', text: stitchColors.secondary, border: 'rgba(255, 255, 255, 0.1)' };
-  }
-};
+// One colour per document type, shared by the creation tiles and the cards below.
+const DOC_TYPE_THEME = {
+  cv: { Icon: FileText, color: stitchColors.primary, tint: stitchColors.siennaBg },
+  lettre_motivation: { Icon: Mail, color: stitchColors.corailInk, tint: stitchColors.corailBg },
+  stage: { Icon: Briefcase, color: stitchColors.soleilInk, tint: stitchColors.soleilBg },
+  memoire: { Icon: GraduationCap, color: stitchColors.mentheInk, tint: stitchColors.emeraldBg },
+} as const;
+
+const docTheme = (type: string) => DOC_TYPE_THEME[type as keyof typeof DOC_TYPE_THEME] ?? DOC_TYPE_THEME.cv;
 
 const TYPE_TILES = [
-  { key: 'cv', label: 'CV', Icon: FileText, color: '#60A5FA', tint: 'rgba(96,165,250,0.14)', hasAi: true, priceLabel: 'Inclus' },
-  { key: 'lettre_motivation', label: 'Lettre IA', Icon: Mail, color: '#F472B6', tint: 'rgba(244,114,182,0.14)', hasAi: true, priceLabel: 'Inclus' },
-  { key: 'stage', label: 'Rapport de stage', Icon: Briefcase, color: '#FBBF24', tint: 'rgba(251,191,36,0.14)', hasAi: true, get priceLabel() { return 'Plan gratuit · 2 000 FCFA'; } },
-  { key: 'memoire', label: 'Mémoire Complet', Icon: GraduationCap, color: '#A855F7', tint: 'rgba(168,85,247,0.14)', hasAi: true, get priceLabel() { return 'Plan gratuit · dès 1 000 F/chapitre'; } },
+  { key: 'cv', label: 'CV' },
+  { key: 'lettre_motivation', label: 'Lettre IA' },
+  { key: 'stage', label: 'Rapport de stage' },
+  { key: 'memoire', label: 'Mémoire Complet' },
 ] as const;
+
+const shortDate = (value: string) => new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
 const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', web: 'Georgia, serif' }) as string;
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', web: 'monospace' }) as string;
@@ -149,6 +147,80 @@ const COMMON_SKILLS = [
   'Travail en équipe', 'Gestion de projet', 'Excel / Tableur',
   'Power BI', 'Réseaux sociaux',
 ];
+
+// ─── Library blocks ───────────────────────────────────────────────────────────
+function SectionHeader({ title, count }: { title: string; count: number }) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
+      {count > 0 ? <Text style={styles.sectionCount}>{count}</Text> : null}
+    </View>
+  );
+}
+
+function EmptyCard({ type, title, text, action, onPress }: { type: string; title: string; text: string; action: string; onPress: () => void }) {
+  const { Icon, color, tint } = docTheme(type);
+  return (
+    <View style={styles.libraryCard}>
+      <View style={styles.cardTop}>
+        <View style={[styles.cardIcon, { backgroundColor: tint }]}>
+          <Icon size={20} color={color} strokeWidth={2} />
+        </View>
+        <View style={styles.cardTextCol}>
+          <Text style={styles.cardTitle}>{title}</Text>
+          <Text style={styles.cardMeta}>{text}</Text>
+        </View>
+      </View>
+      <View style={styles.cardActions}>
+        <CardAction label={action} onPress={onPress} />
+      </View>
+    </View>
+  );
+}
+
+function CardAction({ label, Icon, onPress, outline = false, testID }: { label: string; Icon?: typeof Eye; onPress: () => void; outline?: boolean; testID?: string }) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.cardAction, outline && styles.cardActionOutline, pressed && styles.cardPressed]}
+    >
+      {Icon ? <Icon size={15} color={outline ? stitchColors.inkSoft : stitchColors.primary} strokeWidth={2.2} /> : null}
+      <Text style={[styles.cardActionText, outline && styles.cardActionTextOutline]} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function LibraryCard({ type, title, meta, isWide, onOpen, onDelete, children }: {
+  type: string; title: string; meta: string; isWide: boolean; onOpen: () => void; onDelete: () => void; children: React.ReactNode;
+}) {
+  const { Icon, color, tint } = docTheme(type);
+  return (
+    <View style={[styles.libraryCard, isWide && styles.libraryCardWide]}>
+      <View style={styles.cardTop}>
+        <Pressable style={({ pressed }) => [styles.cardOpen, pressed && styles.cardPressed]} onPress={onOpen}>
+          <View style={[styles.cardIcon, { backgroundColor: tint }]}>
+            <Icon size={20} color={color} strokeWidth={2} />
+          </View>
+          <View style={styles.cardTextCol}>
+            <Text style={styles.cardTitle} numberOfLines={3}>{title}</Text>
+            <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text>
+          </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Supprimer ${title}`}
+          onPress={onDelete}
+          style={({ pressed }) => [styles.cardDelete, pressed && styles.cardDeletePressed]}
+        >
+          <Trash2 size={18} color={stitchColors.inkMuted} strokeWidth={1.8} />
+        </Pressable>
+      </View>
+      <View style={styles.cardActions}>{children}</View>
+    </View>
+  );
+}
 
 function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreenProps) {
   const { width } = useWindowDimensions();
@@ -276,19 +348,34 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
 
   const renderPhotoControls = () => (
     <View style={styles.cvPhotoRow}>
+      {cvPhoto ? (
+        <Image source={{ uri: cvPhoto }} style={styles.cvPhotoThumb} />
+      ) : (
+        <View style={[styles.cvPhotoThumb, styles.cvPhotoThumbEmpty]}>
+          <Camera size={18} color={stitchColors.primary} />
+        </View>
+      )}
+      <View style={styles.cardTextCol}>
+        <Text style={styles.cvPhotoTitle}>Ma photo</Text>
+        {cvPhoto ? (
+          <Pressable accessibilityRole="button" onPress={onRemovePhoto} disabled={photoBusy} hitSlop={10}>
+            <Text style={styles.cvPhotoRemoveText}>Retirer</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.cvPhotoHint}>Facultative</Text>
+        )}
+      </View>
       <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={cvPhoto ? 'Changer ma photo' : 'Ajouter ma photo'}
         style={({ pressed }) => [styles.cvPhotoBtn, pressed && { opacity: 0.88 }, photoBusy && styles.buttonDisabled]}
         onPress={onPickPhoto}
         disabled={photoBusy}
+        hitSlop={8}
       >
         {photoBusy ? <ActivityIndicator size="small" color={stitchColors.primary} /> : null}
-        <Text style={styles.cvPhotoBtnText}>{cvPhoto ? 'Changer ma photo' : 'Ajouter ma photo'}</Text>
+        <Text style={styles.cvPhotoBtnText}>{cvPhoto ? 'Changer' : 'Ajouter'}</Text>
       </Pressable>
-      {cvPhoto ? (
-        <Pressable onPress={onRemovePhoto} disabled={photoBusy} style={styles.cvPhotoRemove}>
-          <Text style={styles.cvPhotoRemoveText}>Retirer</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 
@@ -312,7 +399,8 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
       setDocuments(nextDocs);
     } catch (err: any) {
       if (cachedDocumentsList === null) {
-        setError(err.message || 'Erreur de connexion.');
+        // fetch() rejects with an English TypeError when the network is down.
+        setError(err instanceof TypeError ? 'Connexion impossible. Vérifie ton réseau puis réessaie.' : err.message || 'Erreur de connexion.');
       }
     } finally {
       setLoading(false);
@@ -391,7 +479,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
     documentType: string,
     messages: Array<{ role: 'user' | 'assistant'; content: string }>,
   ) => {
-    let result = await writeDocument({ documentId, documentType, scope: 'first_part', messages });
+    let result = await writeDocument({ documentId, documentType, scope: 'first_part', messages, background: true });
     if (!result.ok && result.code === 'FIRST_PART_USED') {
       const accepted = await new Promise<boolean>((resolve) => {
         AppAlert.alert(
@@ -405,7 +493,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
         );
       });
       if (!accepted) return;
-      result = await writeDocument({ documentId, documentType, scope: 'full', messages });
+      result = await writeDocument({ documentId, documentType, scope: 'full', messages, background: true });
     }
     if (!result.ok) {
       AppAlert.alert('Rédaction impossible', `${result.message}\n\nTon document est créé avec son plan.`);
@@ -562,19 +650,62 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
     if (t === 'lettre_motivation') return 'Lettre de motivation';
     if (t === 'memoire') return 'Mémoire';
     if (t === 'blank') return 'Personnalisé';
-    return 'Stage';
+    return 'Rapport de stage';
   };
 
-  // Rapports de stage get their own section; the rest stays under "Mes documents récents".
+  // Rapports de stage get their own section; the rest goes under "Mes autres documents".
   const reportDocs = documents.filter((doc) => doc.template_type === 'stage');
   const otherDocs = documents.filter((doc) => doc.template_type !== 'stage');
+
+  const confirmDelete = (message: string, onConfirm: () => Promise<void>) => {
+    AppAlert.alert('Confirmer', message, [
+      { text: 'Annuler', style: 'cancel' },
+      {
+        text: 'Supprimer', style: 'destructive',
+        onPress: async () => {
+          try {
+            await onConfirm();
+          } catch {
+            AppAlert.alert('Erreur', 'Suppression impossible.');
+          }
+        },
+      },
+    ]);
+  };
+
+  const deleteDocument = (doc: Document) => confirmDelete(`Supprimer « ${doc.title} » ?`, async () => {
+    const res = await authFetch(`/api/mobile/documents/${doc.id}`, { method: 'DELETE' });
+    if (!res.ok) throw new Error('delete failed');
+    cachedDocumentsList = cachedDocumentsList?.filter((d) => d.id !== doc.id) ?? null;
+    setDocuments((list) => list.filter((d) => d.id !== doc.id));
+  });
+
+  const deleteSavedCv = (cv: SavedCv) => confirmDelete(`Supprimer le CV « ${savedCvTitle(cv)} » ?`, async () => {
+    const next = await removeCvFromLibrary(cv.id);
+    cachedSavedCvsList = next;
+    setSavedCvs(next);
+  });
+
+  const renderDocument = (doc: Document) => (
+    <LibraryCard
+      key={doc.id}
+      type={doc.template_type}
+      title={doc.title}
+      meta={doc.template_type === 'stage' ? `Modifié le ${shortDate(doc.updated_at)}` : `${templateLabel(doc.template_type)} · ${shortDate(doc.updated_at)}`}
+      isWide={isWide}
+      onOpen={() => onEditDocument(doc.id)}
+      onDelete={() => deleteDocument(doc)}
+    >
+      <CardAction label="Éditer" Icon={Edit3} onPress={() => onEditDocument(doc.id)} />
+    </LibraryCard>
+  );
 
   // ─── Render ─────────────────────────────────────────────────────────────────
   if (loading && documents.length === 0) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={stitchColors.emeraldTone} />
-        <Text style={styles.loadingText}>Chargement de vos documents...</Text>
+        <Text style={styles.loadingText}>Chargement de tes documents…</Text>
       </View>
     );
   }
@@ -610,38 +741,33 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
       <View style={styles.optionsCard}>
         <Text style={styles.optionsTitle}>Options de rédaction</Text>
         <View style={styles.tileGrid}>
-          {TYPE_TILES.map((tile) => (
-            <Pressable
-              key={tile.key}
-              style={({ pressed }) => [styles.tile, isWide && styles.tileWide, pressed && styles.tilePressed]}
-              onPress={() => chooseType(tile.key)}
-            >
-              <View style={[styles.tileIcon, { backgroundColor: tile.tint }]}>
-                <tile.Icon size={20} color={tile.color} strokeWidth={2} />
-              </View>
-              <Text style={styles.tileLabel} numberOfLines={2}>{tile.label}</Text>
-              {tile.hasAi ? <Text style={styles.tileBadge}>IA</Text> : null}
-            </Pressable>
-          ))}
+          {TYPE_TILES.map((tile) => {
+            const { Icon, color, tint } = docTheme(tile.key);
+            return (
+              <Pressable
+                key={tile.key}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.tile, isWide && styles.tileWide, pressed && styles.tilePressed]}
+                onPress={() => chooseType(tile.key)}
+              >
+                <View style={[styles.tileIcon, { backgroundColor: tint }]}>
+                  <Icon size={20} color={color} strokeWidth={2} />
+                </View>
+                <Text style={styles.tileLabel} numberOfLines={2}>{tile.label}</Text>
+                <Text style={styles.tileBadge}>IA</Text>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
       {/* ── Vitrine CV Officiel RH : choix du gabarit et de la photo ──── */}
       <View style={styles.cvShowcaseCard}>
-        <View style={styles.cvShowcaseHeader}>
-          <View style={styles.cvShowcaseBadge}>
-            <Sparkles size={11} color={stitchColors.primary} />
-            <Text style={styles.cvShowcaseBadgeText}>Modèle {selectedTemplate.label}</Text>
-          </View>
-          <Text style={styles.cvShowcaseFormat}>{selectedTemplate.description}</Text>
-        </View>
-        <Text style={styles.cvShowcaseTitle}>Curriculum vitae</Text>
+        <Text style={styles.cvShowcaseTitle}>Mon CV officiel</Text>
         <Text style={styles.cvShowcaseDesc}>
           Choisis la mise en page, ajoute ta photo. Ce qui manque reste marqué [à compléter].
         </Text>
-        <View style={styles.cvTemplateGallery}>
-          <CvTemplatePickerButton value={cvTemplate} onChange={setCvTemplate} />
-        </View>
+        <CvTemplatePickerButton value={cvTemplate} onChange={setCvTemplate} label="Design" compact />
         {renderPhotoControls()}
         <View style={styles.cvShowcaseActions}>
           <Pressable
@@ -649,50 +775,45 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
             onPress={() => setCvPreviewVisible(true)}
           >
             <Eye size={15} color={stitchColors.white} strokeWidth={2.2} style={{ marginRight: 6 }} />
-            <Text style={styles.cvPreviewBtnText}>Aperçu du CV Officiel RH</Text>
+            <Text style={styles.cvPreviewBtnText}>Aperçu du CV</Text>
           </Pressable>
         </View>
       </View>
 
-      <Text style={styles.sectionLabel}>Mes CV</Text>
-      {savedCvs.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>Aucun CV enregistré</Text>
-          <Text style={styles.emptyText}>
-            Chaque CV créé pour une candidature ou exporté en PDF apparaît ici.
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.listContainer}>
-          {savedCvs.map((cv) => (
-            <View key={cv.id} style={styles.documentCard}>
-              <View style={styles.cardHeader}>
-                <View style={[styles.templateBadge, { backgroundColor: 'rgba(99, 102, 241, 0.15)', borderColor: 'rgba(255, 255, 255, 0.1)' }]}>
-                  <Text style={[styles.templateBadgeText, { color: stitchColors.secondary }]}>
-                    {cv.jobId ? 'Candidature' : 'CV général'}
-                  </Text>
-                </View>
-                <Text style={styles.cardDate}>
-                  {new Date(cv.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
-                </Text>
-              </View>
-              <Text style={styles.cardTitle}>{savedCvTitle(cv)}</Text>
-              <Pressable
-                testID={`saved-cv-jury-${cv.id}`}
-                onPress={() => { setSavedCvTab('jury'); setSelectedSavedCv(cv); }}
-                style={styles.juryLink}
+      <View style={styles.section}>
+        <SectionHeader title="Mes CV" count={savedCvs.length} />
+        {savedCvs.length === 0 ? (
+          <EmptyCard
+            type="cv"
+            title="Aucun CV enregistré"
+            text="Chaque CV créé pour une candidature ou exporté en PDF apparaît ici."
+            action="Créer un CV"
+            onPress={() => chooseType('cv')}
+          />
+        ) : (
+          <View style={styles.listContainer}>
+            {savedCvs.map((cv) => (
+              <LibraryCard
+                key={cv.id}
+                type="cv"
+                title={savedCvTitle(cv)}
+                meta={`${cv.jobId ? 'Candidature' : 'CV général'} · ${shortDate(cv.createdAt)}`}
+                isWide={isWide}
+                onOpen={() => { setSavedCvTab('preview'); setSelectedSavedCv(cv); }}
+                onDelete={() => deleteSavedCv(cv)}
               >
-                <Text style={styles.juryLinkText}>
-                  {cv.review ? `Jury : ${cv.review.score}/7 retiennent ce CV · revoir` : 'Faire juger ce CV'}
-                </Text>
-              </Pressable>
-              <View style={styles.cardActions}>
-                <Pressable style={[styles.actionButton, styles.editButton]} onPress={() => { setSavedCvTab('preview'); setSelectedSavedCv(cv); }}>
-                  <Eye size={13} color={stitchColors.white} strokeWidth={2.2} style={{ marginRight: 6 }} />
-                  <Text style={styles.editButtonText}>Voir</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.actionButton, styles.pdfButton]}
+                <CardAction label="Voir" Icon={Eye} onPress={() => { setSavedCvTab('preview'); setSelectedSavedCv(cv); }} />
+                <CardAction
+                  testID={`saved-cv-jury-${cv.id}`}
+                  label={cv.review ? `Jury ${cv.review.score}/7` : 'Faire juger'}
+                  Icon={Scale}
+                  outline
+                  onPress={() => { setSavedCvTab('jury'); setSelectedSavedCv(cv); }}
+                />
+                <CardAction
+                  label="PDF"
+                  Icon={Download}
+                  outline
                   onPress={async () => {
                     try {
                       await exportOfficialCvPdf(cv.officialCv, cv.templateId, cv.style);
@@ -700,151 +821,56 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
                       AppAlert.alert('Erreur', 'Impossible d’exporter ce CV.');
                     }
                   }}
-                >
-                  <Download size={13} color="#38BDF8" strokeWidth={2.2} style={{ marginRight: 6 }} />
-                  <Text style={styles.pdfButtonText}>PDF</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.actionButton, styles.deleteButton]}
-                  onPress={() => {
-                    AppAlert.alert('Confirmer', `Supprimer le CV « ${savedCvTitle(cv)} » ?`, [
-                      { text: 'Annuler', style: 'cancel' },
-                      {
-                        text: 'Supprimer', style: 'destructive',
-                        onPress: async () => {
-                          const next = await removeCvFromLibrary(cv.id);
-                          setSavedCvs(next);
-                        },
-                      },
-                    ]);
-                  }}
-                >
-                  <Trash2 size={14} color={stitchColors.error} strokeWidth={1.8} />
-                </Pressable>
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
+                />
+              </LibraryCard>
+            ))}
+          </View>
+        )}
+      </View>
 
-      <Text style={styles.sectionLabel}>Mes rapports de stage</Text>
-      {reportDocs.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>Aucun rapport de stage</Text>
-          <Text style={styles.emptyText}>Tes rapports de stage créés apparaissent ici.</Text>
-        </View>
-      ) : (
-        <View style={styles.listContainer}>
-          {reportDocs.map((doc) => (
-            <View key={doc.id} style={styles.documentCard}>
-              <View style={styles.cardHeader}>
-                <View style={[styles.templateBadge, { backgroundColor: 'rgba(251, 191, 36, 0.15)', borderColor: 'rgba(255, 255, 255, 0.1)' }]}>
-                  <Text style={[styles.templateBadgeText, { color: '#FBBF24' }]}>Rapport de stage</Text>
-                </View>
-                <Text style={styles.cardDate}>
-                  {new Date(doc.updated_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
-                </Text>
-              </View>
-              <Text style={styles.cardTitle}>{doc.title}</Text>
-              <View style={styles.cardActions}>
-                <Pressable style={[styles.actionButton, styles.editButton]} onPress={() => onEditDocument(doc.id)}>
-                  <Edit3 size={13} color={stitchColors.white} strokeWidth={2.2} style={{ marginRight: 6 }} />
-                  <Text style={styles.editButtonText}>Éditer</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.actionButton, styles.deleteButton]}
-                  onPress={() => {
-                    AppAlert.alert('Confirmer', `Supprimer "${doc.title}" ?`, [
-                      { text: 'Annuler', style: 'cancel' },
-                      {
-                        text: 'Supprimer', style: 'destructive',
-                        onPress: async () => {
-                          try {
-                            await authFetch(`/api/mobile/documents/${doc.id}`, { method: 'DELETE' });
-                            setDocuments((p) => p.filter((d) => d.id !== doc.id));
-                          } catch { AppAlert.alert('Erreur', 'Suppression impossible.'); }
-                        },
-                      },
-                    ]);
-                  }}
-                >
-                  <Trash2 size={14} color={stitchColors.error} strokeWidth={1.8} />
-                </Pressable>
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
-
-      <Text style={styles.sectionLabel}>Mes documents récents</Text>
-
+      {/* Reports and other documents share one request: a failure is shown once for both. */}
       {error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryButton} onPress={() => void fetchDocuments()}>
-            <Text style={styles.retryText}>Réessayer</Text>
-          </Pressable>
-        </View>
-      ) : documents.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>Aucun document récent</Text>
-          <Text style={styles.emptyText}>
-            Commence par créer un CV ou une lettre ci-dessus.
-          </Text>
+        <View style={styles.section}>
+          <SectionHeader title="Mes documents" count={0} />
+          <View style={[styles.libraryCard, styles.errorBox]}>
+            <Text style={styles.errorText}>{error}</Text>
+            <View style={styles.cardActions}>
+              <CardAction label="Réessayer" onPress={() => void fetchDocuments()} />
+            </View>
+          </View>
         </View>
       ) : (
-        <View style={styles.listContainer}>
-          {otherDocs.map((doc) => {
-            const dateStr = new Date(doc.updated_at).toLocaleDateString('fr-FR', {
-              day: 'numeric', month: 'short',
-            });
-            const badgeTheme = getDocBadgeTheme(doc.template_type);
-            return (
-              <View key={doc.id} style={styles.documentCard}>
-                <View style={styles.cardHeader}>
-                  <View style={[styles.templateBadge, {
-                    backgroundColor: badgeTheme.bg,
-                    borderColor: badgeTheme.border,
-                  }]}>
-                    <Text style={[styles.templateBadgeText, {
-                      color: badgeTheme.text,
-                    }]}>{templateLabel(doc.template_type)}</Text>
-                  </View>
-                  <Text style={styles.cardDate}>{dateStr}</Text>
-                </View>
-                <Text style={styles.cardTitle}>{doc.title}</Text>
-                <View style={styles.cardActions}>
-                  <Pressable style={[styles.actionButton, styles.editButton]} onPress={() => onEditDocument(doc.id)}>
-                    <Edit3 size={13} color={stitchColors.white} strokeWidth={2.2} style={{ marginRight: 6 }} />
-                    <Text style={styles.editButtonText}>Éditer</Text>
-                  </Pressable>
-                  <Pressable style={[styles.actionButton, styles.pdfButton]} onPress={() => {
-                    AppAlert.alert('Ouvrir', 'Veuillez ouvrir le document en cliquant sur "Éditer" pour générer et exporter le PDF nativement.');
-                  }}>
-                    <Download size={13} color="#38BDF8" strokeWidth={2.2} style={{ marginRight: 6 }} />
-                    <Text style={styles.pdfButtonText}>PDF</Text>
-                  </Pressable>
-                  <Pressable style={[styles.actionButton, styles.deleteButton]} onPress={() => {
-                    AppAlert.alert('Confirmer', `Supprimer "${doc.title}" ?`, [
-                      { text: 'Annuler', style: 'cancel' },
-                      {
-                        text: 'Supprimer', style: 'destructive',
-                        onPress: async () => {
-                          try {
-                            await authFetch(`/api/mobile/documents/${doc.id}`, { method: 'DELETE' });
-                            setDocuments((p) => p.filter((d) => d.id !== doc.id));
-                          } catch { AppAlert.alert('Erreur', 'Suppression impossible.'); }
-                        },
-                      },
-                    ]);
-                  }}>
-                    <Trash2 size={14} color={stitchColors.error} strokeWidth={1.8} />
-                  </Pressable>
-                </View>
-              </View>
-            );
-          })}
-        </View>
+        <>
+          <View style={styles.section}>
+            <SectionHeader title="Mes rapports de stage" count={reportDocs.length} />
+            {reportDocs.length === 0 ? (
+              <EmptyCard
+                type="stage"
+                title="Aucun rapport de stage"
+                text="Le plan est gratuit, tu complètes à ton rythme."
+                action="Créer un rapport"
+                onPress={() => chooseType('stage')}
+              />
+            ) : (
+              <View style={styles.listContainer}>{reportDocs.map(renderDocument)}</View>
+            )}
+          </View>
+
+          <View style={styles.section}>
+            <SectionHeader title="Mes autres documents" count={otherDocs.length} />
+            {otherDocs.length === 0 ? (
+              <EmptyCard
+                type="memoire"
+                title="Aucun autre document"
+                text="Tes mémoires et documents personnalisés apparaissent ici."
+                action="Créer un mémoire"
+                onPress={() => chooseType('memoire')}
+              />
+            ) : (
+              <View style={styles.listContainer}>{otherDocs.map(renderDocument)}</View>
+            )}
+          </View>
+        </>
       )}
 
       {/* ─── SAVED CV PREVIEW ──────────────────────────────────────────── */}
@@ -1446,61 +1472,30 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: stitchColors.paperSoft,
     padding: 16,
-    marginBottom: 24,
     ...stitchShadows.card,
-  },
-  cvShowcaseHeader: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 8,
-  },
-  cvShowcaseBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(124, 58, 237, 0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(124, 58, 237, 0.25)',
-    borderRadius: 12,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-  },
-  cvShowcaseBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: stitchColors.primary,
-  },
-  cvShowcaseFormat: {
-    fontFamily: MONO,
-    fontSize: 10.5,
-    fontWeight: '600',
-    color: stitchColors.inkMuted,
   },
   cvShowcaseTitle: {
     fontFamily: SANS,
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '700',
     color: stitchColors.ink,
     marginBottom: 4,
   },
   cvShowcaseDesc: {
-    fontFamily: SANS,
-    fontSize: 12.5,
+    fontFamily: fontFamilies.inter,
+    fontSize: 13,
     color: stitchColors.inkMuted,
-    lineHeight: 18,
+    lineHeight: 19,
     marginBottom: 14,
   },
   cvShowcaseActions: {
     flexDirection: 'row',
-    gap: 10,
+    marginTop: 14,
   },
   cvPreviewBtn: {
     flex: 1,
-    height: 40,
-    borderRadius: 10,
+    height: 46,
+    borderRadius: 12,
     backgroundColor: stitchColors.primary,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1513,135 +1508,97 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
   },
 
-  sectionLabel: {
-    color: stitchColors.inkMuted,
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: MONO,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    marginBottom: 14,
-  },
-  listContainer: { gap: 12, paddingBottom: 40 },
-
-  documentCard: {
-    backgroundColor: stitchColors.white,
-    borderRadius: 16,
-    padding: 18,
-    borderColor: stitchColors.paperSoft,
-    borderWidth: 1,
-    ...stitchShadows.card,
-  },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
-  templateBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  templateBadgeText: {
-    fontFamily: MONO,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  cardDate: {
-    color: stitchColors.inkMuted,
-    fontFamily: MONO,
-    fontSize: 11,
-    fontWeight: '500',
-    letterSpacing: 0.5,
-  },
-  cardTitle: {
-    color: stitchColors.ink,
-    fontSize: 16,
-    fontWeight: '700',
-    fontFamily: SANS,
-    lineHeight: 22,
-    marginBottom: 16,
-  },
-  // Wraps on narrow phones so "Voir / PDF / supprimer" never overflow the card.
-  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  actionButton: { height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
-  editButton: { flexGrow: 1, flexBasis: 120, backgroundColor: stitchColors.primary },
-  editButtonText: {
-    color: stitchColors.white,
-    fontSize: 13,
-    fontWeight: '600',
-    fontFamily: SANS,
-  },
-  pdfButton: {
-    paddingHorizontal: 14,
-    backgroundColor: 'rgba(56, 189, 248, 0.12)',
-    borderColor: 'rgba(56, 189, 248, 0.25)',
-    borderWidth: 1,
-  },
-  pdfButtonText: {
-    color: stitchColors.tertiary,
-    fontSize: 12,
-    fontWeight: '700',
-    fontFamily: MONO,
-    letterSpacing: 0.8,
-  },
-  deleteButton: {
-    width: 38,
-    backgroundColor: 'rgba(239, 68, 68, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.2)',
-  },
-  deleteButtonText: { color: stitchColors.error, fontSize: 13, fontWeight: 'bold' },
-
-  emptyBox: {
-    paddingVertical: 36,
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    backgroundColor: stitchColors.white,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: stitchColors.paperSoft,
-    ...stitchShadows.card,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: stitchColors.ink,
-    fontFamily: SANS,
-    marginBottom: 6,
-  },
-  emptyText: {
-    fontSize: 13,
-    color: stitchColors.inkMuted,
+  // Bibliothèque : CV, rapports, autres documents
+  section: { marginTop: 28 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
+  sectionTitle: { fontFamily: SANS, fontSize: 17, lineHeight: 24, fontWeight: '700', color: stitchColors.ink },
+  sectionCount: {
+    minWidth: 24,
     textAlign: 'center',
-    lineHeight: 19,
-    fontFamily: SANS,
-    maxWidth: 280,
+    fontFamily: fontFamilies.interSemi,
+    fontSize: 12,
+    lineHeight: 16,
+    color: stitchColors.primary,
+    backgroundColor: stitchColors.siennaBg,
+    borderRadius: 999,
+    overflow: 'hidden',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
+  listContainer: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
 
-  // Choix du gabarit et photo du CV
-  cvTemplateGallery: { marginTop: 12 },
-  cvPhotoRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12, marginTop: 10 },
+  libraryCard: {
+    width: '100%',
+    backgroundColor: stitchColors.white,
+    borderRadius: 18,
+    padding: 16,
+    borderColor: stitchColors.paperSoft,
+    borderWidth: 1,
+    ...stitchShadows.card,
+  },
+  libraryCardWide: { width: 'auto', flexBasis: '45%', flexGrow: 1 },
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  cardOpen: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  cardPressed: { opacity: 0.8 },
+  cardIcon: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  cardTextCol: { flex: 1, minWidth: 0 },
+  cardTitle: { fontFamily: fontFamilies.displaySemi, fontSize: 15, lineHeight: 21, color: stitchColors.ink },
+  cardMeta: { fontFamily: fontFamilies.inter, fontSize: 13, lineHeight: 19, color: stitchColors.inkMuted, marginTop: 2 },
+  cardDelete: { width: 44, height: 44, marginLeft: -4, marginRight: -10, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  cardDeletePressed: { backgroundColor: stitchColors.errorBg },
+  // Wraps on narrow phones so the actions never overflow the card.
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  cardAction: {
+    flexGrow: 1,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: stitchColors.siennaBg,
+  },
+  cardActionOutline: { backgroundColor: stitchColors.white, borderColor: stitchColors.glassBorder },
+  cardActionText: { fontFamily: fontFamilies.interSemi, fontSize: 13.5, color: stitchColors.primary },
+  cardActionTextOutline: { color: stitchColors.inkSoft },
+
+  // Photo du CV : même gabarit que la ligne « Design du CV »
+  cvPhotoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: stitchRadius.md,
+    borderWidth: 1.5,
+    borderColor: stitchColors.outlineVariant,
+    backgroundColor: stitchColors.white,
+  },
+  cvPhotoThumb: { width: 36, height: 36, borderRadius: 10 },
+  cvPhotoThumbEmpty: { backgroundColor: stitchColors.siennaBg, alignItems: 'center', justifyContent: 'center' },
+  cvPhotoTitle: { fontFamily: fontFamilies.interSemi, fontSize: 14.5, color: stitchColors.ink },
+  cvPhotoHint: { fontFamily: fontFamilies.inter, fontSize: 11.5, color: stitchColors.inkMuted, marginTop: 1 },
   cvPhotoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: stitchColors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: stitchRadius.full,
+    backgroundColor: stitchColors.siennaBg,
   },
-  cvPhotoBtnText: { fontSize: 13, fontWeight: '700', color: stitchColors.primary },
-  cvPhotoRemove: { height: 36, justifyContent: 'center' },
-  cvPhotoRemoveText: { fontSize: 13, fontWeight: '600', color: stitchColors.inkMuted },
-  cvPreviewControls: { paddingHorizontal: 16, paddingBottom: 4 },
+  cvPhotoBtnText: { fontFamily: fontFamilies.interSemi, fontSize: 12, color: stitchColors.primary },
+  cvPhotoRemoveText: { fontFamily: fontFamilies.interMedium, fontSize: 12, color: stitchColors.inkMuted, marginTop: 1 },
+  cvPreviewControls: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 },
   officialCvPreviewBox: { flex: 1, marginHorizontal: 12, marginBottom: 8, borderRadius: 12, overflow: 'hidden', backgroundColor: stitchColors.white },
   savedCvTabs: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
   savedCvTab: { flex: 1, minHeight: 40, borderRadius: 10, borderWidth: 1, borderColor: stitchColors.surfaceContainerHigh, alignItems: 'center', justifyContent: 'center' },
   savedCvTabOn: { borderColor: stitchColors.primary, backgroundColor: stitchColors.primaryContainer },
   savedCvTabText: { color: stitchColors.primary, fontWeight: '600' },
-  juryLink: { paddingVertical: 6, marginBottom: 4 },
-  juryLinkText: { color: stitchColors.primary, fontWeight: '600', fontSize: 13 },
 
   // Modale CV Officiel RH
   officialCvModalOverlay: {
@@ -1716,27 +1673,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-  errorBox: { padding: 30, alignItems: 'center' },
-  errorText: {
-    color: stitchColors.sienna,
-    fontSize: 14,
-    textAlign: 'center',
-    marginBottom: 16,
-    fontFamily: SERIF,
-    fontStyle: 'italic',
-  },
-  retryButton: {
-    backgroundColor: stitchColors.surfaceContainerHigh,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 2,
-  },
-  retryText: {
-    color: stitchColors.white,
-    fontSize: 13,
-    fontWeight: '700',
-    fontFamily: SERIF,
-  },
+
+  errorBox: { alignItems: 'center' },
+  errorText: { fontFamily: fontFamilies.inter, fontSize: 14, lineHeight: 20, color: stitchColors.inkSoft, textAlign: 'center' },
 
   // Modal
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.6)', justifyContent: 'flex-end' },

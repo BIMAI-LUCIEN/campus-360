@@ -3,7 +3,8 @@ import { Platform } from 'react-native';
 import { authFetchRawAt, filesBaseUrl, getAuthHeaders, mobileApiBaseUrl } from '../auth/betterAuth';
 
 // Student PDF contributions (Module 27): pick up to 10 PDF, send them one per
-// request with a shared batch id, follow their review, earn 10 coins each.
+// request with a shared batch id, follow their review, earn 50 coins every 5
+// published PDFs.
 
 export type ContributionStatus =
   | 'analyzing'
@@ -40,6 +41,14 @@ export type Contribution = {
 };
 
 export type PickedPdf = { uri: string; name: string; size?: number; webFile?: Blob };
+
+// Same values as mobile-api/lib/pricing.ts (checked by pricing.test.mjs).
+export const REWARD_COINS = 50;
+export const REWARD_EVERY = 5;
+export const REWARD_LABEL = `${REWARD_COINS} coins tous les ${REWARD_EVERY} PDF publiés`;
+
+/** `pending`: published PDFs waiting for the next reward; `earned`: coins received so far. */
+export type ContributionReward = { coins: number; every: number; pending: number; earned: number };
 
 export const MAX_FILES = 10;
 export const MAX_MB = 20;
@@ -124,7 +133,7 @@ export const uploadContribution = async (
   });
 };
 
-export const listContributions = async (): Promise<Contribution[]> => {
+export const listContributions = async (): Promise<{ uploads: Contribution[]; reward: ContributionReward | null }> => {
   let res: Response;
   try {
     res = await authFetchRawAt(mobileApiBaseUrl, '/api/mobile/contributions');
@@ -132,7 +141,8 @@ export const listContributions = async (): Promise<Contribution[]> => {
     throw new Error('Connexion impossible. Vérifie ton réseau et réessaie.');
   }
   if (!res.ok) throw new Error(await readError(res, `Chargement impossible (${res.status}).`));
-  return ((await res.json()) as { uploads: Contribution[] }).uploads;
+  const payload = (await res.json()) as { uploads: Contribution[]; reward?: ContributionReward };
+  return { uploads: payload.uploads, reward: payload.reward ?? null };
 };
 
 export const updateContributionSheet = async (id: string, sheet: ContributionSheet): Promise<Contribution> => {

@@ -31,6 +31,7 @@ export const stitchColors = {
   emerald: '#10B981',
   emeraldDeep: '#059669',
   emeraldTone: '#059669',
+  scrim: 'rgba(15, 23, 42, 0.45)',
   emeraldBg: 'rgba(16, 185, 129, 0.08)',
   emeraldSoft: 'rgba(16, 185, 129, 0.16)',
 

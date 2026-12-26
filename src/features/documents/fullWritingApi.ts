@@ -4,7 +4,7 @@ import { authFetchRaw, authFetchRawAt, mobileApiBaseUrl } from '../auth/betterAu
 // account, the rest is paid in coins and written from what is already there.
 
 export type WritingFailure = { ok: false; code?: string; price?: number; message: string };
-export type WritingResult = { ok: true; remainingCredits?: number; unlockedOnly?: boolean } | WritingFailure;
+export type WritingResult = { ok: true; remainingCredits?: number; unlockedOnly?: boolean; running?: boolean } | WritingFailure;
 
 /** The AI will not write this section until the document is paid. */
 export class WritingLockedError extends Error {}
@@ -18,11 +18,27 @@ export const assistantFetch = async <T,>(path: string, init: RequestInit = {}): 
   throw data.code === 'WRITING_LOCKED' ? new WritingLockedError(message) : new Error(message);
 };
 
+export type WritingProgress = {
+  id: string;
+  state: 'running' | 'done' | 'partial' | 'failed' | 'interrupted';
+  scope: 'first_part' | 'full';
+  total: number;
+  done: number;
+  /** Paid or offered sections the AI still has to write, without a new payment. */
+  owed: { id: string; title: string }[];
+};
+export type WrittenSection = { id: string; title: string; content_html: string; sort_order: number; is_system: boolean };
+
+export const fetchWriting = (documentId: string) =>
+  assistantFetch<{ writing: WritingProgress | null; sections: WrittenSection[] }>(`/api/mobile/documents/${documentId}/writing`);
+
+/** Asks for the writing; the server answers at once and goes on by itself (`running`). */
 export const writeDocument = async (input: {
   documentId: string;
   documentType: string;
   scope: 'first_part' | 'full';
   messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  background?: boolean;
 }): Promise<WritingResult> => {
   const response = await authFetchRaw('/api/mobile/documents/generate-full', {
     method: 'POST',
@@ -36,11 +52,14 @@ export const writeDocument = async (input: {
   const data = (await response.json().catch(() => ({}))) as {
     remainingCredits?: number;
     unlockedOnly?: boolean;
+    background?: boolean;
     code?: string;
     price?: number;
     error?: string;
   };
-  if (response.ok) return { ok: true, remainingCredits: data.remainingCredits, unlockedOnly: data.unlockedOnly };
+  if (response.ok) {
+    return { ok: true, remainingCredits: data.remainingCredits, unlockedOnly: data.unlockedOnly, running: data.background === true };
+  }
   return {
     ok: false,
     code: data.code,

@@ -16,7 +16,7 @@ import {
   type CoverLogos,
 } from './documentRender';
 import type { DocumentStyle, HeaderFooterSlot } from './documentStyle';
-import { findTodoMarkers, highlightTodoMarkers, numberDocument, type CaptionEntry, type TocEntry } from './documentNumbering';
+import { CHECK_START, findTodoMarkers, highlightTodoMarkers, LEGACY_LABEL, NOT_GAPS, TODO, numberDocument, tocEntriesFor, type CaptionEntry, type TocEntry } from './documentNumbering';
 
 // HTML pages loaded in WebViews/iframes: the section editor, the whole-document
 // preview and the small style sample. Content styles come from the document
@@ -246,6 +246,7 @@ export function buildWysiwygHtml(initialContentHtml: string, title: string, styl
   .tb.active { background: ${c.siennaBg}; border-color: ${c.siennaSoft}; color: ${c.siennaDeep}; }
   .tb.text { font-size: 13px; }
   .tb .serif { font-family: Georgia, serif; font-size: 16px; }
+  ::highlight(doc-todo) { background-color: ${c.warningBg}; color: ${c.warningDeep}; text-decoration: underline; text-decoration-color: ${c.warningTone}; }
   .sep { flex: 0 0 auto; width: 1px; height: 22px; background: ${c.glassBorder}; margin: 0 3px; }
 
 ${frameCss(style)}
@@ -313,7 +314,7 @@ ${styleToCss(style, { cssNumbering: true })}
     // Captions are numbered automatically: drop the number older captions carry.
     editor.querySelectorAll('figcaption, .doc-table-caption').forEach(function (cap) {
       const text = (cap.textContent || '').trim();
-      const cleaned = text.replace(/^(figure|fig\.?|tableau|tab\.?)\s*[\dIVXivx.]*\s*[:.\-–]\s*/i, '');
+      const cleaned = text.replace(${String(LEGACY_LABEL)}, '');
       if (cleaned !== text) cap.textContent = cleaned;
     });
 
@@ -410,19 +411,34 @@ ${styleToCss(style, { cssNumbering: true })}
 
     // Keeps the last caret inside the editor so toolbar taps act where the student was.
     let lastRange = null;
-    document.addEventListener('selectionchange', function () {
+    function readCaret() {
       const sel = window.getSelection();
       if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) lastRange = sel.getRangeAt(0).cloneRange();
+    }
+    document.addEventListener('selectionchange', function () {
+      readCaret();
       updateToolbar();
     });
+    function forgetCaret() {
+      window.getSelection().removeAllRanges();
+      lastRange = null;
+    }
 
+    function hasCaret() {
+      readCaret();
+      return !!lastRange && editor.contains(lastRange.startContainer);
+    }
+
+    // Focusing an editor nobody touched puts the caret at the very start: without a
+    // known caret, it goes to the end of the text.
     function ensureCaret() {
-      editor.focus();
       const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) return;
+      if (document.activeElement === editor && sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode) && hasCaret()) return;
+      const keep = hasCaret() ? lastRange : null;
+      editor.focus();
       sel.removeAllRanges();
-      if (lastRange) {
-        sel.addRange(lastRange);
+      if (keep) {
+        sel.addRange(keep);
       } else {
         const range = document.createRange();
         range.selectNodeContents(editor);
@@ -597,18 +613,208 @@ ${styleToCss(style, { cssNumbering: true })}
         const url = urls[img.getAttribute('data-file-id')];
         if (url) img.setAttribute('src', url);
       });
+      Object.assign(imageUrls, urls);
     }
 
     function insertAiContent(html) {
-      insertHtmlAtCaret(html);
+      if (hasCaret()) {
+        insertHtmlAtCaret(html);
+        prepareSuggestions();
+        return;
+      }
+      if (isEmptyContent()) editor.innerHTML = '';
+      editor.insertAdjacentHTML('beforeend', html);
       prepareSuggestions();
+      notifyChange();
+      if (editor.lastElementChild) editor.lastElementChild.scrollIntoView({ block: 'end' });
+    }
+
+    // « Modifier avec l'IA » works on whole blocks: those touched by the selection, or
+    // the whole section. The blocks are remembered, so the answer never lands elsewhere.
+    let editBlocks = null;
+    let lastSelection = null;
+    document.addEventListener('selectionchange', function () {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) lastSelection = sel.isCollapsed ? null : sel.getRangeAt(0).cloneRange();
+    });
+    function blocksHtml(blocks) {
+      const holder = document.createElement('div');
+      blocks.forEach(function (block) { holder.appendChild(block.cloneNode(true)); });
+      holder.querySelectorAll('img[data-file-id]').forEach(function (img) { img.removeAttribute('src'); });
+      return holder.innerHTML;
+    }
+    function requestEdit() {
+      const all = Array.from(editor.childNodes);
+      const range = lastSelection && editor.contains(lastSelection.commonAncestorContainer) && !lastSelection.collapsed ? lastSelection : null;
+      const touched = range ? all.filter(function (node) { return range.intersectsNode(node) && node.textContent.trim(); }) : [];
+      const blocks = touched.length ? all.slice(all.indexOf(touched[0]), all.indexOf(touched[touched.length - 1]) + 1) : all;
+      editBlocks = { nodes: blocks, html: blocksHtml(blocks) };
+      post({ type: 'edit-target', html: isEmptyContent() ? '' : editBlocks.html, whole: touched.length === 0 });
+    }
+    function applyEdit(html) {
+      const target = editBlocks;
+      editBlocks = null;
+      const intact = target && target.nodes.length && target.nodes.every(function (node) { return node.parentNode === editor; }) && blocksHtml(target.nodes) === target.html;
+      if (!intact) return post({ type: 'edit-stale' });
+      const holder = document.createElement('div');
+      holder.innerHTML = html;
+      const added = Array.from(holder.childNodes);
+      added.forEach(function (node) { editor.insertBefore(node, target.nodes[0]); });
+      target.nodes.forEach(function (node) { node.remove(); });
+      lastSelection = null;
+      forgetCaret();
+      applyImageUrls(imageUrls);
+      prepareSuggestions();
+      notifyChange();
+      post({ type: 'edit-done' });
     }
 
     function setEditorContent(html) {
+      const top = window.scrollY;
       editor.innerHTML = html || '<p><br></p>';
+      forgetCaret();
       prepareSuggestions();
       notifyChange();
+      window.scrollTo(0, top);
     }
+
+    // Undo and redo work on snapshots: the browser's own history forgets everything
+    // as soon as the app replaces the text. A new section is a new page, so a new history.
+    const imageUrls = {};
+    const undoSteps = [{ html: editor.innerHTML, caret: null, typing: false, time: 0 }];
+    let historyIndex = 0;
+    let restoring = false;
+    function caretOffset() {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount || !editor.contains(sel.anchorNode)) return null;
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      range.setEnd(sel.anchorNode, sel.anchorOffset);
+      return range.toString().length;
+    }
+    function placeCaret(offset) {
+      if (offset === null) return;
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+      let left = offset;
+      let node = walker.nextNode();
+      while (node && left > node.length) { left -= node.length; node = walker.nextNode(); }
+      if (!node) return;
+      const range = document.createRange();
+      range.setStart(node, left);
+      range.collapse(true);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    function recordHistory(typing) {
+      if (restoring) return;
+      const html = editor.innerHTML;
+      const last = undoSteps[historyIndex];
+      if (last.html === html) return;
+      const now = Date.now();
+      const entry = { html: html, caret: caretOffset(), typing: typing, time: now };
+      undoSteps.length = historyIndex + 1;
+      if (typing && last.typing && now - last.time < 700) undoSteps[historyIndex] = entry;
+      else undoSteps.push(entry);
+      if (undoSteps.length > 80) undoSteps.shift();
+      historyIndex = undoSteps.length - 1;
+    }
+    function moveHistory(step) {
+      const entry = undoSteps[historyIndex + step];
+      if (!entry) return;
+      historyIndex += step;
+      restoring = true;
+      const top = window.scrollY;
+      editor.innerHTML = entry.html;
+      forgetCaret();
+      selectFigure(null);
+      applyImageUrls(imageUrls);
+      prepareSuggestions();
+      placeCaret(entry.caret);
+      notifyChange();
+      window.scrollTo(0, top);
+      restoring = false;
+      updateToolbar();
+    }
+    editor.addEventListener('beforeinput', function (event) {
+      if (event.inputType !== 'historyUndo' && event.inputType !== 'historyRedo') return;
+      event.preventDefault();
+      moveHistory(event.inputType === 'historyUndo' ? -1 : 1);
+    });
+    editor.addEventListener('keydown', function (event) {
+      const key = event.key.toLowerCase();
+      if (!(event.ctrlKey || event.metaKey) || (key !== 'z' && key !== 'y')) return;
+      event.preventDefault();
+      moveHistory(key === 'y' || event.shiftKey ? 1 : -1);
+    });
+
+    // Gaps to complete: painted by the browser (CSS highlights), so nothing is added to
+    // the text, saved or exported. Same rules as locateTodos in documentNumbering.ts.
+    const INLINE = /^(A|ABBR|B|CODE|EM|FONT|I|MARK|S|SMALL|SPAN|STRIKE|STRONG|SUB|SUP|U)$/;
+    function findTodos() {
+      let text = '';
+      const spots = [];
+      (function walk(node) {
+        node.childNodes.forEach(function (child) {
+          if (child.nodeType === 3) {
+            for (let i = 0; i < child.length; i += 1) { text += /\\s/.test(child.data[i]) ? ' ' : child.data[i]; spots.push([child, i]); }
+            return;
+          }
+          if (child.nodeType !== 1) return;
+          if (child.matches('aside.doc-ai-suggestion')) { text += '\\n'; spots.push(null); return; }
+          if (child.tagName === 'BR') { text += ' '; spots.push(null); return; }
+          const block = !INLINE.test(child.tagName);
+          if (block) { text += '\\n'; spots.push(null); }
+          walk(child);
+          if (block) { text += '\\n'; spots.push(null); }
+        });
+      })(editor);
+      const seen = {};
+      const found = [];
+      for (const m of text.matchAll(${String(TODO)})) {
+        const inner = m[1] === undefined ? m[2] : m[1];
+        const check = m[1] === undefined || ${String(CHECK_START)}.test(inner);
+        if (!check && [${NOT_GAPS.map(String).join(', ')}].some(function (pattern) { return pattern.test(inner); })) continue;
+        const key = '$' + m[0];
+        const occurrence = seen[key] || 0;
+        seen[key] = occurrence + 1;
+        const first = spots[m.index];
+        const last = spots[m.index + m[0].length - 1];
+        const range = document.createRange();
+        range.setStart(first[0], first[1]);
+        range.setEnd(last[0], last[1] + 1);
+        found.push({ raw: m[0], occurrence: occurrence, range: range });
+      }
+      return found;
+    }
+    let todos = [];
+    function paintTodos() {
+      todos = findTodos();
+      if (window.CSS && CSS.highlights && window.Highlight) {
+        const highlight = new Highlight();
+        todos.forEach(function (todo) { highlight.add(todo.range); });
+        CSS.highlights.set('doc-todo', highlight);
+      }
+    }
+    function focusTodo(raw, occurrence) {
+      const todo = findTodos().find(function (item) { return item.raw === raw && item.occurrence === occurrence; });
+      if (!todo) return;
+      const box = todo.range.getBoundingClientRect();
+      window.scrollTo({ top: Math.max(0, window.scrollY + box.top - window.innerHeight / 3) });
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(todo.range);
+    }
+    editor.addEventListener('click', function (event) {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      const hit = todos.find(function (todo) {
+        return Array.from(todo.range.getClientRects()).some(function (box) {
+          return event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+        });
+      });
+      if (hit) post({ type: 'todo', raw: hit.raw, occurrence: hit.occurrence });
+    });
 
     // Pasted content keeps its structure (headings, lists, tables, bold…) but
     // loses fonts, colours, classes and Word/Docs markup.
@@ -693,8 +899,8 @@ ${styleToCss(style, { cssNumbering: true })}
     }
 
     const ACTIONS = {
-      undo: function () { ensureCaret(); document.execCommand('undo'); notifyChange(); updateToolbar(); },
-      redo: function () { ensureCaret(); document.execCommand('redo'); notifyChange(); updateToolbar(); },
+      undo: function () { moveHistory(-1); },
+      redo: function () { moveHistory(1); },
       table: insertTable,
       callout: insertCallout,
       pagebreak: insertPageBreak,
@@ -739,9 +945,12 @@ ${styleToCss(style, { cssNumbering: true })}
       return trimmed ? trimmed.split(/\\s+/).length : 0;
     }
 
-    function notifyChange() {
+    // \`event\`: the student is typing; without it, a command changed the text.
+    function notifyChange(event) {
       cleanInlineStyles();
       refreshPlaceholder();
+      recordHistory(!!event && /^(insertText|insertCompositionText|delete)/.test(event.inputType || ''));
+      paintTodos();
       const empty = isEmptyContent();
       const text = empty ? '' : (editor.innerText || editor.textContent || '');
       post({ type: 'change', html: empty ? '' : editor.innerHTML, text: text, wordCount: getWordCount(text) });
@@ -750,6 +959,7 @@ ${styleToCss(style, { cssNumbering: true })}
     editor.addEventListener('input', notifyChange);
     editor.addEventListener('keyup', updateToolbar);
     refreshPlaceholder();
+    paintTodos();
     updateToolbar();
 
     // Reports the initial word count without saving anything, then tells the app it can send image URLs.
@@ -797,10 +1007,6 @@ export function buildPreviewHtml(
     { markers: false },
   );
   const visible = numbered.sections.filter((s) => s.kind !== 'cover');
-  const tocEntries = numbered.toc.filter((e) => {
-    const owner = numbered.sections.find((s) => s.sectionMarker === e.marker);
-    return !owner || owner.kind !== 'toc';
-  });
   const todoCount = sections.reduce((n, s) => n + findTodoMarkers(s.html).length, 0);
 
   const tocHtml = (entries: TocEntry[]) =>
@@ -824,7 +1030,7 @@ export function buildPreviewHtml(
       else prelimPage += 1;
       let content = highlightTodoMarkers(section.html) || '<p class="empty-section">Section encore vide.</p>';
       if (kind === 'toc') {
-        content = tocHtml(tocEntries) + '<p class="auto-note">Généré automatiquement depuis vos titres. Les numéros de page sont ajoutés à l’export.</p>';
+        content = tocHtml(tocEntriesFor(numbered, section.title)) + '<p class="auto-note">Généré automatiquement depuis vos titres. Les numéros de page sont ajoutés à l’export.</p>';
       }
       if (kind === 'lists') {
         const t = section.title.toLowerCase();

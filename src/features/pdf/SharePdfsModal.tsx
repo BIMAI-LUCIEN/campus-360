@@ -8,6 +8,7 @@ import { fontFamilies, stitchColors, stitchRadius, stitchSpacing } from '../../t
 import { ContributionStatusChip } from './ContributionStatus';
 import {
   MAX_FILES,
+  REWARD_LABEL,
   newBatchId,
   pickPdfs,
   updateContributionSheet,
@@ -27,7 +28,7 @@ type Props = {
 };
 
 // "Partager des PDF" (Module 27): up to 10 PDF, analysed and checked for
-// duplicates one by one; each published PDF earns 50 coins.
+// duplicates one by one; every 5 published PDFs earn 50 coins.
 export function SharePdfsModal({ visible, onClose, onOpenContributions, onOpenDocument }: Props) {
   const [rights, setRights] = React.useState(false);
   const [rows, setRows] = React.useState<Row[]>([]);
@@ -81,8 +82,8 @@ export function SharePdfsModal({ visible, onClose, onOpenContributions, onOpenDo
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.kicker}>+50 coins par PDF publié</Text>
-              <Text style={styles.title}>Partager des PDF</Text>
+              <Text style={styles.kicker}>{REWARD_LABEL}</Text>
+              <Text style={styles.title}>Ajouter des PDF</Text>
             </View>
             <Pressable onPress={close} hitSlop={12} accessibilityLabel="Fermer">
               <X size={20} color={stitchColors.inkSubtle} />
@@ -93,8 +94,9 @@ export function SharePdfsModal({ visible, onClose, onOpenContributions, onOpenDo
             {rows.length === 0 ? (
               <>
                 <Text style={styles.lead}>
-                  Annales, cours, TD ou corrigés : choisis jusqu’à {MAX_FILES} PDF (20 Mo maximum chacun). Chaque
-                  document est analysé, comparé au catalogue, puis validé par l’équipe avant publication.
+                  Annales, cours, TD ou corrigés : choisis jusqu’à {MAX_FILES} PDF (20 Mo maximum chacun). Seuls
+                  comptent les PDF complets, lisibles, utiles pour réviser et absents du catalogue. L’équipe valide
+                  chaque document avant publication.
                 </Text>
                 <Pressable style={styles.rightsRow} onPress={() => setRights((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: rights }}>
                   {rights ? <Check size={20} color={stitchColors.sienna} /> : <Square size={20} color={stitchColors.inkSubtle} />}
@@ -122,7 +124,7 @@ export function SharePdfsModal({ visible, onClose, onOpenContributions, onOpenDo
                 ) : (
                   <View style={styles.actions}>
                     <SiennaButton label="Mes contributions" onPress={() => { reset(); onOpenContributions(); }} fluid />
-                    <SecondaryButton label="Partager d’autres PDF" onPress={reset} fluid />
+                    <SecondaryButton label="Ajouter d’autres PDF" onPress={reset} fluid />
                   </View>
                 )}
               </>

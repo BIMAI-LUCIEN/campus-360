@@ -10,7 +10,7 @@ interface LibraryScreenProps {
   onOpenDocument: (doc: CampusDocument) => void;
   onExplore?: () => void;
   hideHeader?: boolean;
-  // Module 27: share PDF (+10 coins each) and follow their review.
+  // Module 27: share PDFs (rewarded by batch, once published) and follow their review.
   onSharePdfs?: () => void;
   onOpenContributions?: () => void;
 }
@@ -57,7 +57,7 @@ function LibraryScreenBase({
           <View style={styles.actions}>
             {onSharePdfs && (
               <SiennaButton
-                label="Partager des PDF"
+                label="Ajouter des PDF"
                 icon={<Upload size={16} color={stitchColors.paper} />}
                 onPress={onSharePdfs}
                 style={styles.actionButton}

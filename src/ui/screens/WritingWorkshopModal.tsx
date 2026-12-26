@@ -26,6 +26,8 @@ import { KeyboardSafeView } from '../KeyboardSafeView';
 import { authFetch } from '../../features/auth/betterAuth';
 import { fetchBonusState } from '../../features/wallet/bonusApi';
 import { IdentityWatermark } from '../../features/security/IdentityWatermark';
+import { writeDocument } from '../../features/documents/fullWritingApi';
+import { planOutline } from '../../features/documents/planOutline';
 import { copyToClipboard } from '../../features/whatsapp/whatsappService';
 import type { ScrapedStageReport } from '../../types';
 
@@ -33,6 +35,8 @@ interface WritingWorkshopModalProps {
   visible: boolean;
   onClose: () => void;
   onOpenWallet?: () => void;
+  /** Opens the document created from the plan in the editor. */
+  onOpenDocument: (documentId: string) => void;
   /** Reference report whose plan the AI follows ("Utiliser ce plan"). */
   templateReport?: ScrapedStageReport | null;
 }
@@ -43,6 +47,7 @@ export function WritingWorkshopModal({
   visible,
   onClose,
   onOpenWallet,
+  onOpenDocument,
   templateReport,
 }: WritingWorkshopModalProps) {
   const [docType, setDocType] = useState<WorkshopType>('REPORT');
@@ -61,10 +66,11 @@ export function WritingWorkshopModal({
   const [firstPartFree, setFirstPartFree] = useState(false);
   // Full reports already paid by a Pack Soutenance.
   const [reportCredits, setReportCredits] = useState(0);
-  const [reportStarted, setReportStarted] = useState(false);
   const [paidChapter, setPaidChapter] = useState(false);
   const generationId = React.useRef('');
   const generationKey = React.useRef('');
+  // The document made from this plan; the server never creates it twice for one generationId.
+  const [documentId, setDocumentId] = useState<string | null>(null);
   const outline = Array.isArray(templateReport?.table_of_contents) ? templateReport!.table_of_contents : [];
 
   React.useEffect(() => {
@@ -88,18 +94,9 @@ export function WritingWorkshopModal({
   };
 
   // Numbered or titled lines of the plan the AI proposed (at most 12).
-  const parsePlan = (markdown: string): string[] =>
-    markdown
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => /^(#{1,3}\s+|\d+[.)]\s+|chapitre\s+\d+)/i.test(line))
-      .map((line) => line.replace(/^#{1,3}\s+/, '').replace(/^\d+[.)]\s+/, '').trim())
-      .filter((line) => line.length > 2 && !/^probl[ée]matique/i.test(line))
-      .slice(0, 12);
+  type StepInput = { step: 'plan' | 'full' | 'chapter'; chapterIndex?: number; chapterTitle?: string; documentId?: string };
 
-  type StepInput = { step: 'plan' | 'first_part' | 'full' | 'chapter'; chapterIndex?: number; chapterTitle?: string };
-
-  const runStep = async ({ step, chapterIndex, chapterTitle }: StepInput): Promise<string | null> => {
+  const runStep = async ({ step, chapterIndex, chapterTitle, documentId: target }: StepInput): Promise<string | null> => {
     try {
       const res = await authFetch('/api/mobile/documents/workshop', {
         method: 'POST',
@@ -113,6 +110,7 @@ export function WritingWorkshopModal({
           thesisMode: step === 'chapter' ? thesisMode : undefined,
           chapterIndex,
           chapterTitle,
+          documentId: target,
           generationId: generationId.current,
         }),
       });
@@ -147,57 +145,95 @@ export function WritingWorkshopModal({
       generationKey.current = key;
     }
     setWrittenChapters([]);
-    setReportStarted(false);
+    setDocumentId(null);
     setPaidChapter(false);
     setIsGenerating(true);
     void (async () => {
       const content = await runStep({ step: docType === 'CV' ? 'full' : 'plan' });
       if (content) {
         setGeneratedDoc(content);
-        setPlanSections(docType === 'CV' ? [] : parsePlan(content));
+        setPlanSections(docType === 'CV' ? [] : planOutline(content));
         setPhase(docType === 'CV' ? 'done' : 'plan');
       }
       setIsGenerating(false);
     })();
   };
 
-  const handleWriteFirstPart = () => {
-    setIsGenerating(true);
-    void (async () => {
-      const content = await runStep({ step: 'first_part' });
-      if (content) {
-        setGeneratedDoc(content);
-        setReportStarted(true);
-        setFirstPartFree(false);
-      }
-      setIsGenerating(false);
-    })();
+  // The plan becomes a real document, found again in Documents.
+  const createFromPlan = async (): Promise<string> => {
+    if (documentId) return documentId;
+    if (planSections.length === 0) throw new Error('Aucune partie reconnue dans le plan : relance la génération du plan.');
+    const res = await authFetch('/api/mobile/documents', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: topic.trim().slice(0, 200),
+        templateType: docType === 'THESIS' ? 'memoire' : 'stage',
+        outline: planSections,
+        originKey: generationId.current,
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
+    if (!res.ok || !data.id) throw new Error(data.error || 'Le document n’a pas pu être créé.');
+    setDocumentId(data.id);
+    return data.id;
   };
 
-  const handleWriteReport = () => {
+  const showError = (error: unknown) =>
+    AppAlert.alert('Rédaction impossible', error instanceof Error ? error.message : 'Réessaie dans un instant.');
+
+  // Same writing as any other document: in the background, section by section, in the editor.
+  const handleWriteDocument = (scope: 'first_part' | 'full' | null) => {
     setIsGenerating(true);
     void (async () => {
-      const content = await runStep({ step: 'full' });
-      if (content) {
-        setGeneratedDoc(content);
-        setPhase('done');
-        setReportCredits((left) => Math.max(0, left - 1));
+      try {
+        const id = await createFromPlan();
+        if (scope) {
+          const result = await writeDocument({
+            documentId: id,
+            documentType: docType === 'THESIS' ? 'memoire' : 'stage',
+            scope,
+            background: true,
+            messages: [{
+              role: 'user',
+              content: [`Sujet : ${topic.trim()}`, field.trim() && `Filière ou établissement : ${field.trim()}`, outlineNotes.trim() && `Consignes : ${outlineNotes.trim()}`].filter(Boolean).join('\n'),
+            }],
+          });
+          if (!result.ok && result.code !== 'WRITING_RUNNING') {
+            if (result.code === 'INSUFFICIENT_COINS' && onOpenWallet) {
+              AppAlert.alert('Solde insuffisant', `${result.message}\n\nTon plan est gardé dans Documents.`, [
+                { text: 'Plus tard', style: 'cancel' },
+                { text: 'Recharger', onPress: onOpenWallet },
+              ]);
+            } else {
+              AppAlert.alert('Rédaction impossible', `${result.message}\n\nTon plan est gardé dans Documents.`);
+            }
+            return;
+          }
+        }
+        onOpenDocument(id);
+      } catch (error) {
+        showError(error);
+      } finally {
+        setIsGenerating(false);
       }
-      setIsGenerating(false);
     })();
   };
 
   const handleWriteChapter = (index: number, title: string) => {
     setBusyChapter(index);
     void (async () => {
-      const content = await runStep({ step: 'chapter', chapterIndex: index, chapterTitle: title });
-      if (content) {
-        setGeneratedDoc((current) => `${current ?? ''}\n\n---\n\n${content}`);
-        setWrittenChapters((current) => (current.includes(index) ? current : [...current, index]));
-        if (index === 1 && thesisMode === 'chapitre' && firstPartFree) setFirstPartFree(false);
-        else setPaidChapter(true);
+      try {
+        const id = await createFromPlan();
+        if (await runStep({ step: 'chapter', chapterIndex: index, chapterTitle: title, documentId: id })) {
+          setWrittenChapters((current) => (current.includes(index) ? current : [...current, index]));
+          if (index === 1 && firstPartFree) setFirstPartFree(false);
+          else setPaidChapter(true);
+        }
+      } catch (error) {
+        showError(error);
+      } finally {
+        setBusyChapter(null);
       }
-      setBusyChapter(null);
     })();
   };
 
@@ -322,7 +358,7 @@ export function WritingWorkshopModal({
               <View style={styles.resultHeader}>
                 <CheckCircle2 size={18} color={stitchColors.emerald} />
                 <Text style={styles.resultHeaderText}>
-                  {phase === 'done' ? 'Document rédigé avec succès' : reportStarted ? 'Première partie rédigée (gratuite)' : 'Plan proposé (gratuit)'}
+                  {phase === 'done' ? 'Document rédigé avec succès' : 'Plan proposé (gratuit)'}
                 </Text>
               </View>
 
@@ -331,33 +367,32 @@ export function WritingWorkshopModal({
               </ScrollView>
               <IdentityWatermark />
 
-              {phase === 'plan' && docType === 'REPORT' && firstPartFree ? (
+              {phase === 'plan' && (docType === 'REPORT' || thesisMode === 'forfait') ? (
                 <Pressable
                   style={styles.stepBtn}
-                  onPress={handleWriteFirstPart}
-                  disabled={isGenerating}
-                  testID="btn-write-first-part"
+                  onPress={() => handleWriteDocument(firstPartFree ? 'first_part' : 'full')}
+                  disabled={isGenerating || busyChapter !== null}
+                  accessibilityRole="button"
+                  testID="btn-write-document"
                 >
                   {isGenerating ? (
                     <ActivityIndicator size="small" color={stitchColors.white} />
                   ) : (
-                    <Text style={styles.stepBtnText}>Rédiger la première partie (gratuit)</Text>
+                    <Text style={styles.stepBtnText}>
+                      {firstPartFree
+                        ? 'Rédiger la première partie (gratuit)'
+                        : docType === 'THESIS'
+                          ? 'Rédiger le mémoire complet (4 000 FCFA)'
+                          : reportCredits > 0
+                            ? 'Rédiger le rapport complet (inclus dans ton Pack)'
+                            : 'Rédiger le rapport complet (2 000 FCFA)'}
+                    </Text>
                   )}
                 </Pressable>
               ) : null}
-
-              {phase === 'plan' && docType === 'REPORT' && !firstPartFree ? (
-                <Pressable
-                  style={styles.stepBtn}
-                  onPress={handleWriteReport}
-                  disabled={isGenerating}
-                  testID="btn-write-report"
-                >
-                  {isGenerating ? (
-                    <ActivityIndicator size="small" color={stitchColors.white} />
-                  ) : (
-                    <Text style={styles.stepBtnText}>{reportCredits > 0 ? 'Rédiger le rapport complet (inclus dans ton Pack)' : 'Rédiger le rapport complet (2 000 FCFA)'}</Text>
-                  )}
+              {phase === 'plan' && docType !== 'CV' ? (
+                <Pressable style={styles.keepBtn} onPress={() => handleWriteDocument(null)} disabled={isGenerating || busyChapter !== null} accessibilityRole="button" testID="btn-open-document">
+                  <Text style={styles.keepBtnText}>{documentId ? 'Ouvrir le document' : 'Créer le document avec ce plan (gratuit)'}</Text>
                 </Pressable>
               ) : null}
 
@@ -380,10 +415,9 @@ export function WritingWorkshopModal({
                   {planSections.length === 0 ? (
                     <Text style={styles.docDesc}>Aucun chapitre reconnu dans le plan : relance la génération du plan.</Text>
                   ) : (
-                    planSections.map((title, i) => {
+                    (thesisMode === 'chapitre' ? planSections : []).map((title, i) => {
                       const index = i + 1;
                       const done = writtenChapters.includes(index);
-                      const covered = done || (thesisMode === 'forfait' && paidChapter);
                       return (
                         <View key={`${index}-${title}`} style={styles.chapterRow}>
                           <Text style={styles.chapterTitle} numberOfLines={2}>
@@ -398,7 +432,7 @@ export function WritingWorkshopModal({
                               <ActivityIndicator size="small" color={stitchColors.white} />
                             ) : (
                               <Text style={styles.chapterBtnText}>
-                                {done ? 'Rédigé' : covered ? 'Rédiger (payé)' : thesisMode === 'forfait' ? 'Rédiger · 4 000 F' : index === 1 && firstPartFree ? 'Rédiger · gratuit' : 'Rédiger · 1 000 F'}
+                                {done ? 'Rédigé' : index === 1 && firstPartFree ? 'Rédiger · gratuit' : 'Rédiger · 1 000 F'}
                               </Text>
                             )}
                           </Pressable>
@@ -408,8 +442,8 @@ export function WritingWorkshopModal({
                   )}
                   <Text style={styles.docDesc}>
                     {thesisMode === 'forfait'
-                      ? 'Le forfait de 4 000 F est débité au prochain chapitre et couvre tous les autres.'
-                      : 'Chaque chapitre est payé une seule fois, et rendu si l’IA échoue.'}
+                      ? 'Le forfait couvre tous les chapitres. Le texte arrive section par section dans ton document.'
+                      : 'Chaque chapitre est payé une seule fois, rendu si l’IA échoue, et rangé dans sa section du document.'}
                   </Text>
                 </View>
               ) : null}
@@ -427,7 +461,7 @@ export function WritingWorkshopModal({
                     setPhase('plan');
                     setPlanSections([]);
                     setWrittenChapters([]);
-                    setReportStarted(false);
+                    setDocumentId(null);
                     setPaidChapter(false);
                   }}
                 >
@@ -568,6 +602,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginTop: 12,
   },
+  keepBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  keepBtnText: { color: stitchColors.primary, fontWeight: '700', fontSize: 14 },
   stepBtnText: { color: stitchColors.white, fontWeight: '700', fontSize: 15 },
   thesisBox: { marginTop: 12, gap: 8 },
   modeRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },

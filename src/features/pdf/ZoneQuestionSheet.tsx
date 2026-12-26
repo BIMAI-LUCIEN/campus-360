@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { MessageSquare, RotateCcw, Send, X } from 'lucide-react-native';
+import { BookOpen, MessageSquare, RotateCcw, Send, X } from 'lucide-react-native';
 import { FormattedMarkdown } from '../../components/FormattedMarkdown';
 import type { CampusDocument } from '../../types';
 import { stitchColors } from '../../theme/stitch';
 import { KeyboardSafeView } from '../../ui/KeyboardSafeView';
-import { askPdfAssistant, PassRequiredError, type PdfAssistantMessage, type PdfZone } from './pdfAssistant';
+import {
+  askPdfAssistant,
+  extractCitedPages,
+  PassRequiredError,
+  type PdfAssistantMessage,
+  type PdfZone,
+} from './pdfAssistant';
 
 const SHORTCUTS = ['Explique', 'Résous pas à pas', 'Donne un exemple similaire'];
 
@@ -17,11 +23,20 @@ interface ZoneQuestionSheetProps {
   onContinue: (messages: PdfAssistantMessage[]) => void;
   onAllowance: (allowance: number | 'pass' | null) => void;
   onPassRequired: (message: string) => void;
+  onJumpToPage?: (page: number) => void;
 }
 
 // Bottom sheet for a question about the zone circled in the viewer (Module 30).
 // The image stays attached while the student keeps asking here; a new zone resets it.
-export function ZoneQuestionSheet({ document, zone, onClose, onContinue, onAllowance, onPassRequired }: ZoneQuestionSheetProps) {
+export function ZoneQuestionSheet({
+  document,
+  zone,
+  onClose,
+  onContinue,
+  onAllowance,
+  onPassRequired,
+  onJumpToPage,
+}: ZoneQuestionSheetProps) {
   const [messages, setMessages] = useState<PdfAssistantMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -45,9 +60,19 @@ export function ZoneQuestionSheet({ document, zone, onClose, onContinue, onAllow
     setError(null);
     setLoading(true);
     try {
-      const { answer, freeActionsLeft, passActive } = await askPdfAssistant({ document, question, messages: history, zone });
+      const { answer, outside, pages, freeActionsLeft, passActive } = await askPdfAssistant({
+        document,
+        question,
+        messages: history,
+        zone,
+        page: zone.page,
+      });
       onAllowance(passActive ? 'pass' : freeActionsLeft);
-      setMessages([...history, userMsg, { id: `assistant-${Date.now()}`, role: 'assistant', content: answer }]);
+      setMessages([
+        ...history,
+        userMsg,
+        { id: `assistant-${Date.now()}`, role: 'assistant', content: answer, outside, pages },
+      ]);
     } catch (err) {
       const message = err instanceof Error ? err.message : "L'assistant est indisponible pour le moment.";
       if (err instanceof PassRequiredError) {
@@ -86,17 +111,46 @@ export function ZoneQuestionSheet({ document, zone, onClose, onContinue, onAllow
           </View>
         ) : null}
 
-        {messages.map((msg) =>
-          msg.role === 'user' ? (
-            <View key={msg.id} style={styles.userBubble}>
-              <Text style={styles.userText}>{msg.content}</Text>
-            </View>
-          ) : (
+        {messages.map((msg) => {
+          if (msg.role === 'user') {
+            return (
+              <View key={msg.id} style={styles.userBubble}>
+                <Text style={styles.userText}>{msg.content}</Text>
+              </View>
+            );
+          }
+          const cited = msg.pages?.length ? msg.pages : extractCitedPages(msg.content);
+          return (
             <View key={msg.id} style={styles.answer}>
               <FormattedMarkdown content={msg.content} baseTextColor={stitchColors.ink} isDark={false} />
+              {cited.length > 0 ? (
+                <View style={styles.pagesRow}>
+                  {cited.map((p) => (
+                    <Pressable
+                      key={p}
+                      style={styles.pagePill}
+                      onPress={() => {
+                        onClose();
+                        onJumpToPage?.(p);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Aller à la page ${p}`}
+                    >
+                      <BookOpen size={11} color={stitchColors.sienna} />
+                      <Text style={styles.pagePillText}>p. {p}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+              {msg.outside ? (
+                <View style={styles.outsideCard}>
+                  <Text style={styles.outsideBadge}>Hors du cours</Text>
+                  <FormattedMarkdown content={msg.outside} baseTextColor={stitchColors.ink} isDark={false} />
+                </View>
+              ) : null}
             </View>
-          ),
-        )}
+          );
+        })}
 
         {loading ? (
           <View style={styles.loadingRow}>
@@ -215,6 +269,35 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     borderBottomLeftRadius: 4,
+    gap: 8,
+  },
+  pagesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  pagePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: stitchColors.siennaBg,
+    borderWidth: 1,
+    borderColor: stitchColors.siennaSoft,
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  pagePillText: { fontSize: 12, fontWeight: '700', color: stitchColors.sienna },
+  outsideCard: {
+    backgroundColor: stitchColors.warningBg,
+    borderRadius: 10,
+    padding: 10,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: stitchColors.inkFaint,
+  },
+  outsideBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: stitchColors.warningDeep,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   loadingText: { fontSize: 12, fontStyle: 'italic', color: stitchColors.inkMuted },

@@ -1,7 +1,7 @@
 import { FREE_LABEL } from '../../config/launch';
 import * as WebBrowser from 'expo-web-browser';
 import { WebView } from 'react-native-webview';
-import { createElement, useEffect, useMemo, useState } from 'react';
+import { createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authWebBaseUrl, mobileApiBaseUrl } from '../auth/betterAuth';
 import {
   ActivityIndicator,
@@ -21,7 +21,7 @@ import {
 
 import type { CampusDocument, CampusPdfPack } from '../../types';
 import { createSignedPdfUrl, recordPdfAnalyticsEvent } from './pdfApi';
-import { askPdfAssistant, type PdfAssistantMessage } from './pdfAssistant';
+import { askPdfAssistant, extractCitedPages, PdfAssistantError, type PdfAssistantMessage } from './pdfAssistant';
 import { PdfStudyPanel } from './PdfStudyPanel';
 import { KeyboardSafeView } from '../../ui/KeyboardSafeView';
 import { loadPdfChatHistory, savePdfChatHistory, clearPdfChatHistory } from './chatHistoryStorage';
@@ -230,6 +230,37 @@ export function PdfStudentSection({
   const [assistantInput, setAssistantInput] = useState('');
   const [assistantLoading, setAssistantLoading] = useState(false);
   const [isFullscreenReader, setIsFullscreenReader] = useState(false);
+  const [readerCurrentPage, setReaderCurrentPage] = useState(1);
+  const [readerTargetPage, setReaderTargetPage] = useState<number | null>(null);
+  const readerIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const readerWebViewRef = useRef<WebView | null>(null);
+
+  const jumpToReaderPage = useCallback((page: number) => {
+    if (!Number.isInteger(page) || page < 1) return;
+    setReaderCurrentPage(page);
+    setReaderTargetPage(page);
+    setActiveTool('pdf');
+    setTimeout(() => {
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        readerIframeRef.current?.contentWindow?.postMessage({ type: 'goToPage', page }, window.location.origin);
+      } else {
+        readerWebViewRef.current?.injectJavaScript(`window.__campusGoToPage && window.__campusGoToPage(${page}); true;`);
+      }
+    }, 60);
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !readerDocument) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return;
+      const data = event.data as { type?: string; page?: number } | null;
+      if (data?.type === 'page' && typeof data.page === 'number' && data.page >= 1) {
+        setReaderCurrentPage(data.page);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [readerDocument]);
 
   useEffect(() => {
     if (externalTab) {
@@ -610,21 +641,31 @@ export function PdfStudentSection({
     });
 
     try {
-      const { answer } = await askPdfAssistant({ document, question: cleanQuestion, messages: nextMessages });
+      const { answer, outside, pages } = await askPdfAssistant({
+        document,
+        question: cleanQuestion,
+        messages: nextMessages,
+        page: readerCurrentPage,
+      });
       const assistantMsg: PdfAssistantMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
         content: answer,
+        pages,
+        outside,
       };
       const updated = [...nextMessages, assistantMsg];
       setAssistantMessages(updated);
       void savePdfChatHistory(document.id, updated);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Je ne peux pas joindre le serveur IA maintenant. Réessaie dans un instant.';
+      const retryable = error instanceof PdfAssistantError ? error.retryable : true;
       const errorMsg: PdfAssistantMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
         content: errorMessage,
+        errorQuestion: cleanQuestion,
+        retryable,
       };
       const updated = [...nextMessages, errorMsg];
       setAssistantMessages(updated);
@@ -1197,7 +1238,8 @@ export function PdfStudentSection({
                   ) : readerUrl ? (
                     Platform.OS === 'web' ? (
                       createElement('iframe', {
-                        src: `/pdf-viewer.html?url=${encodeURIComponent(readerUrl)}&id=${encodeURIComponent(readerDocument.id)}&api=${encodeURIComponent(mobileApiBaseUrl)}`,
+                        ref: readerIframeRef,
+                        src: `/pdf-viewer.html?url=${encodeURIComponent(readerUrl)}&id=${encodeURIComponent(readerDocument.id)}&api=${encodeURIComponent(mobileApiBaseUrl)}${readerTargetPage ? `&page=${readerTargetPage}` : ''}${typeof window !== 'undefined' ? `&parent=${encodeURIComponent(window.location.origin)}` : ''}`,
                         title: readerDocument.title,
                         style: {
                           width: '100%',
@@ -1208,9 +1250,20 @@ export function PdfStudentSection({
                       })
                     ) : (
                       <WebView
-                        source={{ uri: `${authWebBaseUrl}/pdf-viewer.html?url=${encodeURIComponent(readerUrl)}&id=${encodeURIComponent(readerDocument.id)}&api=${encodeURIComponent(mobileApiBaseUrl)}` }}
+                        ref={readerWebViewRef}
+                        source={{ uri: `${authWebBaseUrl}/pdf-viewer.html?url=${encodeURIComponent(readerUrl)}&id=${encodeURIComponent(readerDocument.id)}&api=${encodeURIComponent(mobileApiBaseUrl)}${readerTargetPage ? `&page=${readerTargetPage}` : ''}` }}
                         style={styles.inAppWebViewFull}
                         startInLoadingState
+                        onMessage={(event) => {
+                          try {
+                            const data = JSON.parse(event.nativeEvent.data) as { type?: string; page?: number };
+                            if (data?.type === 'page' && typeof data.page === 'number' && data.page >= 1) {
+                              setReaderCurrentPage(data.page);
+                            }
+                          } catch {
+                            // ignore
+                          }
+                        }}
                         renderLoading={() => (
                           <View style={styles.webViewLoading}>
                             <ActivityIndicator color={$.sienna} size="large" />
@@ -1326,11 +1379,59 @@ export function PdfStudentSection({
                               {message.content}
                             </Text>
                           ) : (
-                            <FormattedMarkdown
-                              content={message.content}
-                              baseTextColor={$.ink}
-                              isDark={false}
-                            />
+                            <View style={{ gap: 6 }}>
+                              <FormattedMarkdown
+                                content={message.content}
+                                baseTextColor={$.ink}
+                                isDark={false}
+                              />
+                              {!message.errorQuestion && (message.pages?.length || extractCitedPages(message.content).length > 0) ? (
+                                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                                  {(message.pages?.length ? message.pages : extractCitedPages(message.content)).map((p) => (
+                                    <Pressable
+                                      key={p}
+                                      onPress={() => jumpToReaderPage(p)}
+                                      style={{
+                                        paddingHorizontal: 9,
+                                        paddingVertical: 3,
+                                        borderRadius: 999,
+                                        backgroundColor: stitchColors.siennaBg,
+                                        borderWidth: 1,
+                                        borderColor: stitchColors.siennaSoft,
+                                      }}
+                                      accessibilityRole="button"
+                                    >
+                                      <Text style={{ fontSize: 12, fontWeight: '700', color: stitchColors.sienna }}>p. {p}</Text>
+                                    </Pressable>
+                                  ))}
+                                </View>
+                              ) : null}
+                              {message.outside ? (
+                                <View
+                                  style={{
+                                    backgroundColor: stitchColors.warningBg,
+                                    borderRadius: 10,
+                                    padding: 8,
+                                    gap: 4,
+                                    borderWidth: 1,
+                                    borderColor: $.line,
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '800', color: stitchColors.warningDeep, textTransform: 'uppercase' }}>
+                                    Hors du cours
+                                  </Text>
+                                  <FormattedMarkdown content={message.outside} baseTextColor={$.ink} isDark={false} />
+                                </View>
+                              ) : null}
+                              {message.errorQuestion && message.retryable ? (
+                                <Pressable
+                                  onPress={() => void askAssistant(message.errorQuestion as string)}
+                                  style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+                                >
+                                  <Text style={{ fontSize: 12, fontWeight: '700', color: stitchColors.sienna }}>Réessayer</Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
                           )}
                         </View>
                       </View>
@@ -1380,7 +1481,7 @@ export function PdfStudentSection({
                   <View style={styles.readerBodyContainer}>
                     {activeTool === 'summary' ? (
                       <View style={styles.toolContent}>
-                        <PdfStudyPanel document={readerDocument} kind="summary" />
+                        <PdfStudyPanel document={readerDocument} kind="summary" onJumpToPage={jumpToReaderPage} />
                         <View style={styles.studyBox}>
                           <Text style={styles.studyBoxTitle}>Description du document</Text>
                           <Text style={styles.readerParagraph}>{readerDocument.description}</Text>
@@ -1390,13 +1491,13 @@ export function PdfStudentSection({
 
                     {activeTool === 'plan' ? (
                       <View style={styles.toolContent}>
-                        <PdfStudyPanel document={readerDocument} kind="plan" />
+                        <PdfStudyPanel document={readerDocument} kind="plan" onJumpToPage={jumpToReaderPage} />
                       </View>
                     ) : null}
 
                     {activeTool === 'quiz' ? (
                       <View style={styles.toolContent}>
-                        <PdfStudyPanel document={readerDocument} kind="quiz" />
+                        <PdfStudyPanel document={readerDocument} kind="quiz" onJumpToPage={jumpToReaderPage} />
                       </View>
                     ) : null}
 

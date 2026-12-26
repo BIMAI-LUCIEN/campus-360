@@ -32,7 +32,8 @@ const stripTags = (html: string) =>
   html.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
 // Older captions carry their own number ("Figure 1 : Organigramme").
-const LEGACY_LABEL = /^(figure|fig\.?|tableau|tab\.?)\s*[\dIVXivx.]*\s*[:.\-–]?\s*/i;
+// A number or a colon is required: « Tableau des missions » is a title, not a label.
+export const LEGACY_LABEL = /^(figure|fig\.?|tableau|tab\.?)\s*(?:n°\s*)?(?:\d{1,2}(?:[.\-]\d{1,2})*(?:\s*[:.\-–]\s*|\s+|$)|[IVX]+(?:[.\-]\d{1,2})*\s*[:.\-–]\s*|:\s*)/i;
 export const captionText = (html: string) => stripTags(html).replace(LEGACY_LABEL, '').trim();
 
 // ── Structure found automatically in the student's text ─────────────────────
@@ -67,6 +68,41 @@ const altOf = (imgTag: string) => {
   return alt && !/\.(png|jpe?g|webp|gif|heic)$/i.test(alt) && !/^(image|img|photo)\s*\d*$/i.test(alt) ? alt : '';
 };
 
+const BLOCK = /<table\b[\s\S]*?<\/table>|<p(?:\s[^>]*)?>(?:(?!<\/p>)[\s\S])*<\/p>/gi;
+
+// Puts every table caption above its table. Tables and captions that touch form a run:
+// one that starts with a table and ends with a caption has its captions below.
+const captionsAbove = (html: string): string => {
+  type Block = { at: number; end: number; html: string; kind: 'table' | 'caption' | 'label' };
+  const runs: Block[][] = [];
+  for (const m of html.matchAll(BLOCK)) {
+    const text = m[0];
+    const kind = /^<table/i.test(text)
+      ? 'table'
+      : /^<p[^>]*class="[^"]*doc-table-caption/i.test(text) ? 'caption' : TABLE_LABEL.test(stripTags(text)) ? 'label' : null;
+    if (!kind) continue;
+    const block: Block = { at: m.index, end: m.index + text.length, html: text, kind };
+    const run = runs[runs.length - 1];
+    const last = run?.[run.length - 1];
+    const touches = last && !html.slice(last.end, block.at).trim() && (last.kind === 'table') !== (kind === 'table');
+    if (touches) run.push(block);
+    else runs.push([block]);
+  }
+  const asCaption = (b: Block) => (b.kind === 'label' ? `<p class="doc-table-caption">${escapeHtml(captionText(b.html))}</p>` : b.html);
+  let out = '';
+  let from = 0;
+  for (const run of runs) {
+    const below = run[0].kind === 'table' && run[run.length - 1].kind !== 'table';
+    run.forEach((block, i) => {
+      out += html.slice(from, block.at);
+      from = block.end;
+      if (block.kind === 'table') out += below ? `${asCaption(run[i + 1])}${block.html}` : block.html;
+      else if (!below) out += run[i + 1] ? asCaption(block) : block.html;
+    });
+  }
+  return out + html.slice(from);
+};
+
 export const autoCaptionHtml = (input: string, fallback: string): string => {
   let html = input;
   // 1. <caption> inside the table → caption paragraph above it.
@@ -74,14 +110,8 @@ export const autoCaptionHtml = (input: string, fallback: string): string => {
     const text = captionText(cap);
     return `${text ? `<p class="doc-table-caption">${escapeHtml(text)}</p>` : ''}<table${attrs}>${ws}`;
   });
-  // 2. "Tableau 3 : Titre" written as a plain paragraph just above or below a table.
-  html = html.replace(/<p(\s[^>]*)?>((?:(?!<\/p>)[\s\S])*?)<\/p>(\s*)(?=<table\b)/gi, (m, attrs = '', inner: string, ws: string) =>
-    /doc-table-caption/.test(attrs) || !TABLE_LABEL.test(stripTags(inner)) ? m : `<p class="doc-table-caption">${escapeHtml(captionText(inner))}</p>${ws}`,
-  );
-  html = html.replace(/(<table\b[\s\S]*?<\/table>)(\s*)<p(?:\s[^>]*)?>((?:(?!<\/p>)[\s\S])*?)<\/p>/gi, (m, table: string, _ws: string, inner: string, offset: number, whole: string) => {
-    if (!TABLE_LABEL.test(stripTags(inner)) || CAPTION_ABOVE.test(whole.slice(Math.max(0, offset - 600), offset))) return m;
-    return `<p class="doc-table-caption">${escapeHtml(captionText(inner))}</p>${table}`;
-  });
+  // 2. Captions written below their table, or as a plain paragraph « Tableau 3 : Titre ».
+  html = captionsAbove(html);
   // 3. Tables still without a caption: titled after the nearest heading.
   html = html.replace(/<table\b/gi, (m, offset: number, whole: string) => {
     if (CAPTION_ABOVE.test(whole.slice(Math.max(0, offset - 600), offset))) return m;
@@ -115,40 +145,126 @@ export const autoCaptionHtml = (input: string, fallback: string): string => {
   return html;
 };
 
-// Bracketed gaps left for the student: [À COMPLÉTER : date d'arrivée], [nombre d'employés].
-// Citation numbers ([1], [2-4]) and source tags ([Source 2, p.3]) are not gaps.
-export type TodoMarker = { raw: string; label: string };
-const TODO = /\[([^[\]<>]{2,200})\]/g;
-const isGap = (inner: string) =>
-  !/^\s*\d+(\s*[,;\-–]\s*\d+)*\s*$/.test(inner) && !/^\s*(source|réf\.?|ref\.?|sic|…|\.\.\.)\b/i.test(inner);
-const decode = (text: string) =>
-  text.replace(/&nbsp;/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-export const todoLabel = (raw: string) => raw.replace(/^\s*[àa]\s*compl[ée]ter\s*[:\-–]?\s*/i, '').trim() || 'information à compléter';
+// Gaps left for the student: [À COMPLÉTER : date d'arrivée], [nombre d'employés],
+// and facts the AI was not sure of: (à vérifier).
+// Citation numbers ([1], [2-4]), [sic] and [...] are not gaps. A source tag left by
+// an older version ([Source 2, p.3]) is one: nobody can tell which source it was.
+// `raw` is the visible text of the marker; `occurrence` counts identical ones (0 = first).
+export type TodoMarker = { raw: string; label: string; kind: 'gap' | 'check'; occurrence: number };
+type Span = { start: number; end: number };
+type FoundMarker = TodoMarker & { chars: Span[] };
 
-export const findTodoMarkers = (html: string): TodoMarker[] => {
-  const text = decode(stripAiSuggestions(html || '').replace(/<[^>]+>/g, ' '));
-  return Array.from(text.matchAll(TODO))
-    .filter((m) => isGap(m[1]))
-    .map((m) => ({ raw: m[0], label: todoLabel(m[1]) }));
+export const TODO = /\[([^[\]\n]{2,1000})\]|\(([^()\n]*(?:à|À|a|A)\s+v[ée]rifier[^()\n]*)\)/gi;
+export const CHECK_START = /^\s*(?:à|a)\s+v[ée]rifier/i;
+export const NOT_GAPS = [
+  /^\s*\d+(\s*[,;\-–]\s*\d+)*\s*$/,
+  /^\s*(\.{2,}|…)\s*$/,
+  /^\s*(réf\.?|ref\.?|sic)(?![a-zà-ÿ])/i,
+];
+const isGap = (inner: string) => !NOT_GAPS.some((pattern) => pattern.test(inner));
+export const todoLabel = (raw: string) =>
+  /^\s*sources?\s*\d/i.test(raw) ? `source à préciser (${raw.trim()})` : raw.replace(/^\s*[àa]\s*compl[ée]ter\s*[:\-–]?\s*/i, '').trim() || 'information à compléter';
+
+const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", rsquo: '’', lsquo: '‘', laquo: '«', raquo: '»', hellip: '…', ndash: '–', mdash: '—', eacute: 'é', agrave: 'à', Agrave: 'À', Eacute: 'É' };
+const decodeEntity = (entity: string): string => {
+  const name = entity.slice(1, -1);
+  if (name[0] !== '#') return ENTITIES[name] ?? entity;
+  const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+  return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : entity;
+};
+const INLINE_TAG = /^<\/?(a|abbr|b|code|em|font|i|mark|s|small|span|strike|strong|sub|sup|u)\b/i;
+
+// The text the student sees, each character with its place in the HTML. Inline
+// tags add nothing, <br> is a space, any other tag ends the line.
+const visibleText = (html: string): { text: string; spans: Span[] } => {
+  let text = '';
+  const spans: Span[] = [];
+  const push = (value: string, start: number, end: number) => {
+    for (let i = 0; i < value.length; i += 1) {
+      text += /\s/.test(value[i]) && value[i] !== '\n' ? ' ' : value[i];
+      spans.push({ start, end });
+    }
+  };
+  const token = /<aside\b[^>]*\bdoc-ai-suggestion\b[^>]*>[\s\S]*?<\/aside>|<!--[\s\S]*?-->|<[^>]+>|&#?[a-z0-9]+;|[\s\S]/gi;
+  for (const m of html.matchAll(token)) {
+    const start = m.index ?? 0;
+    const end = start + m[0].length;
+    if (m[0].length > 1 && m[0][0] === '<') {
+      if (/^<br\b/i.test(m[0])) push(' ', start, end);
+      else if (!INLINE_TAG.test(m[0]) && !m[0].startsWith('<!--')) push('\n', start, end);
+    } else if (m[0].length > 1) push(decodeEntity(m[0]), start, end);
+    else push(m[0] === '\n' ? ' ' : m[0], start, end);
+  }
+  return { text, spans };
 };
 
-// Replaces the first occurrence of a gap with the student's answer.
-export const fillTodoMarker = (html: string, raw: string, value: string): string => {
-  const answer = escapeHtml(value.trim());
-  if (!answer) return html;
-  const variants = Array.from(new Set([raw, escapeHtml(raw), raw.replace(/'/g, '&#39;'), raw.replace(/&/g, '&amp;')]));
-  for (const variant of variants) {
-    const at = html.indexOf(variant);
-    if (at >= 0) return html.slice(0, at) + answer + html.slice(at + variant.length);
+const locateTodos = (html: string): FoundMarker[] => {
+  const { text, spans } = visibleText(html || '');
+  const seen = new Map<string, number>();
+  const found: FoundMarker[] = [];
+  for (const m of text.matchAll(TODO)) {
+    const inner = m[1] ?? m[2];
+    const check = m[2] !== undefined || CHECK_START.test(inner);
+    if (!check && !isGap(inner)) continue;
+    const at = m.index ?? 0;
+    const occurrence = seen.get(m[0]) ?? 0;
+    seen.set(m[0], occurrence + 1);
+    // A doubtful fact is recognised by the words before it.
+    const before = text.slice(0, at).split('\n').pop()!.trim();
+    const context = before.length > 90 ? `…${before.slice(-90).replace(/^\S*\s/, '')}` : before;
+    const label = !check ? todoLabel(inner) : context ? `${context} ${m[0]}` : m[0];
+    found.push({ raw: m[0], label, kind: check ? 'check' : 'gap', occurrence, chars: spans.slice(at, at + m[0].length) });
   }
-  return html;
+  return found;
+};
+
+export const findTodoMarkers = (html: string): TodoMarker[] =>
+  locateTodos(html).map(({ raw, label, kind, occurrence }) => ({ raw, label, kind, occurrence }));
+
+// Swaps the marker for `answer` (HTML). Tags opened or closed inside it are kept, so
+// the HTML stays balanced; the pairs left empty go away.
+const replaceMarker = (html: string, raw: string, occurrence: number, answer: string): string => {
+  const marker = locateTodos(html).find((m) => m.raw === raw && m.occurrence === occurrence);
+  if (!marker) return html;
+  let start = marker.chars[0].start;
+  const end = marker.chars[marker.chars.length - 1].end;
+  const tags = (html.slice(start, end).match(/<[^>]+>/g) || []).filter((tag) => !/^<br\b/i.test(tag)).join('').replace(/<(\w+)[^>]*><\/\1>/g, '');
+  // Nothing takes the place of the marker: the space before it goes too.
+  if (!answer) start -= /(?:\s|&nbsp;)*$/.exec(html.slice(0, start))![0].length;
+  return html.slice(0, start) + answer + tags + html.slice(end);
+};
+
+/** Replaces one gap with the student's answer; the HTML comes back unchanged when it is not there. */
+export const fillTodoMarker = (html: string, raw: string, value: string, occurrence = 0): string => {
+  const answer = escapeHtml(value.trim());
+  return answer ? replaceMarker(html, raw, occurrence, answer) : html;
+};
+
+/** Same answer for every identical gap. */
+export const fillAllTodoMarkers = (html: string, raw: string, value: string): string => {
+  let out = html;
+  for (let n = locateTodos(html).filter((m) => m.raw === raw).length - 1; n >= 0; n -= 1) out = fillTodoMarker(out, raw, value, n);
+  return out;
+};
+
+/** « C'est exact » : the words « à vérifier » go, what they were about stays. */
+export const confirmTodoMarker = (html: string, raw: string, occurrence = 0): string => {
+  const kept = raw.slice(1, -1).replace(/\s*[,;:–-]?\s*(?:à|a)\s+v[ée]rifier\s*[:,–-]?\s*/i, ' ').trim();
+  return replaceMarker(html, raw, occurrence, kept ? escapeHtml(raw[0] === '(' ? `(${kept})` : kept) : '');
 };
 
 // Highlights the gaps (preview only): text between tags, never inside a tag.
-export const highlightTodoMarkers = (html: string): string =>
-  html.replace(/(^|>)([^<]+)/g, (_m, gt: string, text: string) =>
-    gt + text.replace(TODO, (match, inner: string) => (isGap(decode(inner)) ? `<mark class="doc-todo">${match}</mark>` : match)),
-  );
+export const highlightTodoMarkers = (html: string): string => {
+  const pieces: Span[] = [];
+  for (const { chars } of locateTodos(html)) {
+    for (const { start, end } of chars) {
+      const last = pieces[pieces.length - 1];
+      if (last && last.end === start) last.end = end;
+      else pieces.push({ start, end });
+    }
+  }
+  return pieces.reduceRight((out, { start, end }) => `${out.slice(0, start)}<mark class="doc-todo">${out.slice(start, end)}</mark>${out.slice(end)}`, html);
+};
 
 export const markerToken = (n: number) => `MKR${n}Q`;
 const markerSpan = (token: string) => `<span class="mk">${token}</span>`;
@@ -264,4 +380,15 @@ export const numberDocument = (
   });
 
   return { sections: numbered, toc, figures, tables };
+};
+
+/**
+ * Entries printed in a « Sommaire » or « Table des matières » section. A document that has
+ * both gets a short sommaire (chapters and sections); the table des matières keeps every level.
+ */
+export const tocEntriesFor = (numbered: NumberedDocument, sectionTitle: string): TocEntry[] => {
+  const isSommaire = (title: string) => /^sommaire\b/i.test(title.trim());
+  const short = isSommaire(sectionTitle) && numbered.sections.some((s) => s.kind === 'toc' && !isSommaire(s.title));
+  const own = new Set(numbered.sections.filter((s) => s.kind === 'toc').map((s) => s.sectionMarker));
+  return numbered.toc.filter((e) => !own.has(e.marker) && (!short || e.level < 2));
 };

@@ -124,6 +124,8 @@ export type StudentProfileData = {
 
 export type CampusDocument = {
   id: string;
+  /** Set when opened from « Mes cours » (private PDF belonging to the signed-in student). */
+  courseId?: string;
   title: string;
   description: string;
   university: string;

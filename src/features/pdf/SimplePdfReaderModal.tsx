@@ -1,7 +1,6 @@
-import { createElement, useEffect, useState } from 'react';
+import { createElement, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
@@ -15,7 +14,6 @@ import {
 import {
   BookOpen,
   Calendar,
-  Download,
   ExternalLink,
   FileText,
   HelpCircle,
@@ -27,7 +25,15 @@ import {
 import { WebView } from 'react-native-webview';
 import { authWebBaseUrl, mobileApiBaseUrl } from '../auth/betterAuth';
 import { createSignedPdfUrl, recordPdfAnalyticsEvent } from './pdfApi';
-import { askPdfAssistant, PassRequiredError, type PdfAssistantMessage, type PdfZone } from './pdfAssistant';
+import { getCourseFileUrl } from './coursesApi';
+import {
+  askPdfAssistant,
+  extractCitedPages,
+  PassRequiredError,
+  PdfAssistantError,
+  type PdfAssistantMessage,
+  type PdfZone,
+} from './pdfAssistant';
 import { ZoneQuestionSheet } from './ZoneQuestionSheet';
 import { KeyboardSafeView } from '../../ui/KeyboardSafeView';
 import { PdfStudyPanel } from './PdfStudyPanel';
@@ -41,17 +47,31 @@ import { IdentityWatermark } from '../security/IdentityWatermark';
 
 type ReaderTool = 'pdf' | 'summary' | 'plan' | 'quiz' | 'assistant';
 
-// Origin of pdf-viewer.html: only its messages are trusted on the web.
-const viewerOrigin = (() => {
-  try {
-    return new URL(authWebBaseUrl).origin;
-  } catch {
-    return '';
+const viewerBaseUrl = () => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin;
   }
-})();
+  return authWebBaseUrl || mobileApiBaseUrl;
+};
 
-// Zone message posted by the viewer (Module 30); anything else is ignored.
-const readZoneMessage = (data: unknown): PdfZone | null => {
+const trustedViewerOrigins = (): Set<string> => {
+  const origins = new Set<string>();
+  for (const candidate of [viewerBaseUrl(), mobileApiBaseUrl, authWebBaseUrl]) {
+    try {
+      if (candidate) origins.add(new URL(candidate).origin);
+    } catch {
+      // ignore invalid URL
+    }
+  }
+  return origins;
+};
+
+type ViewerMessage =
+  | { type: 'zone'; page: number; image: string }
+  | { type: 'page'; page: number; totalPages?: number };
+
+// Parses messages posted by pdf-viewer.html (zone capture + active page indicator).
+const readViewerMessage = (data: unknown): ViewerMessage | null => {
   let value = data;
   if (typeof value === 'string') {
     try {
@@ -61,10 +81,18 @@ const readZoneMessage = (data: unknown): PdfZone | null => {
     }
   }
   if (!value || typeof value !== 'object') return null;
-  const { type, page, image } = value as { type?: unknown; page?: unknown; image?: unknown };
-  if (type !== 'zone' || typeof page !== 'number' || !Number.isInteger(page) || page < 1) return null;
-  if (typeof image !== 'string' || !/^data:image\/(jpeg|png);base64,/.test(image)) return null;
-  return { page, image };
+  const raw = value as { type?: unknown; page?: unknown; image?: unknown; totalPages?: unknown };
+  if (raw.type === 'zone') {
+    if (typeof raw.page !== 'number' || !Number.isInteger(raw.page) || raw.page < 1) return null;
+    if (typeof raw.image !== 'string' || !/^data:image\/(jpeg|png);base64,/.test(raw.image)) return null;
+    return { type: 'zone', page: raw.page, image: raw.image };
+  }
+  if (raw.type === 'page') {
+    if (typeof raw.page !== 'number' || !Number.isInteger(raw.page) || raw.page < 1) return null;
+    const totalPages = typeof raw.totalPages === 'number' && Number.isInteger(raw.totalPages) ? raw.totalPages : undefined;
+    return { type: 'page', page: raw.page, totalPages };
+  }
+  return null;
 };
 
 interface SimplePdfReaderModalProps {
@@ -78,22 +106,71 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const webViewRef = useRef<WebView | null>(null);
+
   // AI Chat state
   const [assistantMessages, setAssistantMessages] = useState<PdfAssistantMessage[]>([]);
   const [assistantInput, setAssistantInput] = useState('');
   const [zone, setZone] = useState<PdfZone | null>(null);
   const [assistantLoading, setAssistantLoading] = useState(false);
+  // Free AI actions left today (null until the first answer), or 'pass' when a Revision Pass is active.
+  const [aiAllowance, setAiAllowance] = useState<number | 'pass' | null>(null);
+  const [passOffer, setPassOffer] = useState<string | null>(null);
+
+  const buildViewerUrl = (pdfUrl: string, page?: number | null) => {
+    const base = viewerBaseUrl();
+    const params = new URLSearchParams({
+      url: pdfUrl,
+      id: document?.id || '',
+      pages: document?.pageCount ? String(document.pageCount) : '',
+      title: document?.title || '',
+      api: mobileApiBaseUrl,
+    });
+    if (page && page >= 1) params.set('page', String(page));
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
+      params.set('parent', window.location.origin);
+    }
+    return `${base}/pdf-viewer.html?${params.toString()}`;
+  };
 
   const handleOpenExternal = () => {
     if (!url) return;
     if (url.includes('cloudinary.com')) {
-      const viewerUrl = `${authWebBaseUrl}/pdf-viewer.html?url=${encodeURIComponent(url)}&id=${encodeURIComponent(document?.id || "")}&pages=${document?.pageCount || ""}&title=${encodeURIComponent(document?.title || "")}&api=${encodeURIComponent(mobileApiBaseUrl)}`;
-      void Linking.openURL(viewerUrl);
+      void Linking.openURL(buildViewerUrl(url, currentPage));
     } else {
       void Linking.openURL(url);
     }
   };
+
+  const sendGoToPage = useCallback((page: number) => {
+    if (Platform.OS === 'web') {
+      const targetWindow = iframeRef.current?.contentWindow;
+      if (targetWindow) {
+        try {
+          targetWindow.postMessage({ type: 'goToPage', page }, viewerBaseUrl());
+        } catch {
+          // ignore if iframe not yet ready
+        }
+      }
+    } else if (webViewRef.current) {
+      webViewRef.current.injectJavaScript(`window.__campusGoToPage && window.__campusGoToPage(${page}); true;`);
+    }
+  }, []);
+
+  const jumpToPage = useCallback(
+    (page: number) => {
+      if (!Number.isInteger(page) || page < 1) return;
+      setCurrentPage(page);
+      setActiveTool('pdf');
+      // Viewer stays mounted while switching tabs; wait for layout then jump directly without reload.
+      setTimeout(() => sendGoToPage(page), 80);
+      setTimeout(() => sendGoToPage(page), 260);
+    },
+    [sendGoToPage],
+  );
 
   useEffect(() => {
     if (!document) {
@@ -102,16 +179,18 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
       setActiveTool('pdf');
       setAssistantMessages([]);
       setZone(null);
+      setCurrentPage(1);
       return;
     }
     let cancelled = false;
     setLoading(true);
     setError('');
-    setUrl(document.filePath?.startsWith('http') ? document.filePath : '');
+    setUrl(!document.courseId && document.filePath?.startsWith('http') ? document.filePath : '');
     setActiveTool('pdf');
     setZone(null);
+    setCurrentPage(1);
 
-    // Load persistent chat history for this document
+    // Load persistent chat history for this document or private course
     loadPdfChatHistory(document.id).then((history) => {
       if (!cancelled && history && history.length > 0) {
         setAssistantMessages(history);
@@ -120,52 +199,95 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
       }
     });
 
-    recordPdfAnalyticsEvent({
-      eventType: 'reader_open',
-      documentId: document.id,
-      accessToken,
-    });
-
-    createSignedPdfUrl('documents', document.filePath, accessToken, 1800)
-      .then((signedUrl) => {
-        if (!cancelled && signedUrl) setUrl(signedUrl);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          if (document.filePath?.startsWith('http')) {
-            setUrl(document.filePath);
-            return;
+    if (document.courseId) {
+      getCourseFileUrl(document.courseId)
+        .then(({ url: signedUrl }) => {
+          if (!cancelled && signedUrl) setUrl(signedUrl);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(err instanceof Error ? err.message : 'Impossible d’ouvrir ce cours.');
           }
-          const raw = err instanceof Error ? err.message : String(err);
-          if (raw.includes('Object not found') || raw.includes('404')) {
-            setError("Le fichier PDF physique est en cours de traitement sur le serveur. Explore le Résumé, le Plan de révision, le Quiz interactif et discute avec l'IA ci-dessus !");
-          } else if (raw.includes('Invalid compact JWS') || raw.includes('403')) {
-            setError("Accès sécurisé au document en cours de renouvellement.");
-          } else {
-            setError(raw);
-          }
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    } else {
+      recordPdfAnalyticsEvent({
+        eventType: 'reader_open',
+        documentId: document.id,
+        accessToken,
       });
+
+      createSignedPdfUrl('documents', document.filePath, accessToken, 1800)
+        .then((signedUrl) => {
+          if (!cancelled && signedUrl) setUrl(signedUrl);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            if (document.filePath?.startsWith('http')) {
+              setUrl(document.filePath);
+              return;
+            }
+            const raw = err instanceof Error ? err.message : String(err);
+            if (raw.includes('Object not found') || raw.includes('404')) {
+              setError(
+                "Le fichier PDF physique est en cours de traitement sur le serveur. Explore le Résumé, le Plan de révision, le Quiz interactif et discute avec l'IA ci-dessus !",
+              );
+            } else if (raw.includes('Invalid compact JWS') || raw.includes('403')) {
+              setError('Accès sécurisé au document en cours de renouvellement.');
+            } else {
+              setError(raw);
+            }
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }
 
     return () => {
       cancelled = true;
     };
   }, [document, accessToken]);
 
-  // Web: the viewer iframe posts the circled zone to this window.
+  const openZone = useCallback(
+    (next: PdfZone | null) => {
+      if (!next || !document) return;
+      setZone(next);
+      if (!document.courseId) {
+        recordPdfAnalyticsEvent({
+          eventType: 'assistant_question',
+          documentId: document.id,
+          accessToken,
+          metadata: { zone: true, page: next.page },
+        });
+      }
+    },
+    [document, accessToken],
+  );
+
+  const handleViewerMessage = useCallback(
+    (rawData: unknown) => {
+      const msg = readViewerMessage(rawData);
+      if (!msg) return;
+      if (msg.type === 'zone') openZone({ page: msg.page, image: msg.image });
+      else if (msg.type === 'page') setCurrentPage(msg.page);
+    },
+    [openZone],
+  );
+
+  // Web: the viewer iframe posts the circled zone and active page to this window.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !document) return;
+    const allowed = trustedViewerOrigins();
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== viewerOrigin) return;
-      const next = readZoneMessage(event.data);
-      openZone(next);
+      if (!allowed.has(event.origin)) return;
+      handleViewerMessage(event.data);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [document]);
+  }, [document, handleViewerMessage]);
 
   const handleClearChat = () => {
     if (!document || assistantMessages.length === 0) return;
@@ -182,49 +304,59 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
             setAssistantMessages([]);
           },
         },
-      ]
+      ],
     );
   };
 
-  // Free AI actions left today (null until the first answer), or 'pass' when a Revision Pass is active.
-  const [aiAllowance, setAiAllowance] = useState<number | 'pass' | null>(null);
-  const [passOffer, setPassOffer] = useState<string | null>(null);
-
-  const handleAskAssistant = async (questionText: string) => {
+  const handleAskAssistant = async (questionText: string, retryMessageId?: string) => {
     const cleanQuestion = questionText.trim();
     if (!cleanQuestion || !document || assistantLoading) return;
 
-    const userMsg: PdfAssistantMessage = {
-      id: `user-${Date.now()}`,
-      role: 'user',
-      content: cleanQuestion,
-    };
-    const nextMessages: PdfAssistantMessage[] = [...assistantMessages, userMsg];
+    const baseMessages = retryMessageId
+      ? assistantMessages.filter((m) => m.id !== retryMessageId)
+      : assistantMessages;
+    const nextMessages: PdfAssistantMessage[] = retryMessageId
+      ? baseMessages
+      : [
+          ...baseMessages,
+          {
+            id: `user-${Date.now()}`,
+            role: 'user',
+            content: cleanQuestion,
+          },
+        ];
+
     setAssistantMessages(nextMessages);
-    setAssistantInput('');
+    if (!retryMessageId) setAssistantInput('');
     setAssistantLoading(true);
     void savePdfChatHistory(document.id, nextMessages);
 
-    recordPdfAnalyticsEvent({
-      eventType: 'assistant_question',
-      documentId: document.id,
-      accessToken,
-      metadata: {
-        questionLength: cleanQuestion.length,
-      },
-    });
+    if (!document.courseId) {
+      recordPdfAnalyticsEvent({
+        eventType: 'assistant_question',
+        documentId: document.id,
+        accessToken,
+        metadata: {
+          questionLength: cleanQuestion.length,
+          page: currentPage,
+        },
+      });
+    }
 
     try {
-      const { answer, freeActionsLeft, passActive } = await askPdfAssistant({
+      const { answer, outside, pages, freeActionsLeft, passActive } = await askPdfAssistant({
         document,
         question: cleanQuestion,
         messages: nextMessages,
+        page: currentPage,
       });
       setAiAllowance(passActive ? 'pass' : freeActionsLeft);
       const assistantMsg: PdfAssistantMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
         content: answer,
+        pages,
+        outside,
       };
       const updated = [...nextMessages, assistantMsg];
       setAssistantMessages(updated);
@@ -234,11 +366,17 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
         setAiAllowance(0);
         setPassOffer(err.message);
       }
-      const msg = err instanceof Error ? err.message : "Je ne peux pas joindre le serveur IA actuellement. Réessaie dans un instant.";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Je ne peux pas joindre le serveur IA actuellement. Réessaie dans un instant.';
+      const retryable = err instanceof PdfAssistantError ? err.retryable : !(err instanceof PassRequiredError);
       const errorMsg: PdfAssistantMessage = {
         id: `assistant-${Date.now()}`,
         role: 'assistant',
         content: msg,
+        errorQuestion: cleanQuestion,
+        retryable,
       };
       const updated = [...nextMessages, errorMsg];
       setAssistantMessages(updated);
@@ -246,17 +384,6 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
     } finally {
       setAssistantLoading(false);
     }
-  };
-
-  const openZone = (next: PdfZone | null) => {
-    if (!next || !document) return;
-    setZone(next);
-    recordPdfAnalyticsEvent({
-      eventType: 'assistant_question',
-      documentId: document.id,
-      accessToken,
-      metadata: { zone: true, page: next.page },
-    });
   };
 
   const handleZoneContinue = (zoneMessages: PdfAssistantMessage[]) => {
@@ -270,6 +397,7 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
 
   if (!document) return null;
 
+  const viewerSrc = url ? buildViewerUrl(url) : '';
 
   return (
     <Modal animationType="slide" visible={Boolean(document)} onRequestClose={onClose}>
@@ -280,14 +408,17 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
             <Text style={styles.closeBtnText}>Fermer</Text>
           </Pressable>
           <View style={styles.headerTitles}>
-            <Text style={styles.title} numberOfLines={1}>{document.title}</Text>
-            <Text style={styles.subtitle} numberOfLines={1}>{document.subject} • {document.level} • {document.university}</Text>
+            <Text style={styles.title} numberOfLines={1}>
+              {document.title}
+            </Text>
+            <Text style={styles.subtitle} numberOfLines={1}>
+              {document.courseId
+                ? `Mes cours • Page ${currentPage}${document.pageCount ? ` / ${document.pageCount}` : ''}`
+                : `${document.subject} • ${document.level} • p. ${currentPage}`}
+            </Text>
           </View>
           {url ? (
-            <Pressable
-              style={styles.openExternalBtn}
-              onPress={handleOpenExternal}
-            >
+            <Pressable style={styles.openExternalBtn} onPress={handleOpenExternal}>
               <ExternalLink size={16} color={stitchColors.sienna} />
             </Pressable>
           ) : null}
@@ -299,17 +430,25 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
             const active = activeTool === tool;
             const iconColor = active ? stitchColors.sienna : stitchColors.inkMuted;
             const label =
-              tool === 'pdf' ? 'PDF'
-              : tool === 'summary' ? 'Résumé'
-              : tool === 'plan' ? 'Plan'
-              : tool === 'quiz' ? 'Quiz'
-              : 'Chat IA';
+              tool === 'pdf'
+                ? 'PDF'
+                : tool === 'summary'
+                  ? 'Résumé'
+                  : tool === 'plan'
+                    ? 'Plan'
+                    : tool === 'quiz'
+                      ? 'Quiz'
+                      : 'Chat IA';
             const IconComponent =
-              tool === 'pdf' ? FileText
-              : tool === 'summary' ? Sparkles
-              : tool === 'plan' ? Calendar
-              : tool === 'quiz' ? HelpCircle
-              : MessageSquare;
+              tool === 'pdf'
+                ? FileText
+                : tool === 'summary'
+                  ? Sparkles
+                  : tool === 'plan'
+                    ? Calendar
+                    : tool === 'quiz'
+                      ? HelpCircle
+                      : MessageSquare;
             return (
               <Pressable
                 key={tool}
@@ -317,9 +456,7 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
                 onPress={() => setActiveTool(tool)}
               >
                 <IconComponent size={15} color={iconColor} style={{ marginBottom: 2 }} />
-                <Text style={[styles.toolSegmentText, active && styles.toolSegmentTextActive]}>
-                  {label}
-                </Text>
+                <Text style={[styles.toolSegmentText, active && styles.toolSegmentTextActive]}>{label}</Text>
               </Pressable>
             );
           })}
@@ -327,108 +464,108 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
 
         {/* Body Viewport */}
         <View style={styles.body}>
-          {/* ── TAB 1: PDF ── */}
-          {activeTool === 'pdf' ? (
-            <View style={styles.tabContainer}>
-              {loading ? (
-                <View style={styles.centered}>
-                  <ActivityIndicator color={stitchColors.sienna} size="large" />
-                  <Text style={styles.bodyText}>Ouverture sécurisée du PDF...</Text>
-                </View>
-              ) : error ? (
-                <ScrollView contentContainerStyle={styles.unavailableContainer} showsVerticalScrollIndicator={false}>
-                  <View style={styles.statusCard}>
-                    <View style={styles.statusIconWrap}>
-                      <BookOpen size={28} color={stitchColors.sienna} />
-                    </View>
-                    <Text style={styles.errorTitle}>Espace d'apprentissage actif</Text>
-                    <Text style={styles.statusDescription}>{error}</Text>
-                    
-                    <View style={styles.metaPillsRow}>
-                      <View style={styles.metaPill}>
-                        <Text style={styles.metaPillText}>{document.pageCount} Pages</Text>
-                      </View>
-                      <View style={styles.metaPill}>
-                        <Text style={styles.metaPillText}>{document.level}</Text>
-                      </View>
-                      {document.teacher ? (
-                        <View style={styles.metaPill}>
-                          <Text style={styles.metaPillText}>Prof. {document.teacher}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <Text style={styles.quickActionsTitle}>Outils pédagogiques disponibles :</Text>
-                    <View style={styles.quickActionsGrid}>
-                      <Pressable style={styles.actionCard} onPress={() => setActiveTool('summary')}>
-                        <Sparkles size={20} color={stitchColors.sienna} />
-                        <Text style={styles.actionCardTitle}>Résumé IA</Text>
-                        <Text style={styles.actionCardSub}>Synthèse des notions clés</Text>
-                      </Pressable>
-
-                      <Pressable style={styles.actionCard} onPress={() => setActiveTool('plan')}>
-                        <Calendar size={20} color={stitchColors.sienna} />
-                        <Text style={styles.actionCardTitle}>Plan de révision</Text>
-                        <Text style={styles.actionCardSub}>Parcours étape par étape</Text>
-                      </Pressable>
-
-                      <Pressable style={styles.actionCard} onPress={() => setActiveTool('quiz')}>
-                        <HelpCircle size={20} color={stitchColors.sienna} />
-                        <Text style={styles.actionCardTitle}>Quiz interactif</Text>
-                        <Text style={styles.actionCardSub}>Auto-évaluation rapide</Text>
-                      </Pressable>
-
-                      <Pressable style={styles.actionCard} onPress={() => setActiveTool('assistant')}>
-                        <MessageSquare size={20} color={stitchColors.sienna} />
-                        <Text style={styles.actionCardTitle}>Tuteur IA</Text>
-                        <Text style={styles.actionCardSub}>Pose tes questions</Text>
-                      </Pressable>
-                    </View>
+          {/* ── TAB 1: PDF (kept mounted so jumping to a cited page is instant) ── */}
+          <View style={[styles.tabContainer, activeTool !== 'pdf' && styles.hiddenTab]}>
+            {loading ? (
+              <View style={styles.centered}>
+                <ActivityIndicator color={stitchColors.sienna} size="large" />
+                <Text style={styles.bodyText}>Ouverture sécurisée du PDF...</Text>
+              </View>
+            ) : error ? (
+              <ScrollView contentContainerStyle={styles.unavailableContainer} showsVerticalScrollIndicator={false}>
+                <View style={styles.statusCard}>
+                  <View style={styles.statusIconWrap}>
+                    <BookOpen size={28} color={stitchColors.sienna} />
                   </View>
-                </ScrollView>
-              ) : url ? (
-                <View style={{ flex: 1 }}>
-                  <View style={styles.pdfToolbar}>
-                    <Pressable
-                      style={styles.pdfToolbarBtn}
-                      onPress={handleOpenExternal}
-                    >
-                      <ExternalLink size={14} color={stitchColors.sienna} />
-                      <Text style={styles.pdfToolbarBtnText}>Plein écran / Lecteur externe</Text>
+                  <Text style={styles.errorTitle}>Espace d'apprentissage actif</Text>
+                  <Text style={styles.statusDescription}>{error}</Text>
+
+                  <View style={styles.metaPillsRow}>
+                    <View style={styles.metaPill}>
+                      <Text style={styles.metaPillText}>{document.pageCount} Pages</Text>
+                    </View>
+                    <View style={styles.metaPill}>
+                      <Text style={styles.metaPillText}>{document.level}</Text>
+                    </View>
+                    {document.teacher ? (
+                      <View style={styles.metaPill}>
+                        <Text style={styles.metaPillText}>Prof. {document.teacher}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <Text style={styles.quickActionsTitle}>Outils pédagogiques disponibles :</Text>
+                  <View style={styles.quickActionsGrid}>
+                    <Pressable style={styles.actionCard} onPress={() => setActiveTool('summary')}>
+                      <Sparkles size={20} color={stitchColors.sienna} />
+                      <Text style={styles.actionCardTitle}>Résumé IA</Text>
+                      <Text style={styles.actionCardSub}>Synthèse des notions clés</Text>
+                    </Pressable>
+
+                    <Pressable style={styles.actionCard} onPress={() => setActiveTool('plan')}>
+                      <Calendar size={20} color={stitchColors.sienna} />
+                      <Text style={styles.actionCardTitle}>Plan de révision</Text>
+                      <Text style={styles.actionCardSub}>Parcours étape par étape</Text>
+                    </Pressable>
+
+                    <Pressable style={styles.actionCard} onPress={() => setActiveTool('quiz')}>
+                      <HelpCircle size={20} color={stitchColors.sienna} />
+                      <Text style={styles.actionCardTitle}>Quiz interactif</Text>
+                      <Text style={styles.actionCardSub}>Auto-évaluation rapide</Text>
+                    </Pressable>
+
+                    <Pressable style={styles.actionCard} onPress={() => setActiveTool('assistant')}>
+                      <MessageSquare size={20} color={stitchColors.sienna} />
+                      <Text style={styles.actionCardTitle}>Tuteur IA</Text>
+                      <Text style={styles.actionCardSub}>Pose tes questions</Text>
                     </Pressable>
                   </View>
-                  {Platform.OS === 'web' ? (
-                    createElement('iframe', {
-                      src: `${authWebBaseUrl}/pdf-viewer.html?url=${encodeURIComponent(url)}&id=${encodeURIComponent(document.id)}&pages=${document.pageCount || ""}&title=${encodeURIComponent(document.title || "")}&api=${encodeURIComponent(mobileApiBaseUrl)}&parent=${encodeURIComponent(window.location.origin)}`,
-                      title: document.title,
-                      style: { width: '100%', height: '100%', border: '0', backgroundColor: stitchColors.paper },
-                    })
-                  ) : (
-                    <WebView
-                      source={{ uri: `${authWebBaseUrl}/pdf-viewer.html?url=${encodeURIComponent(url)}&id=${encodeURIComponent(document.id)}&pages=${document.pageCount || ""}&title=${encodeURIComponent(document.title || "")}&api=${encodeURIComponent(mobileApiBaseUrl)}` }}
-                      style={styles.webview}
-                      startInLoadingState
-                      renderLoading={() => (
-                        <View style={styles.centered}>
-                          <ActivityIndicator color={stitchColors.sienna} size="large" />
-                          <Text style={styles.bodyText}>Affichage du cours...</Text>
-                        </View>
-                      )}
-                      onMessage={(event) => openZone(readZoneMessage(event.nativeEvent.data))}
-                      javaScriptEnabled
-                      domStorageEnabled
-                      sharedCookiesEnabled
-                      thirdPartyCookiesEnabled
-                      scalesPageToFit={Platform.OS === "android" ? false : true}
-                      pinchGestureEnabled
-                      androidLayerType="hardware"
-                      bounces={false}
-                    />
-                  )}
                 </View>
-              ) : null}
-            </View>
-          ) : null}
+              </ScrollView>
+            ) : url ? (
+              <View style={{ flex: 1 }}>
+                <View style={styles.pdfToolbar}>
+                  <Text style={styles.pageIndicatorText}>
+                    Page {currentPage}
+                    {document.pageCount ? ` / ${document.pageCount}` : ''}
+                  </Text>
+                  <Pressable style={styles.pdfToolbarBtn} onPress={handleOpenExternal}>
+                    <ExternalLink size={14} color={stitchColors.sienna} />
+                    <Text style={styles.pdfToolbarBtnText}>Plein écran / Lecteur externe</Text>
+                  </Pressable>
+                </View>
+                {Platform.OS === 'web' ? (
+                  createElement('iframe', {
+                    ref: iframeRef,
+                    src: viewerSrc,
+                    title: document.title,
+                    style: { width: '100%', height: '100%', border: '0', backgroundColor: stitchColors.paper },
+                  })
+                ) : (
+                  <WebView
+                    ref={webViewRef}
+                    source={{ uri: viewerSrc }}
+                    style={styles.webview}
+                    startInLoadingState
+                    renderLoading={() => (
+                      <View style={styles.centered}>
+                        <ActivityIndicator color={stitchColors.sienna} size="large" />
+                        <Text style={styles.bodyText}>Affichage du cours...</Text>
+                      </View>
+                    )}
+                    onMessage={(event) => handleViewerMessage(event.nativeEvent.data)}
+                    javaScriptEnabled
+                    domStorageEnabled
+                    sharedCookiesEnabled
+                    thirdPartyCookiesEnabled
+                    scalesPageToFit={Platform.OS === 'android' ? false : true}
+                    androidLayerType="hardware"
+                    bounces={false}
+                  />
+                )}
+              </View>
+            ) : null}
+          </View>
 
           {/* ── TAB 2: RÉSUMÉ IA ── */}
           {activeTool === 'summary' ? (
@@ -438,7 +575,13 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
                 <Text style={styles.sectionHeading}>Résumé & Synthèse du cours</Text>
               </View>
 
-              <PdfStudyPanel document={document} kind="summary" onAllowance={setAiAllowance} onPassRequired={setPassOffer} />
+              <PdfStudyPanel
+                document={document}
+                kind="summary"
+                onAllowance={setAiAllowance}
+                onPassRequired={setPassOffer}
+                onJumpToPage={jumpToPage}
+              />
 
               {document.description && document.description !== document.aiSummary ? (
                 <View style={styles.cardStandard}>
@@ -486,7 +629,13 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
                 Suis ce parcours méthodique pour maîtriser l'intégralité du cours avant les examens.
               </Text>
 
-              <PdfStudyPanel document={document} kind="plan" onAllowance={setAiAllowance} onPassRequired={setPassOffer} />
+              <PdfStudyPanel
+                document={document}
+                kind="plan"
+                onAllowance={setAiAllowance}
+                onPassRequired={setPassOffer}
+                onJumpToPage={jumpToPage}
+              />
             </ScrollView>
           ) : null}
 
@@ -498,25 +647,31 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
                 <Text style={styles.sectionHeading}>Quiz d'auto-évaluation</Text>
               </View>
               <Text style={styles.sectionSubtext}>
-                Réponds aux questions, découvre la correction expliquée, puis enchaîne avec un nouveau quiz.
+                Réponds aux questions, touche une page citée pour vérifier dans le PDF, puis enchaîne avec un nouveau quiz.
               </Text>
 
-              <PdfStudyPanel document={document} kind="quiz" onAllowance={setAiAllowance} onPassRequired={setPassOffer} />
+              <PdfStudyPanel
+                document={document}
+                kind="quiz"
+                onAllowance={setAiAllowance}
+                onPassRequired={setPassOffer}
+                onJumpToPage={jumpToPage}
+              />
             </ScrollView>
           ) : null}
 
           {/* ── TAB 5: CHAT IA ASSISTANT ── */}
           {activeTool === 'assistant' ? (
-            <KeyboardSafeView
-              style={styles.chatContainer}
-            >
+            <KeyboardSafeView style={styles.chatContainer}>
               <View style={styles.chatHeader}>
                 <View style={styles.chatAvatar}>
                   <Sparkles size={18} color={stitchColors.sienna} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.chatHeaderTitle}>Tuteur IA — Campus 360</Text>
-                  <Text style={styles.chatHeaderSub}>Pose tes questions sur ce cours, demande des explications ou des exercices.</Text>
+                  <Text style={styles.chatHeaderSub}>
+                    Répond à partir du texte réel du cours et cite la page (page ouverte : p. {currentPage}).
+                  </Text>
                 </View>
                 {assistantMessages.length > 0 ? (
                   <Pressable
@@ -540,63 +695,100 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
                     <Text style={styles.emptyChatTitle}>Suggestions de questions :</Text>
                     {[
                       'Fais-moi un résumé synthétique des points clés',
+                      'Explique les notions importantes de la page ouverte',
                       'Génère 3 questions d’examen typiques avec corrigé',
-                      'Explique-moi la méthodologie et les définitions',
                     ].map((prompt) => (
                       <Pressable
                         key={prompt}
                         style={styles.quickPromptButton}
-                        onPress={() => handleAskAssistant(prompt)}
+                        onPress={() => void handleAskAssistant(prompt)}
                       >
-                        <Text style={styles.quickPromptText}>💡 {prompt}</Text>
+                        <Text style={styles.quickPromptText}>{prompt}</Text>
                       </Pressable>
                     ))}
                   </View>
                 ) : (
-                  assistantMessages.map((msg) => (
-                    <View
-                      key={msg.id}
-                      style={[
-                        styles.messageRow,
-                        msg.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant,
-                      ]}
-                    >
+                  assistantMessages.map((msg) => {
+                    const citedPages =
+                      msg.role === 'assistant' && !msg.errorQuestion
+                        ? msg.pages?.length
+                          ? msg.pages
+                          : extractCitedPages(msg.content)
+                        : [];
+                    return (
                       <View
+                        key={msg.id}
                         style={[
-                          styles.messageBubble,
-                          msg.role === 'user' ? styles.messageBubbleUser : styles.messageBubbleAssistant,
+                          styles.messageRow,
+                          msg.role === 'user' ? styles.messageRowUser : styles.messageRowAssistant,
                         ]}
                       >
-                        {msg.role === 'user' ? (
-                          <>
-                            {msg.zonePage ? (
-                              <Text style={styles.zoneLabel}>Zone, page {msg.zonePage}</Text>
-                            ) : null}
-                            <Text
-                              style={[
-                                styles.messageText,
-                                styles.messageTextUser,
-                              ]}
-                            >
-                              {msg.content}
-                            </Text>
-                          </>
-                        ) : (
-                          <FormattedMarkdown
-                            content={msg.content}
-                            baseTextColor={stitchColors.ink}
-                            isDark={false}
-                          />
-                        )}
+                        <View
+                          style={[
+                            styles.messageBubble,
+                            msg.role === 'user'
+                              ? styles.messageBubbleUser
+                              : msg.errorQuestion
+                                ? styles.messageBubbleError
+                                : styles.messageBubbleAssistant,
+                          ]}
+                        >
+                          {msg.role === 'user' ? (
+                            <>
+                              {msg.zonePage ? <Text style={styles.zoneLabel}>Zone, page {msg.zonePage}</Text> : null}
+                              <Text style={[styles.messageText, styles.messageTextUser]}>{msg.content}</Text>
+                            </>
+                          ) : (
+                            <View style={{ gap: 8 }}>
+                              <FormattedMarkdown content={msg.content} baseTextColor={stitchColors.ink} isDark={false} />
+                              {citedPages.length > 0 ? (
+                                <View style={styles.citedPagesRow}>
+                                  {citedPages.map((pageNum) => (
+                                    <Pressable
+                                      key={pageNum}
+                                      style={styles.pagePill}
+                                      onPress={() => jumpToPage(pageNum)}
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`Aller à la page ${pageNum}`}
+                                    >
+                                      <BookOpen size={12} color={stitchColors.sienna} />
+                                      <Text style={styles.pagePillText}>p. {pageNum}</Text>
+                                    </Pressable>
+                                  ))}
+                                </View>
+                              ) : null}
+                              {msg.outside ? (
+                                <View style={styles.outsideCard}>
+                                  <Text style={styles.outsideBadge}>Hors du cours</Text>
+                                  <FormattedMarkdown
+                                    content={msg.outside}
+                                    baseTextColor={stitchColors.ink}
+                                    isDark={false}
+                                  />
+                                </View>
+                              ) : null}
+                              {msg.errorQuestion && msg.retryable ? (
+                                <Pressable
+                                  style={styles.retryBtn}
+                                  onPress={() => void handleAskAssistant(msg.errorQuestion as string, msg.id)}
+                                  accessibilityRole="button"
+                                >
+                                  <RotateCcw size={13} color={stitchColors.sienna} />
+                                  <Text style={styles.retryText}>Réessayer</Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
+                          )}
+                        </View>
                       </View>
-                    </View>
-                  ))
+                    );
+                  })
                 )}
 
                 {assistantLoading ? (
                   <View style={styles.aiLoadingRow}>
                     <ActivityIndicator size="small" color={stitchColors.sienna} />
-                    <Text style={styles.aiLoadingText}>L'IA rédige son analyse...</Text>
+                    <Text style={styles.aiLoadingText}>L'IA cherche dans ton cours...</Text>
                   </View>
                 ) : null}
               </ScrollView>
@@ -611,7 +803,11 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
                       : `${aiAllowance} demande${aiAllowance > 1 ? 's' : ''} IA gratuite${aiAllowance > 1 ? 's' : ''} restante${aiAllowance > 1 ? 's' : ''} aujourd'hui`}
                 </Text>
                 {aiAllowance !== 'pass' ? (
-                  <Pressable onPress={() => setPassOffer("Pass Révision : l'IA sur tous tes PDF, jusqu'à 40 demandes par jour.")}>
+                  <Pressable
+                    onPress={() =>
+                      setPassOffer("Pass Révision : l'IA sur tous tes PDF, jusqu'à 40 demandes par jour.")
+                    }
+                  >
                     <Text style={styles.allowanceLink}>Pass Révision</Text>
                   </Pressable>
                 ) : null}
@@ -633,8 +829,9 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
                     styles.sendButton,
                     (!assistantInput.trim() || assistantLoading) && styles.sendButtonDisabled,
                   ]}
-                  onPress={() => handleAskAssistant(assistantInput)}
+                  onPress={() => void handleAskAssistant(assistantInput)}
                   disabled={!assistantInput.trim() || assistantLoading}
+                  accessibilityLabel="Envoyer la question"
                 >
                   <Send size={16} color={stitchColors.white} />
                 </Pressable>
@@ -650,6 +847,7 @@ export function SimplePdfReaderModal({ document, accessToken, onClose }: SimpleP
             onContinue={handleZoneContinue}
             onAllowance={setAiAllowance}
             onPassRequired={setPassOffer}
+            onJumpToPage={jumpToPage}
           />
         ) : null}
         <IdentityWatermark />
@@ -719,12 +917,17 @@ const styles = StyleSheet.create({
   pdfToolbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
     paddingHorizontal: 12,
     paddingVertical: 6,
     backgroundColor: stitchColors.paperDeep,
     borderBottomWidth: 1,
     borderBottomColor: stitchColors.inkFaint,
+  },
+  pageIndicatorText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: stitchColors.inkMuted,
   },
   pdfToolbarBtn: {
     flexDirection: 'row',
@@ -778,6 +981,7 @@ const styles = StyleSheet.create({
 
   body: { flex: 1 },
   tabContainer: { flex: 1 },
+  hiddenTab: { display: 'none' },
   webview: { flex: 1, backgroundColor: stitchColors.paper },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
   bodyText: { fontSize: 13, color: stitchColors.inkMuted },
@@ -901,8 +1105,6 @@ const styles = StyleSheet.create({
   infoLabel: { fontSize: 12, color: stitchColors.inkMuted },
   infoValue: { fontSize: 12, fontWeight: '600', color: stitchColors.ink },
 
-
-
   // Chat UI
   chatContainer: { flex: 1, backgroundColor: stitchColors.paper },
   chatHeader: {
@@ -975,10 +1177,62 @@ const styles = StyleSheet.create({
     borderColor: stitchColors.inkFaint,
     borderBottomLeftRadius: 4,
   },
+  messageBubbleError: {
+    backgroundColor: stitchColors.errorBg,
+    borderWidth: 1,
+    borderColor: stitchColors.error,
+    borderBottomLeftRadius: 4,
+  },
   messageText: { fontSize: 13, lineHeight: 19 },
   messageTextUser: { color: stitchColors.white },
   zoneLabel: { fontSize: 11, fontWeight: '700', color: stitchColors.white, opacity: 0.8, marginBottom: 4 },
-  messageTextAssistant: { color: stitchColors.ink },
+
+  citedPagesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 2,
+  },
+  pagePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: stitchColors.siennaBg,
+    borderWidth: 1,
+    borderColor: stitchColors.siennaSoft,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  pagePillText: { fontSize: 12, fontWeight: '700', color: stitchColors.sienna },
+  outsideCard: {
+    backgroundColor: stitchColors.warningBg,
+    borderRadius: 10,
+    padding: 10,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: stitchColors.inkFaint,
+  },
+  outsideBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: stitchColors.warningDeep,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  retryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    paddingVertical: 5,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: stitchColors.paper,
+    borderWidth: 1,
+    borderColor: stitchColors.siennaSoft,
+  },
+  retryText: { fontSize: 12, fontWeight: '700', color: stitchColors.sienna },
 
   aiLoadingRow: {
     flexDirection: 'row',

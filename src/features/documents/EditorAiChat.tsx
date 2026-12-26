@@ -15,6 +15,7 @@ import { stitchColors } from '../../theme/stitch';
 import type { DocumentFile, SourceCitation } from './documentFilesApi';
 import { htmlToReadable, insertableHtml, textToHtml } from './aiHtml';
 import { assistantFetch, WritingLockedError } from './fullWritingApi';
+import { citeSources } from './sourceCitations';
 import { SectionInterview } from './SectionInterview';
 import { AppAlert } from '../../ui/AppAlert';
 
@@ -30,16 +31,19 @@ type ChatMsg = {
   format?: 'text' | 'html';
   citations?: SourceCitation[];
   error?: boolean;
+  // The section was too long to be read to its end.
+  cut?: boolean;
 };
 
 const SUGGESTIONS = [
   'Rédige une introduction pour cette section',
   'Résume mes sources en points clés',
-  'Améliore et reformule le texte actuel',
-  'Corrige les fautes et le style',
+  'Que manque-t-il dans cette section ?',
 ];
 
-const toInsertableHtml = (m: ChatMsg) => (m.format === 'html' ? insertableHtml(m.content) : textToHtml(m.content));
+// A chat answer keeps its [Source n] labels, tied to the chips below it; in the document they become titles.
+const toInsertableHtml = (m: ChatMsg) =>
+  m.format === 'html' ? insertableHtml(m.content) : citeSources(textToHtml(m.content), m.citations ?? []);
 
 type EditorAiChatProps = {
   documentId: string;
@@ -52,6 +56,10 @@ type EditorAiChatProps = {
   onInsert: (html: string) => void;
   onReplaceSection?: (html: string) => void;
   onOpenSources: () => void;
+  /** Saves what is being typed: the assistant reads the section on the server. */
+  onBeforeAsk: () => Promise<unknown>;
+  /** « Corriger, reformuler… » on the section, with before and after. */
+  onEditText?: () => void;
   /** The document has to be paid before the AI writes this section. */
   onLocked: (message: string) => void;
 };
@@ -65,6 +73,8 @@ export function EditorAiChat({
   onInsert,
   onReplaceSection,
   onOpenSources,
+  onBeforeAsk,
+  onEditText,
   onLocked,
 }: EditorAiChatProps) {
   const [messages, setMessages] = React.useState<ChatMsg[]>([]);
@@ -85,7 +95,8 @@ export function EditorAiChat({
       setLoading(true);
       scrollToEnd();
       try {
-        const data = await assistantFetch<{ reply?: string; citations?: SourceCitation[] }>(`/api/mobile/documents/${documentId}/chat`, {
+        await onBeforeAsk();
+        const data = await assistantFetch<{ reply?: string; citations?: SourceCitation[]; sectionCut?: boolean }>(`/api/mobile/documents/${documentId}/chat`, {
           method: 'POST',
           body: JSON.stringify({
             // Only the last exchanges: enough context, bounded cost.
@@ -106,6 +117,7 @@ export function EditorAiChat({
             content: String(data.reply || ''),
             format: action === 'draft_section' ? 'html' : 'text',
             citations: data.citations,
+            cut: data.sectionCut,
           },
         ]);
       } catch (err) {
@@ -120,7 +132,7 @@ export function EditorAiChat({
         scrollToEnd();
       }
     },
-    [loading, messages, documentId, currentSectionTitle, currentSectionId, selectedSources, onLocked],
+    [loading, messages, documentId, currentSectionTitle, currentSectionId, selectedSources, onLocked, onBeforeAsk],
   );
 
   const draftFullSection = () =>
@@ -208,6 +220,11 @@ export function EditorAiChat({
               <Text style={styles.autoDraftText}>Rédiger toute la section{sourceCount > 0 ? ' avec mes sources' : ''}</Text>
             </Pressable>
             <View style={styles.suggestions}>
+              {onEditText ? (
+                <Pressable style={styles.suggestion} onPress={onEditText}>
+                  <Text style={styles.suggestionText}>Corriger, reformuler, raccourcir ou développer mon texte</Text>
+                </Pressable>
+              ) : null}
               {SUGGESTIONS.map((s) => (
                 <Pressable key={s} style={styles.suggestion} onPress={() => ask(s, 'chat')}>
                   <Text style={styles.suggestionText}>{s}</Text>
@@ -232,6 +249,7 @@ export function EditorAiChat({
                     {m.format === 'html' ? htmlToReadable(m.content) : m.content}
                   </Text>
 
+                  {m.cut ? <Text style={styles.typingText}>Ta section est longue : je n’en ai lu que le début (20 000 caractères).</Text> : null}
                   {m.role === 'assistant' && shown.length > 0 ? (
                     <View style={styles.citations}>
                       <Text style={styles.citationsLabel}>{cited.length > 0 ? 'Sources citées' : 'Passages consultés'}</Text>
@@ -257,7 +275,7 @@ export function EditorAiChat({
                         <CornerDownLeft size={13} color={stitchColors.emeraldDeep} />
                         <Text style={styles.insertText}>Insérer au curseur</Text>
                       </Pressable>
-                      {onReplaceSection ? (
+                      {onReplaceSection && m.format === 'html' ? (
                         <Pressable
                           style={styles.replaceBtn}
                           onPress={() =>

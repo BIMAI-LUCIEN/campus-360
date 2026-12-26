@@ -21,7 +21,7 @@ export type DocumentFile = {
   id: string;
   document_id: string;
   kind: DocumentFileKind;
-  origin: 'upload' | 'url' | 'text';
+  origin: 'upload' | 'url' | 'text' | 'catalogue' | 'course';
   original_name: string;
   title: string;
   mime: string;
@@ -31,6 +31,8 @@ export type DocumentFile = {
   status: DocumentFileStatus;
   error: string | null;
   page_count: number;
+  catalogue_id?: string | null;
+  course_id?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -284,8 +286,33 @@ export const addTextSource = async (
     )
   ).source;
 
+export const addCataloguePdfSource = async (
+  documentId: string,
+  catalogueId: string,
+): Promise<{ source: DocumentFile; alreadyAdded: boolean }> => {
+  const payload = await api<{ source: DocumentFile; alreadyAdded?: boolean }>(
+    `/api/mobile/documents/${documentId}/sources`,
+    { method: 'POST', body: JSON.stringify({ catalogueId }) },
+    'Ajout du PDF impossible.',
+  );
+  return { source: payload.source, alreadyAdded: Boolean(payload.alreadyAdded) };
+};
+
+export const addCoursePdfSource = async (
+  documentId: string,
+  courseId: string,
+): Promise<{ source: DocumentFile; alreadyAdded: boolean }> => {
+  const payload = await api<{ source: DocumentFile; alreadyAdded?: boolean }>(
+    `/api/mobile/documents/${documentId}/sources`,
+    { method: 'POST', body: JSON.stringify({ courseId }) },
+    'Ajout du cours impossible.',
+  );
+  return { source: payload.source, alreadyAdded: Boolean(payload.alreadyAdded) };
+};
+
 export const roleOf = (source: DocumentFile): SourceRole =>
-  source.source_role ?? (source.origin === 'url' ? 'reference' : 'personal');
+  source.source_role ??
+  (source.origin === 'url' || source.origin === 'catalogue' || source.origin === 'course' ? 'reference' : 'personal');
 
 export const updateSourceRole = async (documentId: string, sourceId: string, role: SourceRole): Promise<DocumentFile> =>
   (

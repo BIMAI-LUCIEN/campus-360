@@ -1,13 +1,18 @@
 # Plan de Développement MVP : Campus 360 (Lancement Flash & Spécifications Officielles)
 
-> **Progression globale :** 110/161 tâches validées (68%) — Module 25 (scraping des offres) : 13/18 ; Module 24 (galerie de modèles de rapports) : 8/13 ; Module 23 (préparation V1) : 0/26 ; Module 20 : 16/16 validées ; Module 21 : 9/9 validées ; Module 19 : 10 en cours ; hors Module 19 : 3 en cours, 2 ouvertes  
+> **Progression globale :** 318/401 tâches validées (79 %), module 44 annulé non compté ; 4 en cours, 21 bloquées, 58 à faire  
 > **Couverture MVP :** 100% des fonctionnalités du cadrage `contexte.md` (Template CV Officiel, Ingestion n8n, Mobile Money, Onboarding Express, Suivi J+7, Expédition Automatisée WhatsApp/Email via Evolution API & N8N, Éditeur de documents §13, Style du document & rédaction §14)  
-> **Dernière mise à jour :** 2026-11-29 par /cybersec -fix (durcissement code, config et dépendances)
+> **Dernière mise à jour :** 2026-12-26 par /deploy-and-push (Modules 43 + 45 + E1 livrés sur VPS `ef9eb7f` + OTA mobile, 59/61 PDF publiés indexés)
 
 ---
 ## Reprise
 - **Tâche en cours :** aucune
-- **Prochaine :** révocation de l'ancienne clé Cloudinary dans la console (`29.1 [~]` 🔒, utilisateur), puis `29.14` (CSP appliquée)
+- **Prochaine :** essais payants OpenRouter quand le crédit sera rechargé (`45.15` + 2 scans catalogue `--scans`, `40.8`, `43.18` Helium) et test téléphone Android ; ou démarrage du module 46 (`46.1`)
+- **Module 45 (IA sur les PDF, « Mes cours », sources PDF), livré le 2026-12-26 :** 45.1, 45.1 bis, 45.2 à 45.14 et 45.16 `[X]` (E1 validée par Miguel et livrée) ; 45.15 `[!]` 🔒 (dépense OpenRouter / essai réel 20 questions + téléphone). VPS déployé (`ef9eb7f`, migration `0042` appliquée), 59/61 PDF publiés indexés (0 $, 0 échec ; 2 scans laissés pour `--scans`), sauvegarde `/var/lib/campus360/uploads` activée dans `/opt/sauvegarde/dossiers.txt` + `scripts/backup-uploads.sh` corrigé et vérifié.
+- **Modules 46 à 48 (rapports, mémoires, soutenance, révisions), planifiés le 2026-12-26 (`contexte.md` §28) :** 47 tâches `[ ]` : 46.1 à 46.17, 47.1 à 47.12, 48.1 à 48.18.
+- **Aussi ouvert (sécurité) :** révocation de l'ancienne clé Cloudinary dans la console (`29.1 [~]` 🔒, utilisateur), puis `29.14` (CSP appliquée)
+- **Module 43 (rédaction des rapports et mémoires), livré le 2026-12-26 :** 43.1 à 43.16, 43.19, 43.20 et 43.21 `[X]` ; 43.17, 43.18 `[~]` (essais réels Helium + téléphone restants 🔒). Migration `0041` appliquée sur Supabase et VPS en ligne (`ef9eb7f`).
+- **Module 44 (passage complet à Convex) : ANNULÉ le 2026-12-25 par Miguel.** Campus 360 reste sur Supabase (PostgreSQL). Aucune tâche 44.x à exécuter, rien n'a été mis en ligne. Code d'essai gardé dans `campus-360-convex` (branche `feat/convex`, non commité). Le module 43 n'attend plus rien de Convex.
 - **Hors plan (2026-12-22), non commité :** bonus 1 000 coins, coins du jour, première partie gratuite, captures bloquées, partage crédité sur visite réelle, assistant de l'éditeur payant après la première partie, filigrane (`contexte.md` §26). Au déploiement : `STARTING_COINS=1000` et `TRUST_PROXY=true` sur le VPS, migration `0037_share_links.sql` (automatique), puis nouvel APK.
 - **Module 40 (modèle économique v3), 2026-12-22, non commité :** 40.1 à 40.7 `[X]` ; 40.8 `[!]` 🔒 crédit OpenRouter à recharger, puis mesure Helium ; 40.9 `[!]` 🔒 recharge réelle de 500 F (MTN puis Orange) ; 40.10 `[ ]` livraison (migration `0039`, automatique au déploiement).
 - **Reste (Module 29 — sécurité) :** `29.1 [~]` 🔒 (ancienne clé Cloudinary à révoquer), `29.14` à `29.16` `[ ]` (audit du 2026-12-05) ; `29.13` `[X]` le 2026-12-05 ; `29.6` `[X]` déployée le 2026-12-07 (`84820c8`) ; `29.7` à `29.12` `[X]` localement (seuls `29.9` et `29.12` partiellement déployés via `84820c8`)
@@ -27,8 +32,9 @@
 - **Module 28 (modèle économique v2) :** exécuté le 2026-10-30 : 28.1 à 28.7 et 28.13 `[X]` ; 28.8 à 28.12 `[!]` (interface écrite et typée, parcours navigateur à faire avec une session étudiante ; 0024 déjà appliquée). Suite : `/test-and-verify` 28.8–28.11. Points ouverts : `documents/generate` et `generate-full` encore sur les crédits IA (`aiCost`, gratuit pendant le lancement) ; frais passerelle et coût IA à vérifier ; `lint:colors` en échec sur `DocumentsScreen.tsx` (15 > 11, déjà dans HEAD) ; rien n'est commité.
 - **Module 30 (zone du PDF pour l'IA) :** 30.1 à 30.8 `[X]`, livré le 2026-10-31 (commit `b80a8dd`, VPS sur `0a1f9ee`, OTA publiée) : API, admin et landing en 200, viewer de production avec le bouton IA, `/api/ai/pdf-chat` sans session → 401. 30.9 `[!]` : coût OpenRouter, cas Pass/scan flou, test sur téléphone, carte. 30.10 `[ ]` : PDF `concours-iut-douala-2023` dont le contenu ne correspond pas au titre. Décision en attente : miniature dans l'historique.
   - **Déploiement VPS (à corriger) :** quand un run échoue (ici délai SSH de 10 min pendant le build de `mobile-api`), `/opt/campus-360` reste sur le nouveau commit ; le run suivant calcule les fichiers modifiés depuis ce commit et saute `mobile-api` et `recruiter-web`. Rebuild fait à la main le 2026-10-31. **Corrigé le 2026-11-01 (non commité) :** `deploy-vps.sh` prend `/var/lib/campus360/last-good-sha` comme base du diff et du retour arrière (repli sur HEAD si absent ou invalide) ; workflow : `command_timeout: 50m`, `timeout-minutes: 60`. Scénario de l'incident rejoué dans un dépôt temporaire : `mobile-api` n'est plus sauté. Les workflows Vercel et « Design guard » échouaient déjà avant (`1d2e483`).
-- **Reste :** Module 24 : 24.6, 24.10, 24.11, 24.12 `[!]`, 24.13 `[ ]` ; Module 25 : 25.18, 25.2, 25.10, 25.15, 25.16 `[!]` ; modules 23 et 19 : voir `Progression globale`
+- **Reste :** Module 24 : 24.6, 24.10, 24.11, 24.12 `[!]`, 24.13 `[ ]` ; Module 25 : 25.18, 25.2, 25.10, 25.15, 25.16 `[!]` ; module 23 : 23.25 `[ ]` ; module 19 : terminé
 - **Points ouverts :**
+  - 🔒 **Récompense des PDF (45.1 bis) :** 50 coins tous les 5 PDF publiés, codé ; palier de 5 à confirmer par Miguel avant 43.19 (l'autre option est 10). `contexte.md` §28 (lignes 5 bis et 7 bis) garde l'ancienne formule ; la règle à jour est au §19.
   - 🔴 **Critique · Sécurité (audit 2026-10-31, tâche `29.1`) :** le secret Cloudinary réel reste dans l'historique git (le code ne le contient plus) : 🔒 le régénérer chez Cloudinary et mettre à jour les `.env` (local, VPS).
   - 🟠 **Moyen · Déploiement des correctifs sécu & HSTS/CSP Nginx (`29.6`, `29.7`–`29.12`) :** les correctifs locaux (`better-auth 1.7.29`, `next 15.5.29`, CORS `recruiter-web`, en-têtes Next.js, webhooks, `/api/contact`) sont vérifiés en local et en attente de déploiement VPS/Vercel + HSTS/CSP dans Nginx. Sonde prod du 2026-12-05 : landing sans aucun en-tête de sécurité et `X-Powered-By: Next.js`, admin sans en-têtes, API sans HSTS, `Server: nginx/1.24.0` exposé.
   - 🟡 **Faible · Dépendances racine résiduelles (après `29.13`, 2026-12-05) :** 0 critique ; 3 hautes dans l'outillage Expo/Metro (`tar` 7.5.24, `image-size` 1.2.1, `postcss`), corrigeables seulement par une montée de SDK Expo.
@@ -44,8 +50,8 @@
   - **24.13 (IA de vision) :** non commencée ; choix du modèle et premier appel payant à valider.
   - 🔒 **Module 25 :** 25.18 (choix A/B et feu vert VPS), 25.2, 25.10, 25.15, 25.16 (inchangés).
   - **Migrations :** toutes appliquées (0000, 0004 à 0015) ; 0013 le 2026-10-23.
-- **Commit de référence :** `f5b53a0`
-- **Dernière entrée journal :** 2026-12-07 · Rotation de la clé Cloudinary (`29.1`) · cybersec -fix
+- **Commit de référence :** `ec3458f`
+- **Dernière entrée journal :** 2026-12-26 · 45.5 (E1 scans Mes cours) · execute
 ---
 
 ## 🏛️ HISTORIQUE DES MODULES DÉJÀ VALIDÉS (1 à 8)
@@ -3947,3 +3953,712 @@ La plus récente en haut.
 - [X] **42.3** Série de jours visible dans « Tes coins du jour » ; interrupteur « Rappels quotidiens » dans « Gérer les notifications »
 - [X] **42.4** 0040 appliquée, puis `1918d25` déployé (VPS + OTA)
 - [ ] **42.5** Aucun des 11 comptes étudiants n'a de téléphone enregistré (1 jeton en tout, compte admin) : obtenir des installations récentes, puis contrôler les envois de 12 h et 18 h
+
+## 🛟 MODULE 43 : Rédaction de rapports et mémoires, texte protégé et modification fiable
+
+> Cadrage : audit du 2026-12-24 (demande de Miguel ; pas de section dédiée dans `contexte.md`). « Reproduit » = vrai code exécuté dans Chromium ; « lu » = constaté dans le code.
+> Captures : `.agent/screenshots/m43/`. Parcours navigateur : `expo-web-local` (`.claude/launch.json`) à 375 px, compte E2E ou réseau simulé comme au module 42, jamais sur un compte étudiant réel.
+> Commandes communes (**« types et tests verts »**) : `npm run typecheck`, `npm run lint:colors`, `cd mobile-api && npm run typecheck`, `cd mobile-api && npm test`.
+
+### Décisions déjà prises
+- Prix inchangés : première partie gratuite une fois, rapport 2 000 FCFA, mémoire 4 000 FCFA, document payé ouvert partout sans autre débit (`contexte.md` §27).
+- Le mémoire s'écrit en « nous », le rapport en « je » : règle déjà suivie par `lib/interview.ts`, étendue au reste.
+- Les anciennes versions de l'app doivent continuer à marcher : tout nouveau comportement d'API est demandé par un nouveau champ.
+- Fichiers jumeaux : toute modification de `documentNumbering.ts`, `documentOutlines.ts` ou `documentRender.ts` se fait aussi dans `mobile-api/lib/` (`twin-files.test.mjs`).
+
+### À demander à l'utilisateur
+- 🔒 **D1 (bloque 43.6 et 43.7), section en échec :** garder les sections réussies et le paiement, puis relancer gratuitement les manquantes (recommandé), ou tout rembourser comme aujourd'hui.
+- 🔒 **D2 (bloque 43.12), prix des corrections :** Corriger, Reformuler et Raccourcir sur le texte de l'étudiant sans crédit IA, dans la limite des 60 demandes par jour ; Développer suit la règle de rédaction (recommandé), ou 1 crédit IA par correction.
+- 🔒 **D3 (bloque 43.17), Atelier IA :** il crée un vrai document modifiable, au même prix (recommandé), ou il garde son écran avec seulement une sauvegarde du texte.
+
+### Lot A : Ne plus abîmer ni perdre le texte (application)
+
+- [X] **Tâche 43.1 : Légendes intactes à l'ouverture**
+  - *2026-12-24 : test `editor-page` et parcours Chromium 375 px, réseau simulé.*
+  - **Fichiers :** `src/features/documents/editorTemplate.ts` (nettoyage des `figcaption`, vers l. 314), `mobile-api/tests/editor-page.test.mjs` (nouveau)
+  - **Action :** « Tableau 1 : Budget » devient « au 1 : Budget » car l'expression régulière perd ses antislashs dans le gabarit (reproduit). Doubler les antislashs et exiger un numéro : « Tableau des missions » et « Table des effectifs » restent entiers. Relire toutes les autres expressions régulières du gabarit pour le même défaut.
+  - **DoD :** `cd mobile-api && node --test tests/editor-page.test.mjs` : la page générée est chargée dans Chromium, une page neuve par cas ; les 7 légendes de l'audit donnent « Budget du service », « Tableaux des coûts », « Table des effectifs », « Tableau des missions », « Organigramme », « Plan », « Budget du service ». Le test échoue avant le correctif.
+- [X] **Tâche 43.2 : Enregistrement sans perte entre les sections**
+  - *2026-12-24 : parcours Chromium 375 px, réseau simulé : `43-2-*.png`.*
+  - **Fichiers :** `src/features/documents/DocumentEditorScreen.tsx`, `src/features/documents/sectionSaves.ts` (nouveau, règles pures), `mobile-api/tests/section-saves.test.mjs` (nouveau)
+  - **Action :** le texte tapé est gardé tout de suite dans l'app, avant la réponse du serveur. Chaque section a son propre texte en attente, et ses envois partent un par un, le plus récent en dernier. Revenir sur une section montre toujours le dernier texte. En cas d'échec, un bandeau « Non enregistré · Réessayer » reste visible et relance toutes les sections en attente. Fermer attend l'enregistrement ; s'il échoue, l'app propose « Réessayer » ou « Quitter quand même ». Passer l'app en arrière-plan enregistre aussi.
+  - **DoD :** test unitaire (réponses dans le désordre, échec puis reprise, deux sections en attente), types et tests verts. Navigateur : taper dans A, passer à B avant 1 s, revenir à A → texte présent ; réseau coupé, modifier A et B, réseau rétabli, « Réessayer » → les deux présents après rechargement ; fermer juste après la frappe → texte présent. Captures `43-2-non-enregistre.png`, `43-2-retour.png`.
+- [X] **Tâche 43.3 : Annuler après un remplacement**
+  - *2026-12-24 : parcours Chromium 375 px, réseau simulé : `43-3-annuler.png`.*
+  - **Fichiers :** `src/features/documents/editorTemplate.ts` (`setEditorContent`, `insertAiContent`), `DocumentEditorScreen.tsx`, `mobile-api/tests/editor-page.test.mjs`
+  - **Action :** « Remplacer la section » et le remplissage d'un repère peuvent être annulés avec le bouton Annuler (reproduit : impossible aujourd'hui). Sans curseur, un texte inséré va à la fin de la section, plus au début. Ouvrir une autre section repart avec un historique vide, pour ne jamais ramener le texte d'une autre section.
+  - **DoD :** `editor-page.test.mjs` : remplacer puis Annuler rend l'ancien HTML, Rétablir rend le nouveau ; insertion sans curseur à la fin. Navigateur : Assistant → « Remplacer la section » → Annuler, capture `43-3-annuler.png`.
+
+### Lot B : Données et serveur
+
+- [X] **Tâche 43.4 : Anciennes versions d'une section et état de la rédaction en base**
+  - *2026-12-24 : sans interface : `migration-0041.test.mjs` sur Postgres jetable, jouée deux fois ; pas appliquée en base partagée.*
+  - **Fichiers :** `mobile-api/sql/0041_document_writing_safety.sql` (nouveau), `mobile-api/tests/migration-0041.test.mjs` (nouveau)
+  - **Action :** créer la table `app_document_section_versions` (section, HTML, motif, date ; supprimée avec sa section) et ajouter à `app_documents` une colonne `writing_job` (état, sections prévues, faites, en échec, date du dernier signe de vie). Vérifier que le numéro 0041 est libre avant d'écrire. Rien n'est appliqué sur la base partagée ici.
+  - **DoD :** migration jouée deux fois sans erreur sur un Postgres jetable ; `node --test tests/migration-0041.test.mjs` vert.
+- [X] **Tâche 43.5 : Revenir à une ancienne version**
+  - *2026-12-24 : parcours Chromium 375 px, réseau simulé : `43-5-*.png`.*
+  - **Fichiers :** `mobile-api/lib/documents-db.ts`, `mobile-api/app/api/mobile/documents/[id]/sections/[sectionId]/route.ts`, `.../[sectionId]/versions/route.ts` (nouveau), `src/features/documents/SectionHistoryModal.tsx` (nouveau), `DocumentEditorScreen.tsx`, `mobile-api/tests/section-versions.test.mjs` (nouveau)
+  - **Action :** avant tout remplacement par l'IA ou restauration, le serveur garde l'ancien texte (10 versions par section au plus). Le menu de la section ouvre « Versions précédentes » : date, motif, aperçu, « Restaurer ». Prévoir chargement, erreur avec « Réessayer » et état vide. Seul le propriétaire du document y accède ; le HTML restauré repasse par `sanitizeHtml`. PATCH vérifie aussi que la section existe (404 sinon).
+  - **DoD :** test : 11 remplacements → 10 versions ; autre compte → 404 ; restauration identique. Navigateur : remplacer, fermer, rouvrir, Versions précédentes, Restaurer ; captures `43-5-versions.png`, `43-5-vide.png`.
+- [X] **Tâche 43.6 : Garder les sections réussies et ne rien écraser** (🔒 D1)
+  - *2026-12-24 : D1 pris comme recommandé ; règles testées (`full-writing.test.mjs`), route jamais exécutée avec une vraie base et une vraie IA.*
+  - *2026-12-26 : route jouée sur vraie base jetable et modèle gratuit : panne réseau → sections notées en échec, relance sans débit ; rapport complet → un seul débit de 2 000 ; relance → 409, 0 débit. Échec partiel d'un rapport payé : tests seulement.*
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/generate-full/route.ts`, `mobile-api/lib/full-writing.ts` (nouveau, règles testables), `mobile-api/lib/bonus-core.ts`, `mobile-api/lib/document-unlock-core.ts`, `mobile-api/tests/full-writing.test.mjs` (nouveau)
+  - **Action :** aujourd'hui, une section en échec annule tout le document, et le texte tapé pendant la rédaction est écrasé (lu). Enregistrer chaque section dès qu'elle est prête, seulement si elle est encore vide en base ; sinon le texte de l'étudiant reste. Si certaines échouent, les nommer et proposer de les relancer sans nouveau débit, y compris pour la première partie gratuite du même document, limité aux sections notées en échec. Si aucune ne réussit, tout est rendu comme aujourd'hui.
+  - **DoD :** `node --test tests/full-writing.test.mjs tests/writing-access.test.mjs tests/bonus.test.mjs` : 1 échec sur 8 → 7 enregistrées et un seul débit ; relance → la 8e seule, 0 débit ; 8 échecs → remboursement ; texte tapé pendant la rédaction conservé ; même `generationId` rejoué → aucun double débit.
+- [X] **Tâche 43.7 : Rédaction en arrière-plan avec progression** (🔒 D1)
+  - *2026-12-24 : écran vérifié (parcours Chromium 375 px, réseau simulé, `43-7-*.png`) ; tâche de fond du serveur jamais exécutée en réel.*
+  - *2026-12-26 : tâche de fond exécutée en réel (réponse 202, progression 0 à 9, fin `done`), modèle gratuit.*
+  - **Fichiers :** `generate-full/route.ts`, `mobile-api/lib/full-writing.ts`, `mobile-api/app/api/mobile/documents/[id]/writing/route.ts` (nouveau), `src/features/documents/fullWritingApi.ts`, `DocumentEditorScreen.tsx`, `src/features/documents/DocumentsScreen.tsx`
+  - **Action :** Nginx coupe à 180 s alors que la route peut durer 300 s : l'étudiant pourrait voir une erreur alors que le texte arrive (risque lu, non observé). La nouvelle app demande une rédaction en arrière-plan : réponse immédiate, puis « 3 sections sur 9 rédigées », les sections apparaissant au fur et à mesure. L'étudiant peut quitter et revenir. Une rédaction sans signe de vie depuis 5 min (serveur redémarré) passe en « interrompue » et se relance sans débit ; deux rédactions du même document ne tournent jamais ensemble. À la fin, l'étudiant reste sur sa section. Une ancienne app garde la réponse actuelle.
+  - **DoD :** tests : deux demandes simultanées → une seule rédaction ; travail abandonné → relançable sans débit ; autre compte → 404. Navigateur avec IA simulée : lancer, quitter, revenir, voir la progression, puis le bouton de relance d'une section en échec ; captures `43-7-progression.png`, `43-7-echec-partiel.png`.
+
+### Lot C : « À compléter » fiable
+
+- [X] **Tâche 43.8 : Trouver et remplacer tous les repères**
+  - *2026-12-24 : parcours Chromium 375 px, réseau simulé et `todo-groups.test.mjs`.*
+  - **Fichiers :** `src/features/documents/documentNumbering.ts`, `mobile-api/lib/document-numbering.ts` (jumeau), `mobile-api/tests/document-structure.test.mjs`
+  - **Action :** un repère contenant une espace insécable ou du gras est listé mais jamais remplacé (reproduit). Trouver et remplacer avec la même lecture du HTML, en gardant la position exacte de chaque repère. Lister aussi « (à vérifier) » et les repères de plus de 200 caractères ; ignorer `[...]`, `[1]` et `[Source 2, p.3]`. Pour « à vérifier », proposer « C'est exact » (retire la mention) ou « Ouvrir ». La valeur saisie est échappée.
+  - **DoD :** `node --test tests/document-structure.test.mjs tests/twin-files.test.mjs` avec les cas de l'audit, deux repères identiques remplacés séparément, et une valeur contenant `<` ou `$&`.
+- [X] **Tâche 43.9 : Panneau « À compléter » confortable**
+  - *2026-12-24 : parcours Chromium 375 px, réseau simulé : `43-9-*.png`.*
+  - **Fichiers :** `src/features/documents/DocumentTodoPanel.tsx`, `DocumentEditorScreen.tsx` (`fillTodo`), `src/features/documents/todoGroups.ts` (nouveau, regroupement et valeurs proposées), `mobile-api/tests/todo-groups.test.mjs` (nouveau)
+  - **Action :** valider une réponse n'efface plus les autres saisies. Le même repère présent plusieurs fois se remplit en une fois (« Remplacer les 4 »). Nom, école, entreprise et encadreurs sont proposés depuis la page de garde, jamais écrits sans validation. Le clavier ne cache plus le champ (`KeyboardSafeView`). Un remplacement introuvable s'affiche sous le bon champ et garde la saisie.
+  - **DoD :** test du regroupement et des propositions ; types et tests verts. Navigateur : remplir 3 champs, valider le premier → les 2 autres gardés ; « Remplacer les 4 » → compteur moins 4 ; valeur proposée acceptée. Captures `43-9-panneau.png`, `43-9-vide.png`. Clavier à confirmer sur téléphone (43.18).
+- [X] **Tâche 43.10 : Voir et toucher les repères dans le texte**
+  - *2026-12-24 : parcours Chromium 375 px, réseau simulé : `43-10-*.png`.*
+  - **Fichiers :** `src/features/documents/editorTemplate.ts`, `EditorSurface.tsx`, `DocumentEditorScreen.tsx`, `DocumentTodoPanel.tsx`, `mobile-api/tests/editor-page.test.mjs`
+  - **Action :** les repères sont surlignés dans l'éditeur, plus seulement dans l'aperçu. Toucher un repère ouvre sa saisie. Depuis le panneau, « Voir dans le texte » ouvre la section et défile jusqu'au repère. Le surlignage n'est jamais enregistré ni exporté et ne déplace pas le curseur pendant la frappe. La navigation « Table des matières » s'ouvre comme le Sommaire, plus comme une page de texte.
+  - **DoD :** `editor-page.test.mjs` : HTML envoyé à l'app sans balise de surlignage, curseur conservé après frappe. Navigateur : toucher un repère, le remplir, puis « Voir dans le texte » depuis une autre section ; captures `43-10-surligne.png`, `43-10-saut.png`.
+
+### Lot D : Modifier avec l'IA et organiser le plan
+
+- [X] **Tâche 43.11 : L'assistant lit vraiment la section**
+  - *2026-12-24 : parcours Chromium 375 px, réseau simulé : `43-11-panne.png` ; réponse réelle de l’IA à juger en 43.18.*
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/[id]/chat/route.ts`, `mobile-api/app/api/mobile/documents/onboard-chat/route.ts`, `src/features/documents/EditorAiChat.tsx`, `mobile-api/tests/document-chat.test.mjs` (nouveau)
+  - **Action :** l'IA ne reçoit que 220 caractères de la section à corriger (lu). Enregistrer le texte en attente, puis envoyer la section ouverte en entier (20 000 caractères au plus, l'étudiant est prévenu si elle est coupée). « Remplacer la section » n'apparaît que sur une réponse qui est un texte de section, pas sur une réponse de discussion. Quand l'IA échoue, afficher l'échec, plus la fausse réponse toute faite. Un document non payé garde la règle « conseiller et corriger, ne pas rédiger ».
+  - **DoD :** test : le message envoyé au modèle contient la fin d'une section de 5 000 caractères ; panne IA → erreur, pas de texte inventé. Navigateur : discussion sans bouton Remplacer, panne simulée ; capture `43-11-panne.png`.
+- [X] **Tâche 43.12 : Corriger, reformuler, raccourcir ou développer un passage** (🔒 D2)
+  - *2026-12-24 : D2 pris comme recommandé ; parcours Chromium 375 px, réseau simulé : `43-12-*.png` ; `text-edit.test.mjs`.*
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/ai/route.ts`, `mobile-api/lib/text-edit.ts` (nouveau), `src/features/documents/AiEditSheet.tsx` (nouveau), `editorTemplate.ts`, `DocumentEditorScreen.tsx` (`handleRunAi`), `mobile-api/tests/text-edit.test.mjs` (nouveau)
+  - **Action :** l'étudiant sélectionne un passage, ou prend toute la section, puis choisit une action. L'app montre avant et après ; rien ne change sans « Accepter », et Annuler fonctionne. Repères, chiffres, tableaux, figures et citations sont conservés : si la réponse en perd, elle est refusée avec un message. Si le texte a changé entre-temps, l'app demande de recommencer. La barre du bas envoie le texte quand la demande porte sur l'existant et ne consomme plus de rédaction gratuite pour une correction.
+  - **DoD :** `node --test tests/text-edit.test.mjs tests/writing-access.test.mjs` : chiffre ou repère perdu → refus ; correction → aucune rédaction gratuite comptée ; Développer hors première partie non payée → 402. Navigateur : les 4 actions, Refuser, Accepter, Annuler ; captures `43-12-avant-apres.png`, `43-12-refus.png`.
+- [X] **Tâche 43.13 : Renommer et déplacer les sections**
+  - *2026-12-24 : renommer, déplacer, sommaire : parcours Chromium 375 px, réseau simulé ; ajouter et supprimer non rejoués.*
+  - **Fichiers :** `src/features/documents/DocumentEditorScreen.tsx`, `src/features/documents/SectionManagerModal.tsx` (nouveau), `mobile-api/app/api/mobile/documents/[id]/sections/route.ts`, `mobile-api/lib/documents-db.ts`, `mobile-api/tests/documents.test.mjs`
+  - **Action :** ajouter renommer, monter et descendre. Une nouvelle section se place après la section ouverte, plus après la table des matières. Les sections obligatoires ne se renomment pas. L'ordre est enregistré en une fois ; en cas d'échec, l'ancien ordre revient avec un message. Déplacer ou renommer un chapitre ne doit pas le faire entrer dans la première partie gratuite.
+  - **DoD :** tests : ordre complet enregistré, chapitre 2 renommé ou remonté → toujours 402 sans paiement. Navigateur : ajouter, renommer, monter, descendre, recharger → même ordre dans le sommaire et l'aperçu ; captures `43-13-plan.png`, `43-13-sommaire.png`.
+
+### Lot E : Qualité de la rédaction
+
+- [X] **Tâche 43.14 : Résumé et Abstract écrits à la fin**
+  - *2026-12-24 : `full-writing.test.mjs` et `43-14-resume.png`.*
+  - **Fichiers :** `mobile-api/lib/document-unlock-core.ts`, `mobile-api/lib/full-writing.ts`, `generate-full/route.ts`, `mobile-api/tests/full-writing.test.mjs`
+  - **Action :** ne plus écrire Résumé et Abstract dans la première partie gratuite, mais après les autres sections, à partir du texte réel. L'Abstract est en anglais. Un Résumé déjà écrit n'est jamais remplacé d'office : l'app propose « Mettre à jour le résumé », avec l'ancienne version gardée (43.5). La table des matières n'est plus envoyée à l'IA, l'export la construit déjà.
+  - **DoD :** tests : ordre d'écriture, première partie sans Résumé ni Abstract, consigne en anglais pour Abstract, aucun appel IA pour « Table des matières » et « Sommaire ».
+- [X] **Tâche 43.15 : « je » pour le rapport, « nous » pour le mémoire**
+  - *2026-12-24 : sans interface : `text-edit.test.mjs`.*
+  - **Fichiers :** `mobile-api/lib/writing-rules.ts`, `generate-full/route.ts`, `documents/ai/route.ts`, `[id]/chat/route.ts`, `mobile-api/lib/interview.ts`, `mobile-api/tests/writing-rules.test.mjs`
+  - **Action :** une seule règle décide de la personne selon le type de document, utilisée par les 4 routes. Même forme de repère partout : `[À COMPLÉTER : …]`, y compris fiche d'identification, sigles et bibliographie.
+  - **DoD :** `node --test tests/writing-rules.test.mjs tests/interview.test.mjs` : même personne sur les 4 routes ; repères de la fiche détectés par `findTodoMarkers`.
+- [X] **Tâche 43.16 : Sources lisibles dans le document final**
+  - *2026-12-24 : sans interface : `source-citations.test.mjs`.*
+  - **Fichiers :** `mobile-api/lib/source-context.ts`, `mobile-api/lib/source-grounding.ts`, `generate-full/route.ts`, `[id]/chat/route.ts`, `[sectionId]/interview/route.ts`, `mobile-api/tests/source-grounding.test.mjs`
+  - **Action :** `[Source 2, p.3]` reste tel quel dans le PDF (aucune conversion trouvée dans le code d'export). Le numéro dépend des sources cochées : le convertir au moment où l'IA écrit, en « (titre de la source, p. 3) ». Une étiquette qui ne correspond à aucune source devient un repère à compléter, jamais une fausse référence. Pour les documents existants, signaler les étiquettes restantes dans « À compléter ».
+  - **DoD :** `node --test tests/source-grounding.test.mjs tests/document-pdf.test.mjs` : étiquette connue convertie, inconnue signalée, aucun « [Source » dans un texte nouvellement rédigé.
+- [~] **Tâche 43.17 : Atelier IA relié à l'éditeur** (🔒 D3)
+  - *2026-12-24 : D3 pris comme recommandé ; rapport vérifié (`43-17-*.png`) ; mémoire par chapitre écrit, ni testé ni joué.*
+  - **Fichiers :** `src/ui/screens/WritingWorkshopModal.tsx`, `src/ui/screens/ResourcesScreen.tsx`, `mobile-api/app/api/mobile/documents/workshop/route.ts`, `mobile-api/lib/workshop.ts`, `mobile-api/lib/workshop-charge-core.ts`, `mobile-api/tests/workshop-charge.test.mjs`
+  - **Action :** un rapport payé 2 000 FCFA dans l'Atelier est un seul texte court, en Markdown brut, perdu si l'app se ferme (lu). Après le plan gratuit, créer un document avec ce plan dans Documents, l'ouvrir dans l'éditeur et le rédiger par la même voie que les autres. Pour le mémoire payé au chapitre, chaque chapitre va dans sa section. Le CV ne change pas. Un achat déjà fait dans l'Atelier n'est jamais redébité.
+  - **DoD :** `node --test tests/workshop-charge.test.mjs tests/writing-access.test.mjs` : même prix, aucun double débit entre Atelier et éditeur, rejeu sans second document. Navigateur : plan → créer → fermer → document présent dans Documents ; captures `43-17-plan.png`, `43-17-document.png`.
+
+### Lot F : Validation et livraison
+
+- [X] **Tâche 43.20 : Une seule légende par tableau**
+  - *Fait le 2026-12-26 : premier rapport rejoué → 2 tableaux au lieu de 4 ; nouveau rapport → 6 tableaux, 6 légendes. Ajouté : la légende ne reste plus seule en bas de page (`documentRender`).*
+  - *Vu à l'essai du 2026-12-26 (`m43/essai-double-legende.png`) : 2 tableaux comptés 4. Le défaut existe aussi en production (même code dans `HEAD`).*
+  - **Fichiers :** `mobile-api/lib/document-numbering.ts`, `src/features/documents/documentNumbering.ts` (jumeau), `mobile-api/tests/document-structure.test.mjs`
+  - **Action :** une légende `doc-table-caption` placée sous le tableau, sans le mot « Tableau », est ignorée, et une deuxième est créée d'après le titre voisin. La reconnaître et la placer au-dessus, sauf si elle précède directement un autre tableau.
+  - **DoD :** tests : légende dessus, dessous, deux tableaux de suite, sans légende → une légende par tableau, liste des tableaux exacte ; `twin-files.test.mjs` vert ; rapport d'essai réexporté : 2 tableaux.
+- [X] **Tâche 43.21 : Garde, sigles et sommaire du rapport**
+  - *Fait le 2026-12-26 (`mobile-api/lib/acronyms.ts` nouveau, `tocEntriesFor`). Le sommaire n'est raccourci que si le document a aussi une table des matières. Ajouté : l'IA reçoit la liste des chapitres (l'introduction annonce le bon nombre) et le titre du chapitre n'est plus répété en « Section 1 ».*
+  - *Vu à l'essai du 2026-12-26.*
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/generate-full/route.ts`, `mobile-api/lib/document-render.ts`, `mobile-api/lib/document-docx.ts`, `mobile-api/tests/document-structure.test.mjs`
+  - **Action :** 1) si l'étudiant n'a pas dit son nom dans la discussion, prendre celui du compte pour la garde, modifiable ; 2) remplir la liste des abréviations avec les sigles trouvés dans le texte (UML, MVC, ERP), signification entre crochets si elle n'est pas écrite ; 3) le sommaire s'arrête aux sections, la table des matières garde tous les niveaux (aujourd'hui les deux sont identiques).
+  - **DoD :** tests des trois règles ; PDF et Word réexportés : nom sur la garde, sigles listés, sommaire plus court que la table des matières.
+- [~] **Tâche 43.18 : Parcours complet et téléphone**
+  - *2026-12-24 : parcours web simulé fait ; IA réelle et téléphone Android restants 🔒.*
+  - *2026-12-26 : Miguel refuse la dépense de 5 $ et demande un modèle gratuit. Rapport de stage joué en entier avec `prime-intellect/intellect-4:free` (0 $) : 29 pages, PDF et Word dans `m43/essai-rapport-gratuit.*`. Restent : le mémoire, l'Atelier par chapitre, la qualité et le coût réels de Helium (non mesurés), le téléphone 🔒.*
+  - **Fichiers :** aucun, sauf corrections
+  - **Action :** jouer rapport puis mémoire de bout en bout avec IA simulée : création, première partie, suite, repères, correction, restauration, PDF et Word. Mesurer ensuite un vrai rapport et un vrai mémoire (durée, coût, qualité) : 🔒 dépense OpenRouter à autoriser (proposé le 2026-12-26 : données fictives, base de test, 5 $ au plus, PDF et Word envoyés à Miguel), regrouper avec 40.8. 🔒 Miguel vérifie sur Android le clavier, la sélection de texte et la mise en arrière-plan.
+  - **DoD :** types et tests verts ; PDF et Word ouverts sans surlignage, Markdown ni « [Source » ; aucune légende coupée ; captures dans `m43/` ; mesures notées dans `journal.md`, ou « non mesuré » écrit clairement.
+- [X] **Tâche 43.19 : Mise en ligne** (🔒 accord)
+  - *2026-12-26 : livré en deux temps avec accord de Miguel (« mets le tout en ligne ») : Push 1 serveur/web `ef9eb7f` (`Deploy to VPS` run `51973712655` vert, migration `0041` appliquée, `api/health` 200 `db connected`, `writing` et `versions` sans session → 401), suivi du Push 2 mobile OTA (`src/`).*
+  - **Fichiers :** aucun
+  - **Action :** publier seulement après l'essai 43.18 et un second accord, avec la tâche 45.1. Relister `origin/main..main` avant le push, qui déclenche le VPS et l'OTA. La migration `0041` est appliquée automatiquement au déploiement : l'API doit être en ligne avant l'app. Or un seul push lance le VPS (`deploy-vps.yml`) et l'OTA (`eas-update.yml`, dès que `src/**` change) en même temps : pousser d'abord un commit sans `src/`, attendre `api/health` et la route `writing` à 401, puis pousser le commit `src/`. Livrer le Lot A seul est possible, il ne touche ni l'API ni la base.
+  - **DoD :** `/deploy-and-push` : workflows verts, `https://api.campus360b.site/api/health` → 200, routes `versions` et `writing` sans session → 401, un document de test ouvert et modifié en production.
+
+## 🚫 MODULE 44 (ANNULÉ le 2026-12-25) : Passage complet de Supabase (PostgreSQL) à Convex
+
+> **Annulé par Miguel le 2026-12-25 : on reste sur l'ancienne version (Supabase, PostgreSQL).** Ne pas exécuter les tâches 44.x ouvertes, sauf nouvelle demande. Le texte ci-dessous est gardé pour mémoire.
+
+> Cadrage : décision de Miguel du 2026-12-24, l'app n'a pas encore de vrais utilisateurs. Remplace le refus du 2026-12-22, qui reposait sur « un produit en production ».
+> Mesuré le 2026-12-24 : base de 25 Mo, 59 tables, 10 comptes (aucun nouveau depuis octobre), 121 routes, environ 620 appels SQL (440 dans `mobile-api`, 182 dans `recruiter-web`), 7 fichiers Python liés à la base.
+> Doc : Convex (`docs.convex.dev`) et composant Better Auth (`github.com/convex/better-auth`), à relire via Context7 avant chaque tâche.
+> Commandes communes (**« types et tests verts »**) : `npx convex codegen`, `npx tsc -p convex/tsconfig.json --noEmit`, `npx vitest run convex`, `npm run typecheck`, `npm run lint:colors`, puis `npm run typecheck` et `npm test` dans `mobile-api`, `npm run typecheck` dans `recruiter-web`.
+
+### Décisions déjà prises
+- **Convex devient la seule base.** Pas de synchronisation avec Supabase : la nouvelle version est construite à côté, puis on bascule une fois.
+- **Un seul dossier `convex/` à la racine**, commun à l'app, à `mobile-api` et à `recruiter-web`.
+- **Les adresses `/api/mobile/*` restent.** `mobile-api` garde l'IA, le PDF, le Word, WhatsApp et Cloudinary ; seul son accès aux données change. Les écrans qui ont besoin de direct (solde, recharge, notifications, candidatures) lisent Convex directement au Lot E.
+- **Toute opération d'argent est une seule mutation Convex** (lecture du solde, débit, écriture de l'historique). Jamais deux appels séparés depuis une route.
+- **Aucun appel ouvert :** une fonction Convex vérifie soit l'étudiant connecté, soit l'admin, soit un secret serveur (`CAMPUS_SERVER_SECRET`) pour les webhooks, crons et scripts.
+- **Règles métier et prix inchangés** (`contexte.md` §27). Les fichiers purs (`pricing.ts`, `stage-pricing.ts`, `payment-rules.ts`, `writing-rules.ts`, `stage-matching-core.ts`…) sont réutilisés, pas réécrits.
+- **Données reprises :** le catalogue seulement (offres, entreprises, offres rejetées, PDF, modèles de CV et de rapport, réglages). Les comptes de test, soldes et documents d'essai repartent de zéro.
+
+### À demander à l'utilisateur
+- ✅ **C1, région Convex : Irlande** (2026-12-24, choix par défaut annoncé). Options : Irlande, plus proche du Cameroun, usage facturé 30 % plus cher au-delà du gratuit (recommandé) ; ou États-Unis, au tarif de base.
+- ✅ **C2, ordre avec le module 43 : finir et livrer le 43 d'abord** (Miguel, 2026-12-24). Options : finir et livrer le module 43 d'abord, puis migrer (recommandé : les deux modifient `documents-db.ts` et `generate-full`) ; ou arrêter le 43 et écrire ses tâches serveur directement sur Convex.
+- 🔒 **C3 (bloque 44.26 et 44.27), mise en ligne et arrêt de Supabase :** accord explicite à chaque étape.
+
+### Lot A : Fondations
+
+- [X] **Tâche 44.1 : Copie de secours et branche séparée**
+  - **Fichiers :** `scripts/backup-db.sh` (vérifié, corrigé si besoin)
+  - **Action :** aucune sauvegarde n'existe sur le VPS (pas de `pg_dump`, pas de cron, pas de dossier). Faire une copie complète de Supabase avec un client PostgreSQL 17, hors du dépôt git, et prouver qu'elle se restaure. Créer la branche `feat/convex` dans son propre worktree, pour ne pas gêner la session du module 43.
+  - **DoD :** `pg_restore` dans un Postgres 17 jetable → même nombre de lignes que la production pour `stage_jobs`, `documents`, `app_users`, `app_wallet_transactions` ; `git worktree list` montre `feat/convex`.
+  - **Fait le 2026-12-24 :** copie `/var/backups/campus360/db/manual/campus360-avant-convex-20261224.dump` (1,9 Mo) ; restaurée dans un Postgres 17 jetable, 59 tables sur 59, mêmes nombres de lignes (sauf `document_events`, qui a reçu 15 lignes entre-temps). Copie unique : aucune sauvegarde automatique n'existe encore.
+- [X] **Tâche 44.2 : Créer le projet Convex** (🔒 C1)
+  - **Fichiers :** `convex/tsconfig.json`, `convex/convex.config.ts`, `convex/health.ts`, `vitest.config.mts` (nouveaux), `package.json`, `.env.example`, `.github/workflows/checks.yml`
+  - **Action :** projet `campus-360` dans l'équipe `miguel-pablo`, déploiement de développement seulement. Ajouter `convex`, `convex-test` et `vitest`. Les types et tests Convex passent dans `checks.yml`. Vérifier que Metro n'embarque pas le code serveur dans l'app.
+  - **DoD :** `npx convex run health:ping` répond ; types et tests verts ; `npx expo export --platform web` réussit.
+  - **Fait le 2026-12-24 :** projet `campus-360`, développement seulement, Irlande. `health:ping` répond, types et tests verts, export web réussi sans code serveur dans l'app. Le job `checks.yml` n'a jamais tourné (rien n'est poussé).
+- [X] **Tâche 44.3 : Schéma des données**
+  - **Fichiers :** `convex/schema.ts` (nouveau), `docs/convex/tables.md` (nouveau, table PostgreSQL → table Convex)
+  - **Action :** lister les tables réellement lues ou écrites par le code, puis les recréer avec leurs index. Les tables abandonnées (`wallets`, `wallet_transactions`, `profiles`, `document_purchases`, `pack_purchases`… à confirmer par recherche) ne sont pas reprises. Convex n'a pas de contrainte d'unicité : noter pour chaque clé unique la mutation qui la garantit (`reference_id`, `idempotency_key`, `file_sha256`, un kit par étudiant et par offre). Un document est limité à 1 Mio : vérifier la plus grosse section et la plus grosse fiche.
+  - **DoD :** `npx convex dev --once` accepte le schéma ; les 59 tables figurent dans `tables.md` avec « reprise », « remplacée » ou « abandonnée » et la raison ; taille maximale mesurée et notée.
+  - **Fait le 2026-12-24 :** 48 tables acceptées par Convex ; `docs/convex/tables.md` couvre 60 tables PostgreSQL (47 reprises, 6 remplacées, 7 abandonnées).
+- [X] **Tâche 44.4 : Contrôle d'accès commun**
+  - **Fichiers :** `convex/lib/access.ts`, `convex/lib/functions.ts`, `convex/access.test.ts` (nouveaux), `mobile-api/lib/convex-server.ts`, `recruiter-web/lib/convex-server.ts` (nouveaux)
+  - **Action :** quatre types de fonctions : publique, étudiant connecté, admin, serveur. Le refus est le comportement par défaut. Le secret serveur n'est jamais envoyé à l'app ni au navigateur. Prévoir délai d'attente et message d'erreur clair si Convex ne répond pas (503, comme `/api/health` aujourd'hui).
+  - **DoD :** tests : sans session, avec un autre étudiant, avec un étudiant sur une fonction admin, avec un mauvais secret → quatre refus ; un test échoue si une fonction exportée n'utilise aucun de ces quatre types.
+  - **Fait le 2026-12-24 :** `convex/access.test.ts` ; une fonction ouverte ajoutée exprès a bien fait échouer le test.
+
+### Lot B : Connexion et comptes
+
+- [~] **Tâche 44.5 : Better Auth dans Convex**
+  - **Fichiers :** `convex/auth.ts`, `convex/auth.config.ts`, `convex/http.ts`, `convex/betterAuth/` (nouveaux), `convex/lib/mailer.ts` (nouveau), `convex/auth.test.ts` (nouveau)
+  - **Action :** e-mail et mot de passe, code à 6 chiffres par e-mail, Google, rôles et blocage après plusieurs échecs, comme aujourd'hui. Les plugins `admin` et `bearer` ne sont pas dans la liste prise en charge par défaut : utiliser l'installation locale du composant. Essayer ce point en premier ; s'il échoue, s'arrêter et prévenir Miguel avant d'aller plus loin.
+  - **DoD :** sur le déploiement de développement : inscription, code reçu, connexion, mot de passe oublié, déconnexion, 6e échec bloqué, compte `student` refusé sur une fonction admin.
+  - **Le 2026-12-24 :** inscription, code, connexion, mot de passe oublié, déconnexion et blocage couverts par `convex/auth.test.ts` ; connexion, session et déconnexion aussi vérifiées sur le vrai serveur. **Reste :** un vrai e-mail reçu et Google, qui demandent leurs clés sur Convex.
+- [~] **Tâche 44.6 : Connexion dans l'app et dans l'API**
+  - **Fichiers :** `src/features/auth/betterAuth.ts`, `src/AppShell.tsx` (fournisseur Convex), `metro.config.js`, `mobile-api/app/api/auth/[...all]/route.ts`, `mobile-api/lib/auth.ts`, `mobile-api/lib/mobile-access.ts`
+  - **Action :** l'app garde les mêmes écrans. `api.campus360b.site/api/auth/*` relaie vers Convex pour ne pas changer d'adresse. `requireMobileUser` lit la session chez Convex et crée le profil et le portefeuille à la première connexion, une seule fois même si deux appels arrivent ensemble.
+  - **DoD :** types et tests verts. Navigateur à 375 px : inscription, code, accueil, fermer, rouvrir → toujours connecté, mauvais mot de passe → message, déconnexion. Captures `.agent/screenshots/m44/44-6-inscription.png`, `44-6-reconnexion.png`.
+  - **Le 2026-12-24 :** parcours navigateur à 375 px réussi (inscription, mauvais code, bon code, accueil, rechargement, déconnexion, mauvais puis bon mot de passe) ; captures dans `campus-360-convex/.agent/screenshots/m44/`. Aucun changement dans `src/`. Profil et portefeuille créés une seule fois avec 5 appels simultanés. Route `account` (lecture et modification) passée à Convex en avance sur 44.16. Le fournisseur Convex dans `AppShell.tsx` attend 44.21, première tâche qui s'en sert. **Reste :** téléphone Android.
+- [X] **Tâche 44.7 : Connexion de l'admin**
+  - **Fichiers :** `recruiter-web/lib/auth.ts`, `recruiter-web/lib/access.ts`, `recruiter-web/lib/login-throttle.ts`, `recruiter-web/app/api/auth/[...all]/route.ts`, `recruiter-web/app/api/bootstrap-admin/route.ts`
+  - **Action :** même système de comptes que l'app. Créer le premier compte admin avec la procédure existante, protégée par son secret.
+  - **DoD :** navigateur : admin accepté, étudiant refusé, session expirée → page de connexion ; capture `44-7-admin.png`.
+  - **Fait le 2026-12-24 :** navigateur : admin accepté, étudiant envoyé vers `/admin/forbidden`, session invalide ou absente → page de connexion ; `44-7-admin.png`. La liste des admins se règle maintenant sur Convex (`ADMIN_ALLOWED_EMAILS`).
+
+### Lot C : API et règles métier
+
+- [ ] **Tâche 44.8 : Limites, quotas et réglages**
+  - **Fichiers :** `convex/limits.ts`, `convex/config.ts`, `convex/limits.test.ts` (nouveaux), `mobile-api/lib/{rate-limit,ai-allowance,ai-allowance-core,premium,offers,offers-core}.ts`, `recruiter-web/lib/{rate-limit,admin-app-control}.ts`
+  - **Action :** 60 demandes IA par jour, 5 demandes PDF gratuites, 40 avec le Pass, journée de Douala, coûts IA enregistrés. Une demande refusée ou en panne ne consomme rien.
+  - **DoD :** `npx vitest run convex/limits.test.ts` : 9 demandes simultanées sans Pass → 5 acceptées ; 45 avec Pass → 40 ; changement de jour à minuit, heure de Douala.
+- [ ] **Tâche 44.9 : Portefeuille et coins offerts** (🔒 C2)
+  - **Fichiers :** `convex/wallet.ts`, `convex/bonus.ts`, `convex/wallet.test.ts` (nouveaux), `mobile-api/lib/{bonus,bonus-core,free-launch,share-core}.ts`, routes `wallet/bonus` et `share/visit`
+  - **Action :** solde, historique, bienvenue, coins du jour, partage, `bonus_coins` réservés aux candidatures et plafonnés à 300 par mois. Le solde ne peut jamais être négatif et reste égal à la somme de l'historique.
+  - **DoD :** tests : 20 débits simultanés sur un solde pour 10 → 10 réussis, solde 0 ; même clé rejouée → un seul mouvement ; bonus refusé pour un rapport ; contrôle solde = somme de l'historique.
+- [ ] **Tâche 44.10 : Recharge Mobile Money** (🔒 C2)
+  - **Fichiers :** `convex/payments.ts`, `convex/payments.test.ts` (nouveaux), `mobile-api/lib/payments.ts`, routes `payments/*` et `wallet/topup*`, `wallet/webhook`
+  - **Action :** la signature SasPay reste vérifiée dans `mobile-api` sur le corps brut, puis une seule mutation crédite le compte. Webhook et vérification manuelle peuvent arriver ensemble : un seul crédit. Montant ou devise différents → refus et trace.
+  - **DoD :** tests : webhook reçu 5 fois → 1 crédit ; webhook et vérification simultanés → 1 crédit ; signature fausse → 401 sans écriture ; échec puis succès tardif traités comme aujourd'hui.
+- [ ] **Tâche 44.11 : Achats, crédits et remboursements** (🔒 C2)
+  - **Fichiers :** `convex/purchases.ts`, `convex/purchases.test.ts` (nouveaux), `mobile-api/lib/{stage-charge,stage-charge-core,workshop-charge-core,document-unlock-core,writing-access,writing-access-core}.ts`, routes `purchase/*` et `ia-packs/purchase`
+  - **Action :** packs Starter et Recherche active, Pass, Pack Soutenance, rapport, mémoire et chapitre, crédits valables 30 jours utilisés avant les coins, première partie gratuite une fois. Un envoi raté rend exactement ce qui a été pris.
+  - **DoD :** chaque prix de `lib/pricing.ts` et `lib/stage-pricing.ts` a son test ; double clic → un seul débit ; échec après débit → solde et crédits d'origine ; crédit expiré ignoré.
+- [ ] **Tâche 44.12 : Rapports, mémoires et fichiers** (🔒 C2)
+  - **Fichiers :** `convex/documents.ts`, `convex/documentFiles.ts`, `convex/documents.test.ts` (nouveaux), `mobile-api/lib/{documents-db,document-files-db,templates-db,template-apply-service,cv-background-db,workshop}.ts`, routes `documents/*`
+  - **Action :** documents, sections, sources, images, modèles et anciennes versions (43.5). L'IA et les exports PDF et Word restent dans `mobile-api`. Deux enregistrements qui se croisent ne perdent pas le texte le plus récent. Un étudiant ne voit que ses documents.
+  - **DoD :** tests d'accès et d'ordre ; types et tests verts. Navigateur : créer, écrire, recharger, exporter PDF et Word ; captures `44-12-editeur.png`, `44-12-pdf.png`.
+- [ ] **Tâche 44.13 : Stages, emplois et candidatures** (🔒 C2)
+  - **Fichiers :** `convex/stages.ts`, `convex/applications.ts`, `convex/stages.test.ts` (nouveaux), `mobile-api/lib/{stages-db,stage-kits-core,cv-review,application-followups}.ts`, routes `stages/*`
+  - **Action :** liste et filtres, entreprises, candidature, kit, jury CV, relances et suivi. La liste est paginée côté Convex, sans perdre d'offre ni changer la réponse de l'API.
+  - **DoD :** après 44.17, l'API renvoie les mêmes identifiants d'offres que la production pour les filtres « stages », « emplois » et une ville ; tests : candidature en double refusée, échec d'envoi remboursé. Navigateur : postuler avec un compte de test, sans envoi réel ; capture `44-13-suivi.png`.
+- [ ] **Tâche 44.14 : Catalogue PDF et contributions** (🔒 C2)
+  - **Fichiers :** `convex/pdfs.ts`, `convex/contributions.ts`, `convex/pdfs.test.ts` (nouveaux), `mobile-api/lib/{contributions-db,contribution-publish,catalog-pdf}.ts`, routes `pdf/*`, `contributions`, `ai/pdf-*`
+  - **Action :** catalogue, recherche, détection des doublons et 50 coins tous les 5 PDF publiés. La recherche par ressemblance utilise l'index vectoriel de Convex ; vérifier la dimension des vecteurs déjà enregistrés.
+  - **DoD :** tests : même fichier envoyé deux fois → doublon, publication rejouée → 50 coins une seule fois. Navigateur : chercher, ouvrir un PDF, envoyer un PDF ; captures `44-14-catalogue.png`, `44-14-doublon.png`.
+- [ ] **Tâche 44.15 : Notifications et rappels** (🔒 C2)
+  - **Fichiers :** `convex/notifications.ts`, `convex/notifications.test.ts` (nouveaux), `mobile-api/lib/{push,reminders,job-alerts,automations}.ts`, routes `notifications/*`, `events`
+  - **Action :** cloche, jetons de téléphone, alertes d'offres et rappels, 2 par jour au plus. Les crons du VPS continuent d'appeler les mêmes routes.
+  - **DoD :** tests : cron lancé deux fois ensemble → un seul envoi ; préférence coupée → aucun envoi. Aucun push réel pendant les tests.
+- [ ] **Tâche 44.16 : Profil et suppression de compte** (🔒 C2)
+  - **Fichiers :** `convex/accounts.ts`, `convex/accounts.test.ts` (nouveaux), `mobile-api/lib/account-deletion.ts`, routes `account*`, `onboarding/complete`
+  - **Action :** profil, photo, inscription guidée. La suppression efface les données personnelles et garde l'historique d'argent anonymisé, comme aujourd'hui, par lots si le compte est gros.
+  - **DoD :** test : après suppression, une recherche dans toutes les tables ne trouve plus l'e-mail, le téléphone ni le nom ; reconnexion refusée.
+- [ ] **Tâche 44.17 : Collecte des offres et import du catalogue**
+  - **Fichiers :** `scripts/agents/{config,job_store,database_ingestor,reprocess_existing,cleanup_video_offers}.py` et leurs tests, `scripts/convex/import-catalogue.mjs` (nouveau), `convex/ingest.ts` (nouveau)
+  - **Action :** les scripts Python écrivent dans Convex avec le client officiel et le secret serveur. L'import reprend le catalogue de Supabase en lecture seule et peut être relancé sans créer de doublon.
+  - **DoD :** tests Python verts ; import lancé deux fois → mêmes comptes que Supabase (le 2026-12-24 : 431 offres, 320 entreprises, 1 811 rejets, 66 PDF, 25 modèles de CV) ; collecte en `--dry-run` sans erreur.
+
+### Lot D : Tableau de bord admin
+
+- [ ] **Tâche 44.18 : Étudiants, paiements et réglages**
+  - **Fichiers :** `convex/admin/students.ts`, `convex/admin/platform.ts` (nouveaux), `recruiter-web/lib/{admin-students,admin-platform-service,admin-app-control}.ts`, routes `admin/{users,payments,applications,companies,stages}`
+  - **Action :** mêmes listes, filtres, recherche et actions. Chaque action admin est tracée dans le journal d'audit. Prévoir chargement, liste vide et erreur.
+  - **DoD :** types verts, `npm run build` réussi. Navigateur : chaque page, un filtre, une recherche, un ajustement de solde tracé ; captures `44-18-etudiants.png`, `44-18-paiements.png`.
+- [ ] **Tâche 44.19 : Gestion des PDF et des cours**
+  - **Fichiers :** `convex/admin/pdfs.ts` (nouveau), `recruiter-web/lib/{supabase-pdf,course-db}.ts`, routes `pdf/*` et `packs/*`
+  - **Action :** ajout, prix, statut, analyse et packs. Renommer `supabase-pdf.ts`, qui n'aura plus de lien avec Supabase.
+  - **DoD :** navigateur : ajouter un PDF d'essai, changer prix et statut, le retrouver dans l'app, le retirer ; capture `44-19-pdf.png`.
+- [ ] **Tâche 44.20 : Statistiques**
+  - **Fichiers :** `convex/admin/stats.ts`, `convex/stats.test.ts` (nouveaux), routes `admin/analytics` et `admin/overview`
+  - **Action :** Convex n'a ni `GROUP BY` ni `SUM` : tenir des compteurs par jour mis à jour à l'écriture, au lieu de relire toutes les tables. Prévoir une commande qui les recalcule.
+  - **DoD :** test : compteurs égaux au recalcul complet après 500 opérations mélangées ; capture `44-20-statistiques.png`.
+
+### Lot E : Direct dans l'app
+
+- [ ] **Tâche 44.21 : Solde et recharge en direct**
+  - **Fichiers :** `src/features/wallet/walletLive.ts`, `src/features/wallet/PaymentModal.tsx`, `src/AppShell.tsx` ; retirés : `mobile-api/lib/{wallet-live,wallet-live-core}.ts`, route `wallet/stream`
+  - **Action :** le solde se met à jour tout seul par Convex. Supprimer le flux SSE et les vérifications répétées qu'il remplace, sauf la relance auprès de SasPay si le webhook n'arrive pas.
+  - **DoD :** navigateur, deux fenêtres : recharge simulée → les deux soldes changent sans recharger ; réseau coupé puis rétabli → solde juste ; capture `44-21-direct.png`.
+- [ ] **Tâche 44.22 : Notifications et suivi des candidatures en direct**
+  - **Fichiers :** `src/ui/screens/` (cloche et suivi, chemins exacts à relever dans `contexte-code.md` §3), `convex/notifications.ts`, `convex/applications.ts`
+  - **Action :** le badge de la cloche et le statut d'une candidature changent sans rafraîchir. Garder les états chargement, vide et hors ligne.
+  - **DoD :** navigateur : statut changé côté admin → visible dans l'app sans action ; capture `44-22-suivi.png`.
+
+### Lot F : Bascule
+
+- [ ] **Tâche 44.23 : Retirer PostgreSQL du code**
+  - **Fichiers :** `mobile-api/lib/{database,db-ssl}.ts`, `recruiter-web/lib/{database,db-ssl}.ts`, `mobile-api/scripts/migrate.mjs`, les `package.json`, `scripts/deploy-vps.sh`, `CLAUDE.md`
+  - **Action :** `deploy-vps.sh` fait un `npm ci` à la racine (types Convex) avant de construire l'API et l'admin. Plus aucune dépendance à `pg`, `psycopg2`, `DATABASE_URL` ou Supabase. Garder `mobile-api/sql/` comme archive. Le déploiement publie les fonctions Convex avant l'API, avec un retour arrière possible.
+  - **DoD :** `git grep -nE "from 'pg'|psycopg|DATABASE_URL|supabase" -- mobile-api recruiter-web src scripts` ne renvoie que l'archive et le script d'import ; les 4 services se construisent.
+- [ ] **Tâche 44.24 : Contrôle sécurité**
+  - **Fichiers :** `convex/**`, corrections éventuelles
+  - **Action :** `/cybersec` sur les fonctions Convex : accès entre étudiants, argent, secrets, webhook, limites.
+  - **DoD :** aucune faille critique ou haute ouverte ; rapport dans `journal.md`.
+- [ ] **Tâche 44.25 : Parcours complet**
+  - **Fichiers :** aucun, sauf corrections
+  - **Action :** sur le déploiement de développement : inscription, profil, offre, candidature, recharge simulée, achat, rapport, export, PDF, notification, suppression de compte, puis l'admin. 🔒 Miguel teste sur son téléphone Android.
+  - **DoD :** types et tests verts ; une capture par étape dans `.agent/screenshots/m44/` ; temps de réponse des 5 routes les plus utilisées comparés à aujourd'hui et notés.
+- [ ] **Tâche 44.26 : Mise en ligne** (🔒 C3)
+  - **Fichiers :** aucun
+  - **Action :** déploiement Convex de production, variables posées, dernier import du catalogue, VPS, puis mise à jour OTA. Un nouvel APK est nécessaire si un module natif a été ajouté. Retour arrière : commit précédent et Supabase, laissé intact.
+  - **DoD :** `/deploy-and-push` : `api/health` → 200, inscription réelle réussie, collecte du lendemain réussie, 🔒 recharge réelle de 500 FCFA créditée une seule fois.
+- [ ] **Tâche 44.27 : Arrêter Supabase** (🔒 C3)
+  - **Fichiers :** `contexte-code.md` (par `/code-analyzer-context`), variables du VPS
+  - **Action :** après 14 jours sans problème : copie finale, retrait des accès, puis mise en pause du projet Supabase. Rien n'est supprimé définitivement. Planifier l'export régulier de Convex.
+  - **DoD :** app et admin en marche sans aucune variable Supabase ; un export Convex restauré avec succès dans un déploiement d'essai.
+
+---
+
+## 📚 MODULE 45 : L'IA lit vraiment les PDF, « Mes cours » et ajout au catalogue
+
+> Cadrage : `contexte.md` §28 (décisions 4, 5, 5 bis, 7 bis). Le code peut commencer avant la mise en ligne du module 43, mais rien du module 45 n'est commité avec lui, sauf 45.1 et 45.1 bis : la migration `0042` partirait en production.
+> Valable pour les modules 45 à 48 : **« types et tests verts »** = `npm run typecheck`, `npm run lint:colors`, `cd mobile-api && npm run typecheck`, `cd mobile-api && npm test`. Parcours navigateur : `/dev-browser` sur `expo-web-local` (`.claude/launch.json`) à 375 px, compte de test ou réseau simulé, jamais un étudiant réel. Captures : `.agent/screenshots/m45/` (puis `m46/`, `m47/`, `m48/`).
+> Migrations : vérifier que le numéro est libre avant d'écrire ; les jouer seulement sur un Postgres jetable. La base partagée se met à jour au déploiement.
+> **Postgres jetable :** ni Docker ni `psql` sur ce PC, on utilise PGlite. `npm i --prefix "$TEMP/pgl" @electric-sql/pglite`, puis `PGLITE=<TEMP>/pgl/node_modules/@electric-sql/pglite/dist/index.js` devant `node --test`. Sans cette variable, les tests de base sont ignorés : un test « ignoré » ne valide pas une DoD.
+> **Ordre de livraison :** un push lance l'API et l'OTA en même temps ; suivre l'ordre décrit en 43.19.
+
+### Décisions arbitrées le 2026-12-26
+| # | Sujet | Décision | Tâches |
+|---|---|---|---|
+| 1 | Lecture par l'IA | Texte extrait une fois, rangé par page ; passages retrouvés ; page citée ; hors cours signalé | 45.2 à 45.7, 45.11 |
+| 2 | Décompte | Inchangé : 5 demandes par jour, 40 avec le Pass ; rendu si l'IA échoue | 45.6, 45.7 |
+| 3 | Mes cours | Privé ; 3 PDF de 20 Mo sans Pass, 20 avec ; rien d'effacé à la fin du Pass | 45.8, 45.12 |
+| 4 | Vers le catalogue | Accord de l'étudiant, validation de Miguel, compté dans les 50 coins tous les 5 PDF publiés | 45.9, 45.13 |
+| 5 | Stockage privé | Disque du VPS et lien signé, jamais une image publique Cloudinary | 45.8 |
+| 6 | Scans personnels | **Validé (E1, 2026-12-26)** : lire en image un scan de Mes cours, une seule fois, 40 pages au plus et avec le Pass Révision ; reste exploitable après expiration du Pass ; au-delà de 40 pages : lecture seule pour l'IA (zone encadrée toujours possible) | 45.5 |
+
+### Lot A : Bouton visible
+
+- [X] **Tâche 45.1 bis : Récompense par lot, contenu utile, aucun doublon** (demande de Miguel, 2026-12-26 ; part avec le module 43)
+  - **Règle :** 50 coins tous les 5 PDF publiés, jamais 50 par PDF (palier 5 confirmé par Miguel le 2026-12-26). Les coins déjà gagnés restent acquis, sans migration.
+  - **Fait :** `contribution-publish.ts` (lot, doublons revérifiés à la publication), `pdf-intake.ts` (valeur du contenu : faible refusé, moyenne à confirmer), `contributions-db.ts` et route `fingerprints` (empreintes des anciens PDF), écrans de l'app, onglet admin, conditions du site.
+  - **Preuve :** 653 tests API (628 réussis, 0 échec, 25 ignorés), types ×4 à 0, build admin OK. Postgres jetable : 6 PDF → 50 coins au 5ᵉ ; 10 publications simultanées → 2 lots, un blocage de base trouvé et corrigé ; ancien PDF sans empreinte → copie sans page de garde refusée. IA gratuite, 0 $ : examen accepté, emploi du temps et sommaire refusés, consigne pirate ignorée. Chromium 375 px : 11 étapes sur 11.
+  - **Ouvert :** onglet admin non vu dans un navigateur (session admin requise) ; jugement non mesuré avec les modèles de production (crédit OpenRouter épuisé).
+- [X] **Tâche 45.1 : Bouton « Ajouter des PDF »** (part avec le module 43 ; libellé et récompense changés par 45.1 bis)
+  - **Fichiers :** `src/ui/screens/ResourcesScreen.tsx`, `src/ui/screens/ExploreScreen.tsx`, `src/ui/screens/LibraryScreen.tsx`, `src/AppShell.tsx`
+  - **Action :** le bouton apparaît en haut de l'onglet Épreuves et quand une recherche ne donne rien (« Tu as ce cours ? Ajoute-le »). Il ouvre la fenêtre `SharePdfsModal` existante, sans la modifier. Le texte précise « si ton PDF est publié ». Le bouton de la Bibliothèque prend le même nom.
+  - **DoD :** types et tests verts. Navigateur : Ressources → Épreuves → bouton → fenêtre ouverte puis fermée ; recherche « zzzz » → état vide avec le bouton ; captures `45-1-epreuves.png`, `45-1-recherche-vide.png`.
+  - **Preuve (2026-12-26) :** types app 0, `lint:colors` OK (123), 648 tests API (623 réussis, 0 échec, 25 ignorés). Chromium 375 px, réseau simulé, 10 étapes sur 10, aucune erreur : `.agent/screenshots/m45/45-1-*.png`. Envoi réel d'un PDF non rejoué (fenêtre existante, inchangée).
+
+### Lot B : Fondations et base de données
+
+- [X] **Tâche 45.2 : Tables du texte des PDF et de Mes cours**
+  - **Fichiers :** `mobile-api/sql/0042_pdf_text_and_courses.sql` (nouveau), `mobile-api/tests/migration-0042.test.mjs` (nouveau), `mobile-api/tests/helpers/pglite.mjs` (tables `app_users`, `documents`, `app_document_files` à ajouter)
+  - **Action :** créer `app_courses` (PDF privés : propriétaire, titre, clé de stockage, poids, pages, empreintes), `app_pdf_texts` (un PDF du catalogue ou de Mes cours : état, pages lues, méthode texte ou image, erreur), `app_pdf_text_pages` (page, texte, index de recherche français) et `app_pdf_study` (résumé, plan ou quiz préparé sur tout le cours). Autoriser les origines `catalogue` et `course` dans `app_document_files`. Tout ce qui appartient à un étudiant disparaît avec son compte.
+  - **Précisions (plan-check, 2026-12-26) :**
+    - Types : `public.documents.id` est un `text`, `app_users.id` un `uuid`.
+    - `app_pdf_texts` : soit `document_id`, soit `course_id`, jamais les deux (contrainte), un seul texte par PDF. Garder l'adresse du fichier lu : l'admin peut la remplacer (`recruiter-web/lib/supabase-pdf.ts:209`), le texte est alors à relire. États : en lecture, prêt, scan, échec.
+    - `app_pdf_text_pages` : un état par page, lisible ou illisible (45.5).
+    - `app_pdf_study` : garde aussi les notes de chaque partie (45.7).
+    - `app_document_files` : supprimer puis recréer `app_document_files_origin_check` (créée par `0006`) ; ajouter le lien vers le PDF d'origine et un index unique par document (45.10, jamais deux fois la même source).
+    - `enable row level security` sur les 4 tables, sans politique, comme `0041` : sinon le texte des cours privés serait lisible avec la clé publique.
+  - **DoD :** migration jouée deux fois sans erreur sur un Postgres jetable ; un texte ne peut pas appartenir à la fois au catalogue et à Mes cours ; compte supprimé → ses cours, textes et pages aussi ; `cd mobile-api && PGLITE=… node --test tests/migration-0042.test.mjs tests/migration-0041.test.mjs` : 0 échec, 0 ignoré.
+  - **Preuve (2026-12-26, sans interface) :** `migration-0042.test.mjs` + `migration-0041.test.mjs` verts avec `PGLITE` (0 échec, 0 ignoré), et 40 migrations jouées sur Postgres embarqué réel.
+- [X] **Tâche 45.3 : Extraire et ranger le texte une seule fois**
+  - **Fichiers :** `mobile-api/lib/pdf-text.ts` (nouveau), `mobile-api/lib/source-extraction.ts`, `mobile-api/lib/catalog-pdf.ts`, `mobile-api/app/api/admin/pdf-intake/[id]/route.ts`, `mobile-api/tests/pdf-text.test.mjs` (nouveau), `mobile-api/tests/fixtures/source-protected.pdf` (nouveau)
+  - **Action :** à la première demande, le texte du PDF est lu puis enregistré page par page ; les suivantes lisent la base. La limite de 200 pages passe à 600 pour les PDF seulement ici (le plus long du catalogue en a 527), les sources des documents gardent 200. Deux demandes en même temps ne lancent qu'une lecture. Un PDF publié est lu à la publication ; un échec ne bloque jamais la publication.
+  - **Précisions (plan-check, 2026-12-26) :**
+    - Lancer la lecture dans la route admin, après le retour de `publishUpload`, sans l'attendre (comme `sendPushToUser`). Pas dans `contribution-publish.ts` : tout s'y passe dans une transaction. Un PDF ajouté par l'onglet Catalogue de l'admin est lu à la première demande.
+    - `extractSource` reçoit une limite de pages en option (200 par défaut, `MAX_PDF_PAGES`), et `ExtractionError` dit la raison : scan, protégé ou abîmé. Aujourd'hui, seul le message les distingue.
+    - `loadCatalogPdfText` garde sa signature (utilisée par `ai/pdf-study/route.ts`) et lit la base à la place du cache mémoire. Un téléchargement raté n'est pas enregistré comme scan : on réessaie à la demande suivante.
+    - `pdf-text.ts` reçoit la base et le téléchargement en paramètres, pour être testé sans réseau (comme `section-versions-core.ts`).
+    - PDF protégé de test : aucun n'existe ; `gswin64c -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOwnerPassword=owner -sUserPassword=secret -dEncryptionR=3 -dKeyLength=128 -o tests/fixtures/source-protected.pdf tests/fixtures/source-3-pages.pdf` (essayé : « Ce PDF est protégé par un mot de passe. »).
+  - **DoD :** `PGLITE=… node --test tests/pdf-text.test.mjs tests/extraction.test.mjs tests/contribution-publish.test.mjs`, 0 ignoré : PDF de 3 pages → 3 lignes, second appel sans téléchargement, deux appels simultanés → une lecture, PDF protégé → erreur claire, adresse du fichier changée → relu, téléchargement raté → réessayé.
+  - **Preuve (2026-12-26, sans interface) :** `pdf-text.test.mjs` + `extraction.test.mjs` + `contribution-publish.test.mjs` verts avec `PGLITE` (0 échec, 0 ignoré).
+- [X] **Tâche 45.4 : Lire les PDF déjà publiés**
+  - **Fichiers :** `mobile-api/scripts/index-catalog-pdfs.mjs` (nouveau), `mobile-api/tests/index-catalog-pdfs.test.mjs` (nouveau), `mobile-api/package.json` (commande `index:pdfs`)
+  - **Action :** un script lit les PDF publiés un par un, reprend là où il s'est arrêté et affiche : lus, scans, échecs. Un mode essai n'écrit rien. Aucun appel IA. 🔒 L'exécution sur la base partagée se fait au déploiement (45.16), avec accord.
+  - **Précisions (plan-check, 2026-12-26) :**
+    - Charger `lib/pdf-text.ts` avec `loadTsWithPackages`, comme `scripts/publish-template.mjs` (toutes les dépendances locales à lister).
+    - Le mode essai est le mode par défaut ; écrire demande `--write`. `resolveDatabaseUrl` (`scripts/migrate.mjs`) prend seule l'adresse de `.env.local` : une base distante serait modifiée par erreur.
+    - La boucle est une fonction exportée qui reçoit la base et le téléchargement : `fetchCatalogPdf` refuse tout hôte hors Cloudinary et Supabase, donc un PDF local.
+  - **DoD :** `PGLITE=… node --test tests/index-catalog-pdfs.test.mjs`, 0 ignoré, avec 3 PDF (texte, scan, protégé) : bilan 1 lu, 1 scan, 1 échec ; relance → rien à refaire ; sans `--write` → aucune ligne écrite.
+  - **Preuve (2026-12-26, sans interface) :** `index-catalog-pdfs.test.mjs` vert avec `PGLITE` (0 échec, 0 ignoré).
+- [X] **Tâche 45.5 : Lire les scans en image une seule fois** (E1 validée par Miguel le 2026-12-26)
+  - **Fichiers :** `mobile-api/lib/pdf-scan.ts`, `mobile-api/lib/ai-quota-rules.ts`, `mobile-api/app/api/mobile/courses/[id]/scan/route.ts` (nouveau), `mobile-api/app/api/ai/pdf-study/route.ts`, `mobile-api/tests/pdf-scan.test.mjs`, `mobile-api/tests/ai-quota.test.mjs`, `src/features/pdf/coursesApi.ts`, `src/features/pdf/MyCoursesScreen.tsx`, `src/features/pdf/pdfStudy.ts`, `src/features/pdf/PdfStudyPanel.tsx`
+  - **Action :** pour les 2 scans du catalogue et les scans de « Mes cours » (E1 : Pass Révision requis, 40 pages max, lu une seule fois avec reprise `202` sans repayer les pages faites), chaque page est recopiée en texte par l'IA à partir de son image, puis rangée comme les autres. Une page illisible est notée illisible, jamais devinée. 🔒 Le premier passage réel sur les 2 scans du catalogue se fait au déploiement (45.16).
+  - **DoD :** test avec IA simulée : 4 pages dont 1 illisible → 3 textes et 1 page signalée ; reprise après coupure sans relire les pages faites ; Mes cours sans Pass → 402 `PASS_REQUIRED`, > 40 pages → 422 `SCAN_TOO_LONG`, avec Pass ≤ 40 pages → lu une seule fois et reste prêt après fin du Pass.
+  - **Preuve (2026-12-26) :** `pdf-scan.test.mjs` + `ai-quota.test.mjs` (16 pass / 0 fail, 0 ignoré sur `pdf-scan.test.mjs`), types app/API à 0, `lint:colors` 123/146. Chromium 375 px sur API réelle + Postgres embarqué + IA vision simulée : sans Pass → 402 ouvre `Packs et Pass` (`45-5-e1-pass.png`), scan 42 pages → badge `Scan (> 40 p.)` sans bouton OCR, avec Pass sur scan 3 pages → lu et prêt (`45-5-e1-lu.png`).
+
+### Lot C : API et logique métier
+
+- [X] **Tâche 45.6 : Répondre avec le vrai texte et citer la page**
+  - **Fichiers :** `mobile-api/lib/pdf-search.ts` (nouveau), `mobile-api/app/api/ai/pdf-chat/route.ts`, `mobile-api/lib/pdf-zone.ts`, `mobile-api/tests/pdf-search.test.mjs` (nouveau)
+  - **Action :** la nouvelle app envoie l'identifiant du PDF et la page ouverte. Le serveur retrouve les passages utiles, ajoute la page ouverte et demande une réponse avec les pages. Une page citée qui n'a pas été fournie à l'IA est retirée. Si le cours ne contient pas la réponse, elle est donnée à part, sous « Hors du cours ». Le texte d'un PDF est une donnée, jamais une consigne. Seul le propriétaire interroge un PDF de Mes cours. Une ancienne app garde le fonctionnement actuel ; l'utilisation est rendue sur toute erreur.
+  - **DoD :** `node --test tests/pdf-search.test.mjs tests/pdf-zone.test.mjs tests/ai-allowance.test.mjs` : question sur un mot de la page 40 → page 40 fournie ; page inventée retirée ; PDF privé d'un autre compte → 404 ; IA en panne → utilisation rendue ; consigne cachée dans un PDF ignorée dans le message envoyé.
+  - **Preuve (2026-12-26) :** `pdf-search.test.mjs` + `pdf-zone.test.mjs` + `ai-allowance.test.mjs` verts avec `PGLITE` (0 échec, 0 ignoré), et vérifié par HTTP en navigateur (45.11).
+- [X] **Tâche 45.7 : Résumé, plan et quiz sur tout le cours**
+  - **Fichiers :** `mobile-api/lib/pdf-study.ts`, `mobile-api/app/api/ai/pdf-study/route.ts`, `src/features/pdf/pdfStudy.ts`, `src/features/pdf/PdfStudyPanel.tsx`, `mobile-api/tests/pdf-study.test.mjs`
+  - **Action :** un cours long est lu par parties, puis rassemblé ; les notes de chaque partie sont gardées et resservent au résumé, au plan et au quiz. Le résultat est partagé entre lecteurs pour le catalogue, privé pour Mes cours. Les questions du quiz couvrent tout le cours et portent leur page. Un ancien résumé fait sur une partie seulement d'un cours long n'est plus servi, mais reste en base. Une demande compte pour une seule utilisation, quelle que soit la longueur ; l'écran prévient qu'un cours long prend plus de temps.
+  - **DoD :** `node --test tests/pdf-study.test.mjs` : cours de 100 000 caractères → la dernière partie est lue ; second appel → aucune partie relue ; panne au milieu → utilisation rendue et parties faites gardées. Navigateur : résumé d'un cours long, attente, erreur avec « Réessayer » ; captures `45-7-attente.png`, `45-7-resume.png`.
+  - **Preuve (2026-12-26) :** `pdf-study.test.mjs` vert avec `PGLITE` (0 échec, 0 ignoré). Chromium 375 px sur API réelle + Postgres embarqué + IA simulée : bandeau cours long + attente (`45-7-attente.png`), résumé généré (`45-7-resume.png`), panne 503 puis « Réessayer » OK sur le plan.
+- [X] **Tâche 45.8 : API de Mes cours**
+  - **Fichiers :** `mobile-api/app/api/mobile/courses/route.ts` (nouveau), `mobile-api/app/api/mobile/courses/[id]/route.ts` (nouveau), `mobile-api/app/api/mobile/courses/[id]/file/route.ts` (nouveau), `mobile-api/app/api/files/[fileId]/route.ts`, `mobile-api/lib/courses.ts` (nouveau), `mobile-api/lib/account-deletion.ts`, `mobile-api/tests/courses.test.mjs` (nouveau)
+  - **Action :** importer, lister, renommer, supprimer et ouvrir ses PDF. Vrai PDF de 20 Mo au plus ; 3 sans Pass, 20 avec, contrôlé en une seule opération. À la fin du Pass, rien n'est effacé : l'ajout est seulement bloqué. Le fichier s'ouvre par un lien signé qui expire. Supprimer un cours ou le compte efface aussi le fichier et le texte.
+  - **DoD :** `node --test tests/courses.test.mjs tests/account-deletion.test.mjs tests/file-signing.test.mjs` : 4e PDF sans Pass → 402 ; deux envois simultanés à la dernière place → un seul accepté ; autre compte → 404 ; faux PDF → 400 ; lien expiré → 403.
+  - **Preuve (2026-12-26) :** `courses.test.mjs` (20/20) + `account-deletion.test.mjs` + `file-signing.test.mjs` verts avec `PGLITE` ; `/api/mobile/courses` sans session → 401 et `/api/files/*` sans signature → 403 vérifiés sur l'API locale.
+- [X] **Tâche 45.9 : Comparer au catalogue et proposer**
+  - **Fichiers :** `mobile-api/app/api/mobile/courses/[id]/propose/route.ts` (nouveau), `mobile-api/lib/courses.ts`, `mobile-api/lib/catalog-duplicates.ts` (nouveau), `mobile-api/lib/contributions-db.ts`, `mobile-api/tests/courses.test.mjs`
+  - **Action :** à l'import, le PDF est comparé au catalogue avec la détection de doublons existante. Déjà présent : l'app propose d'ouvrir celui du catalogue, sans prendre de place. Absent : « Proposer au catalogue » crée une contribution normale avec déclaration de droits, validée par Miguel, comptée une seule fois dans les 50 coins tous les 5 PDF. Rien n'est envoyé sans l'accord de l'étudiant.
+  - **DoD :** `node --test tests/courses.test.mjs tests/contributions.test.mjs tests/pdf-dedup.test.mjs` : même fichier → doublon reconnu et place non prise ; proposition sans droits déclarés → refus ; deux propositions → une seule contribution.
+  - **Preuve (2026-12-26) :** `courses.test.mjs` + `contributions.test.mjs` + `pdf-dedup.test.mjs` verts avec `PGLITE` (0 échec), et parcours complet vérifié en navigateur (45.13).
+- [X] **Tâche 45.10 : Un PDF comme source d'un rapport ou d'un mémoire**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/[id]/sources/route.ts`, `mobile-api/lib/pdf-source.ts` (nouveau), `mobile-api/lib/document-files-db.ts`, `mobile-api/tests/source-grounding.test.mjs`
+  - **Action :** ajouter à un document un PDF du catalogue ou de Mes cours sans le renvoyer : son texte déjà rangé est repris. Il est classé comme référence, avec ses pages. La même source n'est jamais ajoutée deux fois.
+  - **DoD :** `node --test tests/source-grounding.test.mjs tests/document-files.test.mjs` : source du catalogue citée avec sa page ; cours d'un autre compte → 404 ; second ajout → aucune nouvelle ligne.
+  - **Preuve (2026-12-26) :** `source-grounding.test.mjs` (10/10 avec `PGLITE`) + `document-files.test.mjs` (401/403 HTTP vérifiés sur `:3002`), et parcours complet vérifié en navigateur (45.14).
+
+### Lot D : Pages de l'application
+
+- [X] **Tâche 45.11 : Toucher une page citée**
+  - **Fichiers :** `src/features/pdf/pdfAssistant.ts`, `src/features/pdf/SimplePdfReaderModal.tsx`, `src/features/pdf/PdfStudentSection.tsx`, `src/features/pdf/ZoneQuestionSheet.tsx`, `mobile-api/public/pdf-viewer.html` et ses 3 copies (`public/`, `recruiter-web/public/`, `landing-site/public/`)
+  - **Action :** chaque réponse montre « p. 12 » ; toucher ouvre le lecteur à cette page. Le lecteur dit à l'app quelle page est ouverte et sait aller à une page. « Hors du cours » est visible. Prévoir PDF scanné, texte en préparation, erreur avec « Réessayer ». Les 4 copies du lecteur restent identiques, contrôlées par un test.
+  - **DoD :** types et tests verts, `node --test tests/twin-files.test.mjs` étendu aux 4 copies. Navigateur : question → « p. 12 » → page 12 affichée ; question hors cours ; panne simulée ; captures `45-11-page-citee.png`, `45-11-hors-cours.png`.
+  - **Preuve (2026-12-26) :** `twin-files.test.mjs` (6/6 dont 4 copies identiques). Chromium 375 px : question → pilule `p. 12` (`45-11-page-citee.png`) → clic saute à la page 12 sans rechargement ; hors cours dans l'encadré dédié (`45-11-hors-cours.png`) ; panne 503 → bouton « Réessayer ».
+- [X] **Tâche 45.12 : Écran « Mes cours »**
+  - **Fichiers :** `src/features/pdf/MyCoursesScreen.tsx` (nouveau), `src/features/pdf/coursesApi.ts` (nouveau), `src/ui/screens/ResourcesScreen.tsx`, `src/features/pdf/SimplePdfReaderModal.tsx`, `src/AppShell.tsx`
+  - **Action :** un onglet Mes cours liste les PDF de l'étudiant, avec « 2 sur 3 » et le bouton d'import. Il montre l'avancement de l'envoi, puis ouvre le PDF dans le même lecteur avec les mêmes outils. Prévoir liste vide, trop lourd, limite atteinte (Pass proposé, jamais imposé), renommer, et supprimer avec confirmation dans l'app.
+  - **DoD :** types et tests verts. Navigateur : vide → import → lecture → question → renommer → supprimer ; 4e import refusé ; captures `45-12-vide.png`, `45-12-liste.png`, `45-12-limite.png`.
+  - **Preuve (2026-12-26) :** Chromium 375 px : état vide (`45-12-vide.png`), import + ouverture + question IA + renommage (`45-12-liste.png`), 4e import refusé 402 avec encart Pass (`45-12-limite.png`), suppression confirmée dans l'app (`3 sur 3` → `2 sur 3`).
+- [X] **Tâche 45.13 : Proposer son cours au catalogue**
+  - **Fichiers :** `src/features/pdf/ProposeCourseSheet.tsx` (nouveau), `src/features/pdf/MyCoursesScreen.tsx`, `src/features/pdf/coursesApi.ts`, `src/features/pdf/ContributionStatus.tsx`
+  - **Action :** après l'import d'un PDF absent du catalogue, une feuille propose de l'ajouter pour tous : « 50 coins tous les 5 PDF publiés » (`REWARD_LABEL`). L'étudiant accepte ou garde son PDF privé ; elle ne revient pas après un refus, mais l'action reste dans le menu du cours. Pour un doublon, elle propose « Ouvrir celui du catalogue ». Le statut est visible sur le cours.
+  - **DoD :** types et tests verts. Navigateur : accepter, refuser, doublon, déjà proposé ; captures `45-13-proposer.png`, `45-13-doublon.png`.
+  - **Preuve (2026-12-26) :** Chromium 375 px : feuille de proposition avec `50 coins tous les 5 PDF publiés` (`45-13-proposer.png`), refus « Garder privé » puis reprise depuis la carte, validation avec statut « En attente de validation » (`45-12-liste.png`), doublon catalogue avec « Ouvrir celui du catalogue » sans prendre de place (`45-13-doublon.png`).
+- [X] **Tâche 45.14 : Choisir un PDF comme source dans l'éditeur**
+  - **Fichiers :** `src/features/documents/DocumentSourcesModal.tsx`, `src/features/documents/documentFilesApi.ts`, `src/features/documents/DocumentEditorScreen.tsx`, `src/AppShell.tsx`
+  - **Action :** la fenêtre Sources ajoute « Depuis le catalogue » et « Depuis Mes cours », avec recherche par titre. Prévoir liste vide, source déjà ajoutée et échec.
+  - **DoD :** types et tests verts. Navigateur : ajouter un PDF du catalogue puis un de Mes cours, les voir dans la liste, retirer l'un ; captures `45-14-choix.png`, `45-14-sources.png`.
+  - **Preuve (2026-12-26) :** Chromium 375 px : sélecteur « Depuis le catalogue » + recherche « Réseaux » (`45-14-choix.png`), ajout catalogue + ajout Mes cours visibles sous `RÉFÉRENCE` (`45-14-sources.png`), puis retrait d'une source confirmé (`2` → `1`).
+
+### Lot E : Validation et livraison
+
+- [!] **Tâche 45.15 : Essai avec la vraie IA** (🔒 dépense)
+  - **Fichiers :** `mobile-api/tests/fixtures/pdf-questions.json` (nouveau), corrections éventuelles
+  - **Action :** 20 questions sur 5 PDF (court, long, 500 pages, scan, formules), dont 5 sans réponse dans le cours. Noter réponse juste, page juste, durée et coût. Refaire un parcours sur téléphone Android.
+  - **DoD :** au moins 17 réponses justes sur 20, aucune page inventée, les 5 questions hors cours signalées ; coût moyen noté dans `journal.md`, ou « non mesuré » écrit clairement.
+- [X] **Tâche 45.16 : Mise en ligne** (🔒 accord)
+  - **Fichiers :** aucun (`scripts/backup-uploads.sh` corrigé)
+  - **Action :** `/deploy-and-push` : API et migration `0042` avant l'app, puis lecture des PDF publiés (45.4) et des 2 scans (45.5). Vérifier `UPLOAD_ROOT`, sa sauvegarde (`scripts/backup-uploads.sh`) et la place disque.
+  - **Preuve (2026-12-26) :** Push 1 `ef9eb7f` (`Deploy to VPS` run `51973712655` vert, migration `0042` appliquée, `/api/health` 200, `/api/mobile/courses` 401, `/pdf-viewer.html` 200, admin 200, landing 200). Indexation gratuite `index-catalog-pdfs.mjs --write` : **59/61 PDF publiés lus, 2 scans détectés (`libre-Cours_de_chimie_g_n_rale_IA_coursdechimiegn00pelogoog` 260 p., `libre-Guide_pratique_de_Wikim_dia_France` 22 p., laissés pour `--scans` après recharge OpenRouter), 0 échec**. Disque : 49 Go libres (50 %). Sauvegarde : `scripts/backup-uploads.sh` corrigé (`.env.local` + `tail -n1`) et testé OK (`campus360-uploads-20261226.tar.gz`) + `/var/lib/campus360/uploads` ajouté à `/opt/sauvegarde/dossiers.txt` (sauvegarde chiffrée Drive chaque nuit à 4 h). Push 2 mobile (`src/`) lancé ensuite pour OTA EAS.
+  - **DoD :** `https://api.campus360b.site/api/health` → 200 ; `/api/mobile/courses` sans session → 401 ; bilan de lecture : 61 PDF comptés, échecs nommés.
+
+---
+
+## 🧭 MODULE 46 : Rédaction guidée par le plan, longueur, filières et bibliographie
+
+> Cadrage : `contexte.md` §28 (décisions 2, 3, 6, 9, 12). Règles communes et parcours : voir module 45. Dépend du module 43 (rédaction en arrière-plan) et de 45.10 (sources).
+
+### Décisions arbitrées le 2026-12-26
+| # | Sujet | Décision | Tâches |
+|---|---|---|---|
+| 1 | Longueur | 30 pages (rapport), 60 (mémoire) par défaut ; 50, 100 et 20 par chapitre au plus | 46.1, 46.3, 46.11 |
+| 2 | Plan | Gratuit, modifiable, validé avant le paiement ; parties d'école obligatoires gardées | 46.4, 46.12 |
+| 3 | Texte écrit | Jamais effacé ni réécrit sans accord | 46.4, 46.6 |
+| 4 | Matière insuffisante | Des questions, jamais de remplissage | 46.7, 46.13 |
+| 5 | Filières | 4 nouvelles et « Autre filière » ; plus de « gestion » par défaut | 46.2, 46.4, 46.11 |
+| 6 | Bibliographie | Seuls les ouvrages cités ; APA ou IEEE ; aucune invention | 46.8 à 46.10, 46.14 |
+| 7 | Prix | Inchangés ; alerte si le coût réel dépasse 25 % du prix | 46.16 |
+
+### Lot A : Données et règles
+
+- [ ] **Tâche 46.1 : Longueur, plan et références en base**
+  - **Fichiers :** `mobile-api/sql/0043_guided_writing.sql` (nouveau), `mobile-api/lib/documents-db.ts`, `mobile-api/tests/migration-0043.test.mjs` (nouveau)
+  - **Action :** un document garde sa longueur, sa filière libre éventuelle, son style de citation, son plan détaillé et la date de validation. Chaque section garde ses sous-parties et ses pages visées. Une table `app_document_references` garde les ouvrages (auteurs, année, titre, éditeur, DOI, origine, vérifié ou non). Les documents existants gardent leur fonctionnement.
+  - **DoD :** migration jouée deux fois sur un Postgres jetable ; document existant lu sans changement ; `node --test tests/migration-0043.test.mjs tests/documents.test.mjs`.
+- [ ] **Tâche 46.2 : Quatre filières de plus et fin du plan « gestion » par défaut**
+  - **Fichiers :** `mobile-api/lib/document-outlines.ts` et son jumeau `src/features/documents/documentOutlines.ts`, `mobile-api/lib/interview.ts`, `mobile-api/app/api/mobile/documents/route.ts`, `mobile-api/app/api/mobile/documents/[id]/sections/[sectionId]/interview/route.ts`, `mobile-api/tests/document-outlines.test.mjs`
+  - **Action :** ajouter santé, agronomie, éducation, génie électrique et industriel, avec leurs chapitres de rapport et de mémoire et leurs questions. Génie électrique ne va plus vers BTP ; design et logistique ne reçoivent plus un plan au hasard : l'app demande. En santé, les questions rappellent de ne donner ni nom ni détail reconnaissable d'un patient, et l'IA emploie des initiales fictives. Une ancienne app qui n'envoie pas de filière garde sa réponse actuelle.
+  - **DoD :** `node --test tests/document-outlines.test.mjs tests/interview.test.mjs tests/twin-files.test.mjs` : les 14 filières du profil donnent la bonne filière ou « à demander », jamais gestion par défaut.
+- [ ] **Tâche 46.3 : Calcul de la longueur**
+  - **Fichiers :** `mobile-api/lib/writing-length.ts` (nouveau) et son jumeau `src/features/documents/writingLength.ts` (nouveau), `mobile-api/tests/writing-length.test.mjs` (nouveau), `mobile-api/tests/twin-files.test.mjs`
+  - **Action :** convertir des pages en mots selon le style du document, répartir les pages entre chapitres et sous-parties, appliquer les plafonds. Garde, sommaire, annexes et bibliographie ne comptent pas. Mesurer la conversion sur de vrais PDF exportés, pas l'estimer.
+  - **DoD :** `node --test tests/writing-length.test.mjs tests/twin-files.test.mjs` : 30 pages réparties sans perte ; 51 pages → refus clair ; un texte de la longueur calculée pour 10 pages donne 9 à 11 pages dans le PDF exporté.
+
+### Lot B : API et logique métier
+
+- [ ] **Tâche 46.4 : Plan détaillé proposé par l'IA**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/[id]/plan/route.ts` (nouveau), `mobile-api/lib/document-plan.ts` (nouveau), `mobile-api/app/api/mobile/documents/onboard-chat/route.ts`, `mobile-api/lib/ai-quota-rules.ts`, `mobile-api/tests/document-plan.test.mjs` (nouveau)
+  - **Action :** à partir de la discussion, de la filière, des sources et de la longueur, l'IA propose chapitres, sous-parties et pages. Le serveur vérifie : parties obligatoires présentes, total de pages juste, titres sans doublon. « Autre filière » passe par la même voie. Valider crée ou réordonne les sections ; une section qui contient déjà du texte n'est ni supprimée ni renommée sans accord. C'est gratuit, dans la limite des 60 demandes IA par jour.
+  - **DoD :** `node --test tests/document-plan.test.mjs tests/writing-access.test.mjs` : partie obligatoire retirée → remise et signalée ; plan revalidé avec un chapitre écrit → texte intact ; renommer un chapitre n'ouvre pas la première partie gratuite ; IA en panne → plan de la filière proposé et annoncé comme tel ; autre compte → 404.
+- [ ] **Tâche 46.5 : Demander les informations de la garde**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/onboard-chat/route.ts`, `mobile-api/app/api/mobile/documents/generate-full/route.ts` (`extractCoverData`), `src/features/documents/DocGenChat.tsx`, `mobile-api/tests/full-writing.test.mjs`
+  - **Action :** la discussion demande la période du stage, l'entreprise, les encadreurs et la consigne de pages de l'école si elles manquent. La période est enfin relevée. Une réponse « je ne sais pas » laisse un repère à compléter ; une valeur déjà saisie n'est jamais remplacée.
+  - **DoD :** `node --test tests/full-writing.test.mjs` : « du 1er juin au 31 août 2026 » → période remplie ; garde déjà remplie inchangée. Navigateur : discussion complète, capture `46-5-garde.png`.
+- [ ] **Tâche 46.6 : Écrire en suivant le plan**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/generate-full/route.ts`, `mobile-api/lib/full-writing.ts`, `mobile-api/lib/writing-rules.ts`, `mobile-api/tests/full-writing.test.mjs`
+  - **Action :** l'IA écrit une sous-partie à la fois, avec le plan entier, les pages visées et un court résumé de ce qui est déjà écrit : fini les chapitres qui se répètent. Chaque sous-partie est enregistrée dès qu'elle est prête ; une coupure reprend à la suivante, sans nouveau débit. Résumé et Abstract restent écrits à la fin. Un document sans plan validé garde la rédaction du module 43.
+  - **DoD :** `node --test tests/full-writing.test.mjs tests/writing-access.test.mjs` : plan et résumé des parties faites présents dans chaque demande ; coupure à la 5e sous-partie → reprise à la 5e et un seul débit ; texte de l'étudiant jamais écrasé ; plafond de pages respecté.
+- [ ] **Tâche 46.7 : Des questions quand la matière manque**
+  - **Fichiers :** `mobile-api/lib/material-check.ts` (nouveau), `mobile-api/app/api/mobile/documents/[id]/plan/route.ts`, `mobile-api/lib/interview.ts`, `mobile-api/tests/material-check.test.mjs` (nouveau)
+  - **Action :** avant le paiement, repérer les sous-parties sans assez d'informations et poser 3 questions au plus pour chacune. L'étudiant peut répondre, ajouter une source, réduire les pages ou continuer. S'il continue, la partie est plus courte, avec des repères à compléter : jamais de fait inventé ni de remplissage.
+  - **DoD :** `node --test tests/material-check.test.mjs tests/interview.test.mjs` : discussion pauvre → questions sur les bonnes parties ; réponses données → plus de question ; aucun débit pendant ces étapes.
+- [ ] **Tâche 46.8 : Relever les références dans les sources**
+  - **Fichiers :** `mobile-api/lib/references.ts` (nouveau), `mobile-api/app/api/mobile/documents/[id]/references/route.ts` (nouveau), `mobile-api/lib/source-ingest.ts`, `mobile-api/tests/references.test.mjs` (nouveau)
+  - **Action :** l'IA relève auteurs, année, titre et éditeur dans les premières pages de chaque source. Une valeur absente du texte devient `[À COMPLÉTER : année]`, jamais une supposition. L'étudiant corrige et marque « vérifié » ; sa correction n'est plus jamais remplacée.
+  - **DoD :** `node --test tests/references.test.mjs` : année absente de la source mais donnée par l'IA → repère à compléter ; correction gardée après un nouveau relevé ; autre compte → 404.
+- [ ] **Tâche 46.9 : Chercher de vrais ouvrages avec Crossref**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/[id]/references/search/route.ts` (nouveau), `mobile-api/lib/crossref.ts` (nouveau), `mobile-api/tests/crossref.test.mjs` (nouveau)
+  - **Action :** l'étudiant cherche un sujet ou un titre et ajoute un ouvrage réel, avec son DOI. Seuls les mots cherchés partent chez Crossref, jamais le nom ni l'adresse de l'étudiant. L'IA ne peut attribuer à cet ouvrage que ce qui est dit dans son titre ou son résumé. Crossref muet ou en panne : saisie à la main proposée.
+  - **DoD :** `node --test tests/crossref.test.mjs` : réponse réelle enregistrée comme exemple, panne, aucun résultat, même DOI ajouté une seule fois ; la requête ne contient aucune donnée personnelle.
+- [ ] **Tâche 46.10 : Citations et bibliographie dans le document**
+  - **Fichiers :** `mobile-api/lib/citation-style.ts` (nouveau), `mobile-api/lib/document-render.ts` et son jumeau `src/features/documents/documentRender.ts`, `mobile-api/lib/document-docx.ts`, `mobile-api/lib/source-citations.ts`, `mobile-api/tests/citation-style.test.mjs` (nouveau)
+  - **Action :** les citations sortent en APA « (Auteur, 2020, p. 3) » ou en IEEE « [1] » dans le PDF, le Word et l'aperçu. La bibliographie se construit seule avec les ouvrages cités, dans l'ordre du style. Une bibliographie écrite à la main par l'étudiant n'est jamais remplacée sans accord.
+  - **DoD :** `node --test tests/citation-style.test.mjs tests/source-citations.test.mjs tests/document-render.test.mjs tests/document-docx.test.mjs tests/twin-files.test.mjs` : ouvrage non cité absent ; passage d'APA à IEEE sans toucher au texte ; numérotation juste après suppression d'une citation.
+
+### Lot C : Pages de l'application
+
+- [ ] **Tâche 46.11 : Choisir la filière et la longueur**
+  - **Fichiers :** `src/features/documents/DocumentsScreen.tsx`, `src/features/documents/LengthPicker.tsx` (nouveau), `src/features/documents/DocGenChat.tsx`
+  - **Action :** à la création, l'étudiant voit la filière devinée, la change ou choisit « Autre filière » et l'écrit. Il choisit sa longueur (30 ou 60 pages proposées) avec le plafond et le prix affichés. Sans filière reconnue, l'app demande au lieu de choisir.
+  - **DoD :** types et tests verts. Navigateur : profil santé, profil design, « Autre filière », 51 pages refusées ; captures `46-11-filiere.png`, `46-11-longueur.png`.
+- [ ] **Tâche 46.12 : Voir, modifier et valider le plan**
+  - **Fichiers :** `src/features/documents/PlanEditorScreen.tsx` (nouveau), `src/features/documents/planApi.ts` (nouveau), `src/features/documents/DocumentsScreen.tsx`, `src/features/documents/DocumentEditorScreen.tsx`
+  - **Action :** le plan proposé s'affiche avec chapitres, sous-parties et pages. L'étudiant renomme, ajoute, retire, déplace, change les pages, ou demande une autre proposition. Les parties obligatoires portent un cadenas. « Valider le plan » mène à la première partie gratuite ou au paiement ; rien n'est débité avant. Les changements sont enregistrés au fur et à mesure. Le plan peut se partager en PDF pour l'encadreur avec l'export existant.
+  - **DoD :** types et tests verts. Navigateur : proposer, modifier, quitter, revenir, valider, puis revalider avec un chapitre écrit → texte intact ; captures `46-12-plan.png`, `46-12-verrou.png`, `46-12-valide.png`.
+- [ ] **Tâche 46.13 : Répondre aux questions manquantes**
+  - **Fichiers :** `src/features/documents/MissingMaterialSheet.tsx` (nouveau), `src/features/documents/PlanEditorScreen.tsx`, `src/features/documents/planApi.ts`
+  - **Action :** avant de payer, l'app montre les parties pauvres et leurs questions. L'étudiant répond, ajoute une source, réduit les pages ou continue en sachant que la partie sera plus courte. Les réponses sont gardées si l'app se ferme.
+  - **DoD :** types et tests verts. Navigateur : répondre à une partie, réduire une autre, continuer pour la troisième, fermer et rouvrir → réponses présentes ; captures `46-13-questions.png`, `46-13-continuer.png`.
+- [ ] **Tâche 46.14 : Écran Bibliographie**
+  - **Fichiers :** `src/features/documents/BibliographyScreen.tsx` (nouveau), `src/features/documents/referencesApi.ts` (nouveau), `src/features/documents/DocumentEditorScreen.tsx`, `src/features/documents/DocumentTodoPanel.tsx`
+  - **Action :** l'écran liste les ouvrages, cités ou non, avec « à vérifier » bien visible. L'étudiant corrige, supprime, saisit à la main, cherche avec Crossref et choisit APA ou IEEE. Les champs manquants apparaissent aussi dans « À compléter ».
+  - **DoD :** types et tests verts. Navigateur : vérifier, corriger, chercher, aucun résultat, changer de style et voir l'aperçu ; captures `46-14-liste.png`, `46-14-recherche.png`, `46-14-apercu.png`.
+- [ ] **Tâche 46.15 : Même plan dans l'Atelier IA**
+  - **Fichiers :** `src/ui/screens/WritingWorkshopModal.tsx`, `mobile-api/lib/workshop.ts`, `src/features/documents/planOutline.ts`, `mobile-api/tests/plan-outline.test.mjs`
+  - **Action :** l'Atelier crée le document puis ouvre le même écran de plan ; le plan écrit en texte libre disparaît pour les rapports et mémoires. Le mémoire payé au chapitre affiche 20 pages au plus par chapitre. Un achat déjà fait reste valable. Le CV ne change pas.
+  - **DoD :** `node --test tests/plan-outline.test.mjs tests/workshop-charge.test.mjs` ; types et tests verts. Navigateur : Atelier → plan → document ; capture `46-15-atelier.png`.
+
+### Lot D : Validation et livraison
+
+- [ ] **Tâche 46.16 : Mesurer un vrai rapport et un vrai mémoire** (🔒 dépense)
+  - **Fichiers :** aucun, sauf corrections
+  - **Action :** écrire un rapport de 30 pages et un mémoire de 60 pages avec des données fictives sur une base de test. Noter durée, coût, pages obtenues, répétitions entre chapitres et faits inventés. Comparer au module 43. Si le coût dépasse 25 % du prix, proposer un ajustement à Miguel, sans rien changer seul.
+  - **DoD :** PDF et Word envoyés à Miguel ; pages obtenues à 15 % près ; aucun fait inventé relevé à la lecture complète ; mesures dans `journal.md`.
+- [ ] **Tâche 46.17 : Mise en ligne** (🔒 accord)
+  - **Fichiers :** aucun
+  - **Action :** `/deploy-and-push` : API et migration `0043` avant l'app. Vérifier qu'un document commencé avant la mise à jour s'ouvre et se rédige encore.
+  - **DoD :** `api/health` → 200 ; `documents/[id]/plan` et `documents/[id]/references` sans session → 401 ; ancien document ouvert et modifié sans perte.
+
+---
+
+## 🎓 MODULE 47 : Contrôle final et coach de soutenance
+
+> Cadrage : `contexte.md` §28 (décisions 7, 8, 12). Règles communes et parcours : voir module 45. Dépend de 45.3 (texte des PDF) et de 46.10 (citations).
+
+### Décisions arbitrées le 2026-12-26
+| # | Sujet | Décision | Tâches |
+|---|---|---|---|
+| 1 | Accès | Oublis gratuits ; contrôle complet (3 passages) et coach inclus quand tout le document est payé | 47.1, 47.5, 47.7 |
+| 2 | Ton | Jamais bloquant, jamais « 0 % plagiat », plus de promesse « 18/20 » | 47.4 à 47.6, 47.10 |
+| 3 | Correction | Rien n'est corrigé sans accord | 47.6 |
+| 4 | Coach | Contenu tiré du document seulement, page citée ; sinon aperçu (plan + 2 questions) | 47.7 à 47.10 |
+| 5 | PowerPoint | Bibliothèque `pptxgenjs` côté API ; licence et version à vérifier avant installation | 47.9 |
+
+### Lot A : Données
+
+- [ ] **Tâche 47.1 : Contrôles et soutenances en base**
+  - **Fichiers :** `mobile-api/sql/0044_checks_and_defense.sql` (nouveau), `mobile-api/lib/premium.ts`, `mobile-api/tests/migration-0044.test.mjs` (nouveau)
+  - **Action :** garder chaque contrôle (date, alertes, ce qui a été comparé, alertes ignorées) et chaque préparation de soutenance (durée, diapositives, notes, questions, échanges avec le jury). Compter 3 contrôles complets par document payé, rendus en cas d'échec. Tout disparaît avec le document.
+  - **DoD :** migration jouée deux fois sur un Postgres jetable ; `node --test tests/migration-0044.test.mjs tests/premium.test.mjs` : 4e contrôle refusé, échec → passage rendu.
+
+### Lot B : Contrôle final
+
+- [ ] **Tâche 47.2 : Trouver les oublis**
+  - **Fichiers :** `mobile-api/lib/check-missing.ts` (nouveau), `mobile-api/tests/check-missing.test.mjs` (nouveau)
+  - **Action :** sans IA : repères non remplis, sections vides, garde incomplète, figures ou tableaux sans titre, citations sans ouvrage, longueur loin de l'objectif. Chaque alerte donne la section et le passage. Gratuit pour tous.
+  - **DoD :** `node --test tests/check-missing.test.mjs` : un document avec un oubli de chaque type → une alerte de chaque type ; document complet → aucune.
+- [ ] **Tâche 47.3 : Vérifier la cohérence**
+  - **Fichiers :** `mobile-api/lib/check-coherence.ts` (nouveau), `mobile-api/tests/check-coherence.test.mjs` (nouveau)
+  - **Action :** l'IA relit tout le document et signale ce qui se contredit : dates, chiffres, noms, objectifs sans réponse en conclusion, « je » et « nous » mélangés. Une alerte n'est gardée que si les passages cités existent vraiment dans le texte.
+  - **DoD :** `node --test tests/check-coherence.test.mjs` : deux dates de stage différentes → alerte avec les deux passages ; passage inventé par l'IA → alerte jetée ; panne → échec affiché, passage rendu.
+- [ ] **Tâche 47.4 : Mesurer la ressemblance**
+  - **Fichiers :** `mobile-api/lib/check-similarity.ts` (nouveau), `mobile-api/lib/pdf-dedup.ts`, `mobile-api/tests/check-similarity.test.mjs` (nouveau)
+  - **Action :** comparer le texte aux sources de l'étudiant et aux PDF du catalogue, sans IA. Montrer les passages proches côte à côte, avec la source et la page. Une citation entre guillemets avec sa source ne compte pas. Le document et les cours privés d'un autre étudiant ne sont jamais comparés ni montrés. Le résultat dit : « Comparé à tes 4 sources et aux 61 PDF du catalogue. Pas au web. »
+  - **DoD :** `node --test tests/check-similarity.test.mjs` : paragraphe copié → trouvé avec sa page ; citation correcte → ignorée ; 100 pages contre tout le catalogue en moins de 30 s sur une base jetable, durée notée.
+- [ ] **Tâche 47.5 : Lancer un contrôle**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/[id]/check/route.ts` (nouveau), `mobile-api/lib/ai-quota-rules.ts`, `mobile-api/tests/document-check.test.mjs` (nouveau)
+  - **Action :** la route lance les oublis pour tous et le contrôle complet pour un document entièrement payé (Pack Soutenance compris). Un mémoire payé chapitre par chapitre y a droit quand tous ses chapitres sont payés. Le dernier résultat reste consultable sans relancer ; il indique si le texte a changé depuis.
+  - **DoD :** `node --test tests/document-check.test.mjs tests/writing-access.test.mjs` : non payé → oublis seulement et 402 pour le complet ; double clic → un seul passage compté ; autre compte → 404.
+- [ ] **Tâche 47.6 : Écran « Contrôle final »**
+  - **Fichiers :** `src/features/documents/FinalCheckScreen.tsx` (nouveau), `src/features/documents/finalCheckApi.ts` (nouveau), `src/features/documents/DocumentEditorScreen.tsx`
+  - **Action :** avant l'export, l'app propose le contrôle sans jamais bloquer. Les alertes sont groupées : Oublis, Cohérence, Ressemblance. Toucher ouvre le passage ; « Ignorer » la range. L'écran montre les passages restants et ce qui a été comparé, sans note ni pourcentage global. Prévoir attente, échec avec « Réessayer » et aucun problème trouvé.
+  - **DoD :** types et tests verts. Navigateur : non payé, payé, ouvrir un passage, ignorer, relancer, exporter malgré les alertes ; captures `47-6-oublis.png`, `47-6-ressemblance.png`, `47-6-vide.png`.
+
+### Lot C : Coach de soutenance
+
+- [ ] **Tâche 47.7 : Un coach qui lit tout le document**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/[id]/defense/route.ts` (nouveau), `mobile-api/lib/defense-coach.ts` (nouveau), `mobile-api/app/api/mobile/documents/defense-coach/route.ts`, `mobile-api/lib/ai-quota-rules.ts`, `mobile-api/tests/defense-coach.test.mjs` (nouveau)
+  - **Action :** le coach lit le document entier et prépare les diapositives, les notes et les questions pour la durée choisie (15 min par défaut). Chaque élément renvoie à une partie du document ; un chiffre absent du texte est refusé. Le résultat est enregistré. Document non payé : plan des diapositives et 2 questions. L'ancienne route reste pour les anciennes apps et pour les rapports de la communauté (aperçu), sans la promesse « 18/20 ».
+  - **DoD :** `node --test tests/defense-coach.test.mjs` : chiffre inventé → retiré ; temps total égal à la durée ; aperçu sans paiement ; panne → erreur, aucun texte tout fait ; `grep -rn "18/20" src mobile-api/app mobile-api/lib` → rien.
+- [ ] **Tâche 47.8 : Jury simulé**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/[id]/defense/jury/route.ts` (nouveau), `mobile-api/lib/defense-coach.ts`, `mobile-api/tests/defense-coach.test.mjs`
+  - **Action :** le jury pose une question, l'étudiant répond par écrit, le jury relance sur ce qui manque, puis explique quoi améliorer en citant le document. Aucune note promise. L'échange est enregistré et reprend où il s'est arrêté. Il compte dans les 60 demandes IA par jour.
+  - **DoD :** `node --test tests/defense-coach.test.mjs` : relance liée à la réponse donnée ; reprise après fermeture ; réponse vide refusée ; 2 questions au plus sans paiement.
+- [ ] **Tâche 47.9 : PowerPoint modifiable**
+  - **Fichiers :** `mobile-api/app/api/mobile/documents/[id]/defense/pptx/route.ts` (nouveau), `mobile-api/lib/defense-pptx.ts` (nouveau), `mobile-api/package.json`, `mobile-api/tests/defense-pptx.test.mjs` (nouveau)
+  - **Action :** exporter un `.pptx` avec de vrais textes modifiables, les notes de l'orateur et la garde (école, logo s'il existe, nom). Tenir compte des titres longs. Inclus dans un document payé.
+  - **DoD :** `node --test tests/defense-pptx.test.mjs` : fichier relu, nombre de diapositives et notes justes, accents corrects, aucun texte hors cadre ; 🔒 Miguel ouvre le fichier dans PowerPoint et modifie un titre.
+- [ ] **Tâche 47.10 : Écran « Soutenance »**
+  - **Fichiers :** `src/ui/screens/DefenseCoachModal.tsx`, `src/features/documents/defenseApi.ts` (nouveau), `src/features/documents/DocumentEditorScreen.tsx`, `src/ui/screens/ScrapedReportsView.tsx`
+  - **Action :** l'étudiant choisit la durée, voit et modifie ses diapositives et ses notes, télécharge le PowerPoint, s'entraîne avec le jury et retrouve tout à la réouverture. « Conseils 18/20 » devient « Conseils ». Sans paiement, l'aperçu dit ce qui est inclus et à quel prix. Prévoir attente, échec et document trop court.
+  - **DoD :** types et tests verts. Navigateur : créer, modifier, fermer, rouvrir, jury avec relance, télécharger, aperçu non payé ; captures `47-10-diapos.png`, `47-10-jury.png`, `47-10-apercu.png`.
+
+### Lot D : Validation et livraison
+
+- [ ] **Tâche 47.11 : Essai avec la vraie IA** (🔒 dépense)
+  - **Fichiers :** aucun, sauf corrections
+  - **Action :** contrôler le rapport et le mémoire de 46.16 après y avoir glissé 5 erreurs connues, puis préparer une soutenance de 15 min. Noter erreurs trouvées, fausses alertes, durée et coût. Ajouter ce coût à celui de la rédaction pour la règle des 25 %.
+  - **DoD :** au moins 4 erreurs trouvées sur 5 ; aucun passage ni chiffre inventé ; mesures dans `journal.md` ; parcours sur Android fait par Miguel.
+- [ ] **Tâche 47.12 : Mise en ligne** (🔒 accord)
+  - **Fichiers :** aucun
+  - **Action :** `/deploy-and-push` : API et migration `0044` avant l'app.
+  - **DoD :** `api/health` → 200 ; routes `check` et `defense` sans session → 401 ; un PowerPoint téléchargé en production avec un compte de test.
+
+---
+
+## 🔖 MODULE 48 : Confort de lecture et révisions
+
+> Cadrage : `contexte.md` §28 (décisions 10 et 11). Règles communes et parcours : voir module 45. Dépend de 45.3 (texte par page), 45.7 (quiz avec page) et 45.11 (aller à une page). Deux livraisons.
+
+### Décisions arbitrées le 2026-12-26
+| # | Sujet | Décision | Tâches |
+|---|---|---|---|
+| 1 | Lecture | Gratuite pour tous ; hors ligne : 5 PDF sans Pass, 20 avec, fichier gardé dans l'app | 48.2, 48.4, 48.5, 48.9 à 48.11 |
+| 2 | Révisions | Tout est enregistré ; questions ratées à 1, 3 et 7 jours, sans nouvel appel IA | 48.3, 48.6, 48.7 |
+| 3 | Programme | 1 examen gratuit, illimité avec le Pass ; un rappel par jour ; rien de perdu à la fin du Pass | 48.12 à 48.16 |
+
+### Lot A : Livraison 1, données et API
+
+- [ ] **Tâche 48.1 : Lecture et révisions en base**
+  - **Fichiers :** `mobile-api/sql/0045_reading_and_revision.sql` (nouveau), `mobile-api/tests/migration-0045.test.mjs` (nouveau)
+  - **Action :** garder par étudiant et par PDF (catalogue ou Mes cours) : dernière page, signets, discussions, résumés et plans ouverts, quiz faits, scores, questions ratées avec leur prochaine date. Tout disparaît avec le compte.
+  - **DoD :** migration jouée deux fois sur un Postgres jetable ; une seule ligne de lecture par étudiant et par PDF ; `node --test tests/migration-0045.test.mjs tests/account-deletion.test.mjs`.
+- [ ] **Tâche 48.2 : API de lecture**
+  - **Fichiers :** `mobile-api/app/api/mobile/reading/route.ts` (nouveau), `mobile-api/app/api/mobile/reading/search/route.ts` (nouveau), `mobile-api/lib/reading.ts` (nouveau), `mobile-api/tests/reading.test.mjs` (nouveau)
+  - **Action :** enregistrer et relire la dernière page, les signets et les discussions ; chercher un mot dans le texte rangé et rendre les pages avec un extrait. Deux téléphones : la lecture la plus récente gagne. La recherche ignore accents et majuscules et ne consomme aucune demande IA.
+  - **DoD :** `node --test tests/reading.test.mjs` : « derivee » trouve « dérivée » ; ancienne page reçue en retard ignorée ; cours d'un autre compte → 404 ; scan sans texte → message clair.
+- [ ] **Tâche 48.3 : API des révisions**
+  - **Fichiers :** `mobile-api/app/api/mobile/revision/route.ts` (nouveau), `mobile-api/lib/revision.ts` (nouveau), `mobile-api/app/api/ai/pdf-study/route.ts`, `mobile-api/tests/revision.test.mjs` (nouveau)
+  - **Action :** enregistrer chaque quiz et son score. Une question ratée revient après 1 jour, puis 3, puis 7 ; réussie aux trois retours, elle est acquise ; ratée de nouveau, elle repart à 1 jour. Une question déjà préparée se rejoue sans IA ni décompte. Les jours sont ceux de Douala.
+  - **DoD :** `node --test tests/revision.test.mjs` : dates à 1, 3 et 7 jours, échec → retour à 1, passage de minuit à Douala, même réponse envoyée deux fois → comptée une fois.
+
+### Lot B : Livraison 1, pages de l'application
+
+- [ ] **Tâche 48.4 : Reprendre, aller à la page, signets**
+  - **Fichiers :** `src/features/pdf/readingApi.ts` (nouveau), `src/features/pdf/ReaderTools.tsx` (nouveau), `src/features/pdf/SimplePdfReaderModal.tsx`, `src/features/pdf/PdfStudentSection.tsx`, `mobile-api/public/pdf-viewer.html` et ses 3 copies
+  - **Action :** le PDF s'ouvre à la dernière page lue, avec « Revenir au début ». L'étudiant tape un numéro de page, pose et retrouve ses signets. Une page hors limites est corrigée. Sans réseau, la dernière page est gardée dans l'app et envoyée plus tard. Une ancienne app continue d'ouvrir le lecteur.
+  - **DoD :** types et tests verts, `node --test tests/twin-files.test.mjs`. Navigateur : lire jusqu'à 12, fermer, rouvrir → 12 ; aller à 999 → dernière page ; signet ajouté, ouvert, retiré ; captures `48-4-reprise.png`, `48-4-signets.png`.
+- [ ] **Tâche 48.5 : Chercher un mot et garder ses discussions**
+  - **Fichiers :** `src/features/pdf/ReaderSearchSheet.tsx` (nouveau), `src/features/pdf/chatHistoryStorage.ts`, `src/features/pdf/readingApi.ts`, `src/features/pdf/SimplePdfReaderModal.tsx`, `src/features/pdf/PdfStudentSection.tsx`
+  - **Action :** la recherche liste les pages avec un extrait ; toucher ouvre la page. Les discussions sont dans le compte et suivent l'étudiant ; celles gardées sur le téléphone sont reprises une seule fois, sans doublon. « Effacer la discussion » l'efface partout.
+  - **DoD :** types et tests verts. Navigateur : mot trouvé, mot absent, scan ; discussion visible dans une seconde fenêtre du même compte ; captures `48-5-recherche.png`, `48-5-discussion.png`.
+- [ ] **Tâche 48.6 : Résumés, plans, quiz et scores gardés**
+  - **Fichiers :** `src/features/pdf/PdfStudyPanel.tsx`, `src/features/pdf/pdfStudy.ts`, `src/features/pdf/revisionApi.ts` (nouveau)
+  - **Action :** rouvrir un PDF montre ce qui a déjà été préparé et le dernier score, sans nouvelle demande. Un quiz interrompu reprend à la question en cours. Chaque correction montre la page du cours.
+  - **DoD :** types et tests verts. Navigateur : quiz à moitié, fermer, rouvrir → même question ; finir → score gardé, compteur IA inchangé ; captures `48-6-reprise.png`, `48-6-score.png`.
+- [ ] **Tâche 48.7 : « À revoir aujourd'hui »**
+  - **Fichiers :** `src/features/pdf/ReviewTodayScreen.tsx` (nouveau), `src/features/pdf/revisionApi.ts`, `src/ui/screens/ResourcesScreen.tsx`, `src/ui/screens/HomeScreen.tsx`
+  - **Action :** une carte montre les questions ratées à revoir, tous cours confondus. L'étudiant répond, voit la correction et la page. Rien à revoir : la carte disparaît de l'accueil et l'écran donne la prochaine date.
+  - **DoD :** types et tests verts. Navigateur : 3 questions dues, une réussie, une ratée, puis liste vide ; captures `48-7-carte.png`, `48-7-vide.png`.
+- [ ] **Tâche 48.8 : Mise en ligne de la livraison 1** (🔒 accord)
+  - **Fichiers :** aucun
+  - **Action :** Miguel essaie reprise, recherche et quiz sur Android, puis `/deploy-and-push` : API et migration `0045` avant l'app.
+  - **DoD :** `api/health` → 200 ; routes `reading` et `revision` sans session → 401 ; reprise à la bonne page constatée sur téléphone.
+
+### Lot C : Livraison 2, lecture hors ligne
+
+- [ ] **Tâche 48.9 : Essai court du hors ligne sur Android**
+  - **Fichiers :** aucun code gardé ; conclusion dans `journal.md`
+  - **Action :** vérifier avec l'APK actuel qu'un PDF enregistré par `expo-file-system` s'ouvre dans la WebView sans réseau, avec le lecteur et `pdf.js` copiés dans l'app. Décider : mise à jour simple, ou nouvel APK nécessaire.
+  - **DoD :** PDF de 9 Mo ouvert en mode avion sur un vrai Android ; durée d'ouverture notée ; choix écrit avec sa raison.
+- [ ] **Tâche 48.10 : Lecteur sans connexion**
+  - **Fichiers :** `mobile-api/public/pdf-viewer.html` et ses 3 copies, `src/features/pdf/offlineViewer.ts` (nouveau), `src/features/pdf/SimplePdfReaderModal.tsx`
+  - **Action :** le lecteur fonctionne sans aller chercher `pdf.js` sur internet et lit le fichier gardé dans l'app. Seules les pages proches sont dessinées, pour ne pas bloquer un petit téléphone sur un cours de 500 pages. Le filigrane reste.
+  - **DoD :** `node --test tests/twin-files.test.mjs` ; navigateur, réseau coupé : PDF gardé ouvert, aller à la page 40 ; capture `48-10-hors-ligne.png` ; 527 pages ouvertes sur Android sans fermeture de l'app.
+- [ ] **Tâche 48.11 : Garder un PDF hors ligne**
+  - **Fichiers :** `src/features/pdf/offlineStore.ts` (nouveau), `src/features/pdf/OfflineManagerSheet.tsx` (nouveau), `src/features/pdf/SimplePdfReaderModal.tsx`, `src/ui/screens/LibraryScreen.tsx`, `mobile-api/app/api/mobile/pdf/signed-url/route.ts`, `mobile-api/tests/offline-limits.test.mjs` (nouveau)
+  - **Action :** « Garder hors ligne » montre le poids avant de télécharger, puis l'avancement. 5 PDF sans Pass, 20 avec ; à la fin du Pass, rien n'est effacé, seul l'ajout est bloqué. Une liste montre la place prise et permet de retirer. Fichier coupé : supprimé et à refaire. Déconnexion ou suppression du compte : fichiers effacés. L'IA hors ligne dit clairement qu'il faut internet. Le web n'affiche pas ce bouton.
+  - **DoD :** `node --test tests/offline-limits.test.mjs` : 6e PDF sans Pass refusé, fin du Pass sans effacement. Android : garder, mode avion, lire, retirer, se déconnecter → plus de fichier ; captures `48-11-poids.png`, `48-11-liste.png`.
+
+### Lot D : Livraison 2, programme jusqu'à l'examen
+
+- [ ] **Tâche 48.12 : Examens et programme en base**
+  - **Fichiers :** `mobile-api/sql/0046_exam_programmes.sql` (nouveau), `mobile-api/tests/migration-0046.test.mjs` (nouveau)
+  - **Action :** garder les examens (matière, date, cours choisis, jours libres, minutes par jour) et les séances prévues (jour, cours, pages ou quiz, faite ou non).
+  - **DoD :** migration jouée deux fois sur un Postgres jetable ; `node --test tests/migration-0046.test.mjs`.
+- [ ] **Tâche 48.13 : Calculer et redistribuer le programme**
+  - **Fichiers :** `mobile-api/lib/exam-programme.ts` (nouveau), `mobile-api/tests/exam-programme.test.mjs` (nouveau)
+  - **Action :** sans IA : répartir les pages et les révisions jusqu'à la veille de l'examen, avec des quiz et les questions à revoir. Un jour manqué est redistribué sans dépasser le temps choisi ; si ce n'est plus possible, le programme le dit et propose les parties à garder en priorité.
+  - **DoD :** `node --test tests/exam-programme.test.mjs` : examen demain, dans 30 jours, date passée refusée, 3 jours manqués, cours trop long pour le temps restant.
+- [ ] **Tâche 48.14 : API du programme**
+  - **Fichiers :** `mobile-api/app/api/mobile/exams/route.ts` (nouveau), `mobile-api/app/api/mobile/exams/[id]/route.ts` (nouveau), `mobile-api/lib/exams-db.ts` (nouveau), `mobile-api/tests/exams.test.mjs` (nouveau)
+  - **Action :** créer, modifier, supprimer un examen, marquer une séance faite, lire sa progression. 1 examen à venir sans Pass, illimité avec ; à la fin du Pass, les examens créés restent utilisables. Un examen passé libère sa place.
+  - **DoD :** `node --test tests/exams.test.mjs` : 2e examen sans Pass → 402 ; fin du Pass → rien de perdu ; autre compte → 404 ; changement de date → séances faites conservées.
+- [ ] **Tâche 48.15 : Écran « Programme d'examen »**
+  - **Fichiers :** `src/features/pdf/ExamProgrammeScreen.tsx` (nouveau), `src/features/pdf/examsApi.ts` (nouveau), `src/ui/screens/ResourcesScreen.tsx`, `src/ui/screens/HomeScreen.tsx`
+  - **Action :** l'étudiant choisit la date, les cours et le temps par jour, puis voit la séance du jour, les suivantes et la progression de chaque cours. « Commencer » ouvre le PDF à la bonne page ou le quiz. Prévoir aucun examen, retard redistribué, temps insuffisant et examen passé.
+  - **DoD :** types et tests verts. Navigateur : créer, faire une séance, simuler 2 jours de retard, modifier la date, supprimer ; captures `48-15-vide.png`, `48-15-jour.png`, `48-15-retard.png`.
+- [ ] **Tâche 48.16 : Un seul rappel par jour**
+  - **Fichiers :** `mobile-api/lib/reminders-core.ts`, `mobile-api/lib/reminders.ts`, `mobile-api/lib/push.ts`, `src/AppShell.tsx`, `mobile-api/tests/reminders.test.mjs`
+  - **Action :** le jour d'une séance, le rappel existant parle de la révision (« 20 min de Chimie, examen dans 6 jours ») au lieu d'un autre message : jamais un envoi de plus. Rien si la séance est faite ou si les rappels sont coupés. Toucher ouvre le programme.
+  - **DoD :** `node --test tests/reminders.test.mjs` : une séance prévue → un seul message de révision dans la journée ; séance faite ou préférence coupée → aucun ; les autres rappels ne changent pas.
+
+### Lot E : Validation et livraison
+
+- [ ] **Tâche 48.17 : Parcours complet**
+  - **Fichiers :** aucun, sauf corrections
+  - **Action :** un étudiant importe un cours, le lit, le garde hors ligne, fait un quiz, crée un examen, manque un jour, reçoit son rappel et revoit ses questions ratées. À jouer sans Pass, avec Pass, puis après la fin du Pass. Lancer `/cybersec` sur les nouvelles routes des modules 45 à 48.
+  - **DoD :** types et tests verts ; une capture par étape dans `m48/` ; aucune faille critique ou haute ouverte ; parcours Android fait par Miguel.
+- [ ] **Tâche 48.18 : Mise en ligne de la livraison 2** (🔒 accord)
+  - **Fichiers :** aucun, puis `/code-analyzer-context -sync`
+  - **Action :** `/deploy-and-push` : API et migration `0046` avant l'app ; nouvel APK si 48.9 l'a conclu.
+  - **DoD :** `api/health` → 200 ; `/api/mobile/exams` sans session → 401 ; premier rappel de révision constaté sur le téléphone de Miguel.

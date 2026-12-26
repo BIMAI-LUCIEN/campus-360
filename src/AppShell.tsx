@@ -1435,6 +1435,7 @@ function AppShellInner() {
           documentId={editingDocumentId}
           onClose={() => { setEditingDocumentId(null); void syncStudentAccount(studentSession ?? undefined); }}
           onOpenWallet={() => { setEditingDocumentId(null); goAccount(); openRecharge(); }}
+          catalogueDocuments={pdfDocuments}
         />
         <AppAlertHost />
       </SafeAreaView>
@@ -1606,8 +1607,13 @@ function AppShellInner() {
                     onRefreshDocuments={refreshDocsStable}
                     onOpenAssistant={goDocuments}
                     onOpenWallet={openRecharge}
+                    onEditDocument={setEditingDocumentId}
                     onSharePdfs={openShare}
                     onOpenContributions={openContributions}
+                    onOpenCatalogueDocument={(documentId) => {
+                      const found = pdfDocuments.find((d) => d.id === documentId);
+                      if (found) setReadingDocument(found);
+                    }}
                   />
                 </TabPane>
               )}
@@ -1646,6 +1652,7 @@ function AppShellInner() {
                     purchasingDocumentId={purchasingDocumentId}
                     purchasingPackId={purchasingPackId}
                     onRefresh={refreshDocsStable}
+                    onSharePdfs={openShare}
                   />
                 </View>
               )}

@@ -2,61 +2,96 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Check, ChevronRight, ClipboardList, X } from 'lucide-react-native';
 import { stitchColors, stitchRadius } from '../../theme/stitch';
-import type { TodoMarker } from './documentNumbering';
+import { KeyboardSafeView } from '../../ui/KeyboardSafeView';
+import { todoItems, type TodoGroup, type TodoItem } from './todoGroups';
 
-// "À compléter": every bracketed gap the AI left in the document, grouped by
-// section. The student types the real value; it replaces the gap in the text.
-
-export type TodoGroup = { sectionId: string; title: string; todos: TodoMarker[] };
+// "À compléter": every gap the AI left in the document, grouped by section. The
+// student types the real value; it replaces the gap in the text.
 
 type DocumentTodoPanelProps = {
   visible: boolean;
   groups: TodoGroup[];
+  /** Cover fields: proposed for the matching gaps, never written without a tap. */
+  cover: Record<string, unknown>;
+  /** Gap tapped in the text: shown first. */
+  focus?: { sectionId: string; raw: string; occurrence: number } | null;
   onClose: () => void;
-  /** Replaces the first occurrence of `raw` in the section; false when it was not found. */
-  onFill: (sectionId: string, raw: string, value: string) => boolean;
-  onOpenSection: (sectionId: string) => void;
+  /** Replaces this gap, or all the identical ones; false when it was not found. */
+  onFill: (sectionId: string, todo: TodoItem, value: string, all: boolean) => boolean;
+  /** « C'est exact »: only the mention is removed. */
+  onConfirm: (sectionId: string, todo: TodoItem) => boolean;
+  onOpenSection: (sectionId: string, todo?: TodoItem) => void;
 };
 
-function TodoRow({ todo, onSubmit }: { todo: TodoMarker; onSubmit: (value: string) => void }) {
+const NOT_FOUND = 'Repère introuvable : le texte a changé entre-temps. Ta saisie est gardée ici.';
+
+function TodoRow({ todo, autoFocus, onSubmit, onConfirm, onShow }: {
+  todo: TodoItem;
+  autoFocus: boolean;
+  onSubmit: (value: string, all: boolean) => boolean;
+  onConfirm: () => boolean;
+  onShow: () => void;
+}) {
   const [value, setValue] = useState('');
+  const [missing, setMissing] = useState(false);
   const ready = value.trim().length > 0;
+  const submit = (all: boolean) => ready && setMissing(!onSubmit(value.trim(), all));
+  const link = (label: string, onPress: () => void) => (
+    <Pressable style={styles.link} onPress={onPress} accessibilityRole="button">
+      <Text style={styles.linkText}>{label}</Text>
+    </Pressable>
+  );
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{todo.label}</Text>
-      <View style={styles.inputRow}>
-        <TextInput
-          style={styles.input}
-          value={value}
-          onChangeText={setValue}
-          placeholder="Écris la bonne information"
-          placeholderTextColor={stitchColors.inkMuted}
-          returnKeyType="done"
-          onSubmitEditing={() => ready && onSubmit(value)}
-          accessibilityLabel={`Compléter : ${todo.label}`}
-        />
-        <Pressable
-          style={({ pressed }) => [styles.fillBtn, !ready && styles.fillBtnDisabled, pressed && ready && { opacity: 0.85 }]}
-          disabled={!ready}
-          onPress={() => onSubmit(value)}
-          accessibilityRole="button"
-          accessibilityLabel="Remplacer dans le texte"
-          accessibilityState={{ disabled: !ready }}
-        >
-          <Check size={18} color={stitchColors.white} />
-        </Pressable>
+      {todo.kind === 'check' ? null : (
+        <View style={styles.inputRow}>
+          <TextInput
+            style={styles.input}
+            value={value}
+            onChangeText={(text) => { setValue(text); setMissing(false); }}
+            placeholder="Écris la bonne information"
+            placeholderTextColor={stitchColors.inkMuted}
+            returnKeyType="done"
+            autoFocus={autoFocus}
+            onSubmitEditing={() => submit(false)}
+            accessibilityLabel={`Compléter : ${todo.label}`}
+          />
+          <Pressable
+            style={({ pressed }) => [styles.fillBtn, !ready && styles.fillBtnDisabled, pressed && ready && { opacity: 0.85 }]}
+            disabled={!ready}
+            onPress={() => submit(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Remplacer dans le texte"
+            accessibilityState={{ disabled: !ready }}
+          >
+            <Check size={18} color={stitchColors.white} />
+          </Pressable>
+        </View>
+      )}
+      <View style={styles.links}>
+        {todo.suggestion && value !== todo.suggestion ? link(`Utiliser « ${todo.suggestion} »`, () => setValue(todo.suggestion!)) : null}
+        {todo.kind === 'gap' && ready && todo.total > 1 ? link(`Remplacer les ${todo.total}`, () => submit(true)) : null}
+        {todo.kind === 'check' ? link('C’est exact', () => setMissing(!onConfirm())) : null}
+        {link('Voir dans le texte', onShow)}
       </View>
+      {missing ? <Text style={styles.notFound}>{NOT_FOUND}</Text> : null}
     </View>
   );
 }
 
-export function DocumentTodoPanel({ visible, groups, onClose, onFill, onOpenSection }: DocumentTodoPanelProps) {
-  const total = groups.reduce((n, g) => n + g.todos.length, 0);
-  const [notFound, setNotFound] = useState<string | null>(null);
+export function DocumentTodoPanel({ visible, groups: found, cover, focus, onClose, onFill, onConfirm, onOpenSection }: DocumentTodoPanelProps) {
+  const items = todoItems(found, cover);
+  const total = items.reduce((n, g) => n + g.items.length, 0);
+  const focused = focus ? items.find((g) => g.sectionId === focus.sectionId)?.items.find((t) => t.raw === focus.raw && t.occurrence === focus.occurrence) : undefined;
+  // The gap tapped in the text comes first, alone in its section.
+  const groups = focused
+    ? items.filter((g) => g.sectionId === focus!.sectionId).map((g) => ({ ...g, items: [focused, ...g.items.filter((t) => t !== focused)] }))
+    : items;
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+      <KeyboardSafeView style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
             <View style={styles.headerIcon}>
@@ -72,8 +107,6 @@ export function DocumentTodoPanel({ visible, groups, onClose, onFill, onOpenSect
               <X size={18} color={stitchColors.ink} />
             </Pressable>
           </View>
-
-          {notFound ? <Text style={styles.notFound}>{notFound}</Text> : null}
 
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             {total === 0 ? (
@@ -92,17 +125,17 @@ export function DocumentTodoPanel({ visible, groups, onClose, onFill, onOpenSect
                     accessibilityLabel={`Ouvrir la section ${group.title}`}
                   >
                     <Text style={styles.groupTitle} numberOfLines={1}>{group.title}</Text>
-                    <Text style={styles.groupCount}>{group.todos.length}</Text>
+                    <Text style={styles.groupCount}>{group.items.length}</Text>
                     <ChevronRight size={16} color={stitchColors.inkMuted} />
                   </Pressable>
-                  {group.todos.map((todo, index) => (
+                  {group.items.map((todo) => (
                     <TodoRow
-                      key={`${group.sectionId}-${index}-${todo.raw}`}
+                      key={todo.key}
                       todo={todo}
-                      onSubmit={(value) => {
-                        const ok = onFill(group.sectionId, todo.raw, value);
-                        setNotFound(ok ? null : 'Repère introuvable : il a peut-être déjà été modifié dans le texte.');
-                      }}
+                      autoFocus={todo === focused}
+                      onSubmit={(value, all) => onFill(group.sectionId, todo, value, all)}
+                      onConfirm={() => onConfirm(group.sectionId, todo)}
+                      onShow={() => onOpenSection(group.sectionId, todo)}
                     />
                   ))}
                 </View>
@@ -110,7 +143,7 @@ export function DocumentTodoPanel({ visible, groups, onClose, onFill, onOpenSect
             )}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardSafeView>
     </Modal>
   );
 }
@@ -129,7 +162,10 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '800', color: stitchColors.ink },
   subtitle: { marginTop: 4, fontSize: 13, lineHeight: 18, color: stitchColors.inkMuted },
   closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -8, marginRight: -8 },
-  notFound: { marginHorizontal: 16, marginTop: 10, fontSize: 13, color: stitchColors.warningDeep },
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 },
+  link: { minHeight: 44, justifyContent: 'center' },
+  linkText: { fontSize: 13.5, fontWeight: '700', color: stitchColors.primary },
+  notFound: { fontSize: 13, color: stitchColors.warningDeep },
   body: { padding: 16, paddingBottom: 40, gap: 14 },
   group: { borderWidth: 1, borderColor: stitchColors.glassBorder, borderRadius: stitchRadius.DEFAULT, overflow: 'hidden' },
   groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 12, backgroundColor: stitchColors.paperSoft },

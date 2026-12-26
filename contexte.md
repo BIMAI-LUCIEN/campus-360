@@ -1048,7 +1048,7 @@ Décisions prises par l'agent à la demande de l'utilisateur (« fais les meille
 - **Admin :** page d'import en lot (glisser-déposer, fiches pré-remplies, « Publier tout ce qui est prêt ») ; onglet « Contributions étudiantes » (valider/refuser, doublons probables côte à côte).
 
 ### 4. Récompense (option C)
-- 10 coins par PDF **publié**, une seule écriture de wallet par PDF (clé unique, pas de double crédit possible).
+- (Remplacé le 2026-12-26 : 50 coins tous les 5 PDF publiés, voir §19.) 10 coins par PDF **publié**, une seule écriture de wallet par PDF (clé unique, pas de double crédit possible).
 - Pré-filtre automatique : texte lisible (OCR pour les scans), contenu académique selon l'IA, 20 Mo au maximum par fichier.
 - Plafonds : 10 PDF par lot, 30 PDF par étudiant et par jour.
 - Doublon refusé = 0 coin (le premier qui envoie gagne). Le motif de refus est affiché à l'étudiant.
@@ -1095,7 +1095,7 @@ Décisions prises par l'agent à la demande de l'utilisateur (« fais les meille
 
 **Coins gratuits**
 - Inscription : 1 000 coins pendant la période de lancement (`FREE_LAUNCH_UNTIL`), 300 coins ensuite (remplace 5 000).
-- Contribution d'un PDF publié : 50 coins (remplace 10 ; à répercuter sur le Module 27).
+- Contribution : 50 coins tous les 5 PDF publiés, jamais 50 par PDF (correction de Miguel, 2026-12-26 ; palier de 5 confirmé le même jour, 10 rejeté). Un PDF compte seulement si son contenu est vraiment utile et s'il n'est pas déjà au catalogue. Raison : à 50 coins par PDF, 40 PDF payaient un rapport à 2 000 FCFA ; il en faut maintenant 200.
 - Parrainage (V1.5) : 200 coins au parrain à la première recharge du filleul.
 
 **Lancement** : les prix s'appliquent dès le lancement ; `FREE_LAUNCH_MODE` ne met plus les prix à 0, le lancement se traduit par le bonus de 1 000 coins.
@@ -1493,3 +1493,58 @@ Le bonus de 4 000 coins payait un mémoire entier (4 000 FCFA) ou 13 candidature
 - CV et lettre de l'éditeur (`documents/generate`) et relecture de CV restent sur Haiku tant que les crédits IA sont gratuits pendant le lancement.
 - L'analyse de PDF du portail admin (`recruiter-web/lib/pdf-intelligence.ts`) n'est pas encore comptée.
 - Coût et durée d'un document complet avec Helium non mesurés : crédit OpenRouter épuisé.
+
+## 28. Cadrage validé : rapports, mémoires, lecture des PDF et révisions (2026-12-26, voie Bounded)
+
+> Douze questions tranchées par Miguel le 2026-12-26, puis `/plan-task` demandé « pour toutes les questions ». La question 13 (essai réel et mise en ligne du module 43) n'a pas reçu de « oui » explicite : la dépense et la publication restent à autoriser. Tâches : modules 43 (fin) et 45 à 48 de `plan.md`.
+
+### 1. Constat (audit du code et de la production, 2026-12-26)
+- Le chat PDF ne reçoit que le titre, la description, le résumé et le plan, jamais le texte du cours. 41 PDF publiés sur 61 n'ont ni résumé ni plan.
+- Résumé, plan et quiz lisent 24 000 caractères au plus : 19 PDF sur 59 sont lus en partie (estimation), 2 sont des scans sans texte. Le plus long fait 527 pages, l'extraction s'arrête à 200.
+- Un rapport rédigé fait environ 9 pages. Le plan n'est pas donné à l'IA et les chapitres s'écrivent sans se voir. Le plan confirmé dans la discussion ne devient pas les sections.
+- 3 filières du profil sur 14 (santé, agronomie, design) reçoivent un plan de gestion ; génie électrique et logistique, un plan mal adapté.
+- Le coach de soutenance ne voit que le résumé et le sommaire ; rien n'est enregistré ni exportable.
+- Le lecteur s'ouvre toujours à la page 1, sans recherche ni hors ligne. Résumés, quiz et scores disparaissent à la fermeture.
+- « Partager des PDF » existe, mais seulement dans Ressources → Bibliothèque.
+
+### 2. Fonctionnalités et règles
+| # | Sujet | Décision | Module |
+|---|---|---|---|
+| 1 | Ordre | Module 43 en ligne après essai réel, puis IA sur les PDF, puis rédaction guidée par le plan, puis confort | 43 → 45 → 46 → 47 → 48 |
+| 2 | Longueur | Choisie par l'étudiant ; 30 pages (rapport) et 60 (mémoire) par défaut, corps du texte seul. Consigne de l'école suivie si elle est donnée. Matière insuffisante = questions, jamais de remplissage | 46 |
+| 3 | Plan | Détaillé (chapitres, sous-parties, pages), gratuit, modifiable, validé avant le paiement. Les parties obligatoires du modèle d'école restent. Un chapitre écrit n'est jamais effacé ni réécrit sans accord | 46 |
+| 4 | IA sur les PDF | Texte extrait une fois, rangé par page ; passages retrouvés à chaque question ; page citée et ouvrable. Résumé, plan et quiz sur tout le cours. Page ouverte envoyée aussi. Réponse absente du cours signalée. Scans du catalogue lus en image une seule fois. Décompte inchangé : 5 par jour, 40 avec le Pass | 45 |
+| 5 | « Mes cours » | Espace privé, mêmes outils que le catalogue. 3 PDF de 20 Mo sans Pass, 20 avec ; rien d'effacé à la fin du Pass. Un PDF du catalogue ou de Mes cours peut servir de source à un document, page citée | 45 |
+| 5 bis | Vers le catalogue | Un PDF de Mes cours absent du catalogue est proposé au catalogue : accord de l'étudiant, validation de Miguel, 50 coins si publié. Déjà présent : ouvrir celui du catalogue, sans prendre de place | 45 |
+| 6 | Bibliographie | Auteur, année, titre et éditeur relevés dans les sources, vérifiés par l'étudiant. Seuls les ouvrages cités. APA par défaut, IEEE au choix. Recherche Crossref gratuite. Aucune référence inventée ; rien d'attribué à un ouvrage au-delà de ce qui a été lu | 46 |
+| 7 | Contrôle final | Oublis (gratuit pour tous), cohérence, ressemblance avec les sources et le catalogue. Jamais bloquant ; chaque alerte ouvre le passage ; rien n'est corrigé sans accord. Ce qui a été comparé est affiché, jamais « 0 % plagiat ». Complet inclus dans un document payé, 3 passages | 47 |
+| 7 bis | Ajouter un PDF | Bouton « Ajouter un PDF · +50 coins » en haut des Épreuves, sur une recherche vide et dans Mes cours. Livré avec le module 43 | 45.1 |
+| 8 | Soutenance | Coach par écrit : lit tout le document, page citée, durée au choix (15 min par défaut), PowerPoint modifiable avec notes, jury simulé avec relances, enregistré. Inclus dans un document payé, sinon aperçu (plan + 2 questions). Plus de promesse de note. Voix : plus tard | 47 |
+| 9 | Filières | Santé, agronomie, éducation, génie électrique et industriel ajoutées, et « Autre filière » (plan proposé par l'IA, modifiable). Plus de plan « gestion » par défaut : l'app demande. Données de patients protégées. Modèle de l'école prioritaire | 46 |
+| 10 | Lecture | Livraison 1 : reprise à la dernière page, aller à la page, recherche d'un mot, signets, discussions dans le compte. Livraison 2 : hors ligne, 5 PDF sans Pass, 20 avec, poids affiché, fichier gardé dans l'app. Gratuit pour tous | 48 |
+| 11 | Révisions | Livraison 1 : résumés, plans, quiz et scores enregistrés ; questions ratées à 1, 3 et 7 jours, sans nouvel appel IA. Livraison 2 : programme daté jusqu'à l'examen, progression, un rappel par jour, redistribution en cas de retard. 1 examen gratuit, illimité avec le Pass ; rien de perdu à la fin | 48 |
+| 12 | Prix | Inchangés : rapport 2 000 FCFA, mémoire 4 000 ou 1 000 par chapitre, Pass 200 / 1 000, Pack Soutenance 2 700. Plafonds : 50 pages (rapport), 100 (mémoire), 20 par chapitre. Ajustement proposé si le coût IA réel dépasse 25 % du prix | 46, 47 |
+| 13 | Module 43 | Recommandé : essai réel (1 rapport, 1 mémoire, données fictives, base de test, 5 $ au plus), puis téléphone, puis publication. 🔒 Dépense et mise en ligne à autoriser | 43.18, 43.19 |
+
+### 3. Écrans et parcours
+- **Ressources :** onglets Épreuves, Mes cours, Bibliothèque, Rapports ; bouton « Ajouter un PDF ».
+- **Mes cours :** liste, import, place restante, proposition au catalogue, suppression.
+- **Lecteur PDF :** page citée ouvrable, reprise, aller à la page, recherche, signets, télécharger hors ligne, résumé / plan / quiz enregistrés.
+- **À revoir aujourd'hui** et **Programme d'examen**.
+- **Création d'un document :** type, filière (ou « Autre »), longueur, discussion, plan détaillé, validation, paiement, rédaction.
+- **Éditeur :** questions manquantes, Bibliographie, Contrôle final, Soutenance.
+
+### 4. Architecture
+- Supabase (PostgreSQL) et API actuelles, sans nouveau service. Recherche par mots en français (`tsvector`), comme pour les sources des documents.
+- Nouvelles migrations : `0042` à `0046`. Les PDF privés vont sur le disque du VPS (`lib/file-storage.ts`), jamais sur une adresse publique Cloudinary.
+- Une seule nouvelle bibliothèque : `pptxgenjs`, côté API, pour le PowerPoint.
+- Tout nouveau comportement d'API passe par un nouveau champ : les anciennes versions de l'app continuent de marcher.
+
+### 5. Risques
+- Coût IA réel des documents longs non mesuré (estimé 150 à 250 FCFA le rapport, 350 à 600 FCFA le mémoire).
+- Crossref est faible en français (essai sur 2 sujets) : la saisie à la main reste disponible.
+- Secours FreeModel : quota gratuit limité, qualité inférieure pour un document payé. OpenRouter doit être rechargé.
+- Le hors ligne et le clavier se vérifient seulement sur un vrai téléphone.
+
+### 6. Rejeté
+Longueur fixe ; prix à la page ; envoi du cours entier à chaque question ; service anti-plagiat externe ; Mes cours réservé au Pass ; entraînement à la voix (repoussé) ; plan fixe pour chaque filière ; tout livrer d'un coup.

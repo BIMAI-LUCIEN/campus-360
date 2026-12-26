@@ -5,7 +5,7 @@ import { ArrowLeft, Upload } from 'lucide-react-native';
 import { EmptyState, SiennaButton } from '../../ui/GlassComponents';
 import { fontFamilies, stitchColors, stitchRadius, stitchSpacing } from '../../theme/stitch';
 import { ContributionStatusChip } from './ContributionStatus';
-import { listContributions, type Contribution } from './contributionsApi';
+import { listContributions, REWARD_LABEL, type Contribution, type ContributionReward } from './contributionsApi';
 
 type Props = {
   visible: boolean;
@@ -18,13 +18,16 @@ type Props = {
 // "Mes contributions" (Module 27): the PDF the student shared and their status.
 export function MyContributionsScreen({ visible, onClose, onShare, onRefreshAccount }: Props) {
   const [items, setItems] = React.useState<Contribution[] | null>(null);
+  const [reward, setReward] = React.useState<ContributionReward | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setError(null);
     try {
-      setItems(await listContributions());
+      const result = await listContributions();
+      setItems(result.uploads);
+      setReward(result.reward);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Chargement impossible.');
     }
@@ -44,8 +47,6 @@ export function MyContributionsScreen({ visible, onClose, onShare, onRefreshAcco
     setRefreshing(false);
   };
 
-  const earned = (items ?? []).filter((i) => i.status === 'published').length * 50;
-
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={styles.screen}>
@@ -55,7 +56,7 @@ export function MyContributionsScreen({ visible, onClose, onShare, onRefreshAcco
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>Mes contributions</Text>
-            {items && items.length > 0 && <Text style={styles.subtitle}>{earned} coins gagnés grâce à tes PDF</Text>}
+            {reward !== null && reward.earned > 0 && <Text style={styles.subtitle}>{reward.earned} coins gagnés grâce à tes PDF</Text>}
           </View>
         </View>
 
@@ -74,13 +75,26 @@ export function MyContributionsScreen({ visible, onClose, onShare, onRefreshAcco
             <EmptyState
               icon={<Upload size={26} color={stitchColors.inkSubtle} strokeWidth={1.5} />}
               title="Aucune contribution"
-              body="Partage tes premiers PDF et gagne 50 coins par document publié."
-              ctaLabel="Partager des PDF"
+              body={`Partage tes cours et tes annales : ${REWARD_LABEL}.`}
+              ctaLabel="Ajouter des PDF"
               onCta={onShare}
             />
           ) : (
             <>
-              <SiennaButton label="Partager d’autres PDF" icon={<Upload size={18} color={stitchColors.paper} />} onPress={onShare} fluid />
+              <SiennaButton label="Ajouter d’autres PDF" icon={<Upload size={18} color={stitchColors.paper} />} onPress={onShare} fluid />
+              {reward && (
+                <View style={styles.card} accessible accessibilityLabel={`${reward.pending} PDF publiés sur ${reward.every}`}>
+                  <Text style={styles.cardTitle}>
+                    {reward.pending} sur {reward.every} PDF publiés
+                  </Text>
+                  <View style={styles.track}>
+                    <View style={[styles.fill, { width: `${Math.min(100, (reward.pending / reward.every) * 100)}%` }]} />
+                  </View>
+                  <Text style={styles.note}>
+                    Encore {Math.max(1, reward.every - reward.pending)} pour gagner {reward.coins} coins.
+                  </Text>
+                </View>
+              )}
               {items.map((item) => (
                 <View key={item.id} style={styles.card}>
                   <Text style={styles.cardTitle} numberOfLines={2}>
@@ -125,6 +139,8 @@ const styles = StyleSheet.create({
   },
   cardTitle: { fontFamily: fontFamilies.interSemi, fontSize: 15, color: stitchColors.ink },
   note: { fontFamily: fontFamilies.inter, fontSize: 13, lineHeight: 19, color: stitchColors.inkMuted },
+  track: { height: 6, borderRadius: 999, backgroundColor: stitchColors.paperSoft, overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: stitchColors.sienna },
   date: { fontFamily: fontFamilies.inter, fontSize: 12, color: stitchColors.inkSubtle },
   errorBox: { gap: 12, padding: 16, borderRadius: stitchRadius.md, backgroundColor: stitchColors.errorBg },
   errorText: { fontFamily: fontFamilies.interMedium, fontSize: 14, color: stitchColors.error },

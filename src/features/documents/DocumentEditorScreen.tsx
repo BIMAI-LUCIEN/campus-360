@@ -14,6 +14,7 @@ import {
   TextInput,
   ActivityIndicator,
   Modal,
+  AppState,
   Platform,
   KeyboardAvoidingView,
   Switch,
@@ -22,6 +23,7 @@ import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import { mobileApiFetch as authFetch } from '../auth/betterAuth';
 import { EditorAiChat } from './EditorAiChat';
+import type { CampusDocument } from '../../types';
 import { DocumentSourcesPanel } from './DocumentSourcesModal';
 import { KeyboardSafeView } from '../../ui/KeyboardSafeView';
 import { DocumentImagesModal, type InsertFigurePayload } from './DocumentImagesModal';
@@ -29,25 +31,36 @@ import { listDocumentImages, resolveFileUrls, type DocumentFile } from './docume
 import { buildPreviewHtml, buildWysiwygHtml } from './editorTemplate';
 import { applyStylePatch, resolveStyle, type DocumentStylePatch } from './documentStyle';
 import { classifySection } from './documentRender';
+import { insertableHtml } from './aiHtml';
 import { documentDownloadName } from './documentFileName';
 import { DocumentStylePanel } from './DocumentStylePanel';
 import { EditorSurface, type EditorSurfaceHandle } from './EditorSurface';
-import { fillTodoMarker, findTodoMarkers, numberDocument } from './documentNumbering';
-import { DocumentTodoPanel, type TodoGroup } from './DocumentTodoPanel';
+import { confirmTodoMarker, fillAllTodoMarkers, fillTodoMarker, findTodoMarkers, numberDocument } from './documentNumbering';
+import { DocumentTodoPanel } from './DocumentTodoPanel';
+import type { TodoGroup, TodoItem } from './todoGroups';
+import { createSectionSaver, type SaveReason, type SaveState } from './sectionSaves';
+import { AiEditSheet, type EditTarget } from './AiEditSheet';
+import { SectionHistoryModal } from './SectionHistoryModal';
+import { SectionManagerModal } from './SectionManagerModal';
 import { DocumentOutlineView } from './DocumentOutlineView';
 import { DefenseCoachModal } from '../../ui/screens/DefenseCoachModal';
 import {
-  Sparkles, Send, ArrowLeft, Plus, Trash2, FileText, Image as ImageIcon, BookOpen, Eye, ClipboardList, AlertCircle, School, GraduationCap,
+  Sparkles, Send, ArrowLeft, Plus, Trash2, FileText, Image as ImageIcon, BookOpen, Eye, ClipboardList, AlertCircle, School, GraduationCap, History, ListOrdered, PenLine,
 } from 'lucide-react-native';
 import { stitchColors } from '../../theme/stitch';
 import { AppAlert } from '../../ui/AppAlert';
 import { PRICE_REPORT, PRICE_THESIS } from '../../types';
-import { assistantFetch, writeDocument, WritingLockedError } from './fullWritingApi';
+import { assistantFetch, fetchWriting, writeDocument, WritingLockedError, type WritingProgress, type WrittenSection } from './fullWritingApi';
 import { fetchBonusState } from '../wallet/bonusApi';
 import { IdentityWatermark } from '../security/IdentityWatermark';
 
 // PDF rendering (Puppeteer) of a long report can take well over the 20 s read timeout.
 const EXPORT_TIMEOUT_MS = 120_000;
+const WRITING_POLL_MS = 4_000;
+// The cover is saved like a section, under this id.
+const COVER = '@cover';
+// Asked in the bottom bar about the text already there: shown as before / after, never as a new draft.
+const EDIT_REQUEST = /^\s*(corrige|am[ée]liore|reformule|raccourci|simplifie|d[ée]veloppe)/i;
 
 type Document = {
   id: string;
@@ -95,6 +108,7 @@ type DocumentEditorScreenProps = {
   documentId: string;
   onClose: () => void;
   onOpenWallet?: () => void;
+  catalogueDocuments?: CampusDocument[];
 };
 
 const hasText = (html?: string) => !!html?.replace(/<[^>]*>|&nbsp;/g, '').trim();
@@ -114,28 +128,60 @@ const downloadBlobOnWeb = (blob: Blob, filename: string) => {
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 };
 
-export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: DocumentEditorScreenProps) {
+export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalogueDocuments }: DocumentEditorScreenProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [report, setReport] = useState<Document | null>(null);
   const [sections, setSections] = useState<DocumentSection[]>([]);
   const [currentSectionId, setCurrentSectionId] = useState<string | null>(null);
 
-  // Content & word count for current section. `editorSeed` is the HTML the
+  // `sections` always holds the latest text, saved or not. `editorSeed` is the HTML the
   // WebView is built from: it only changes when a section is (re)opened, never
   // on keystrokes, otherwise the editor would reload and lose the cursor.
-  const [currentHtml, setCurrentHtml] = useState('');
   const [editorSeed, setEditorSeed] = useState('');
   const [wordCount, setWordCount] = useState(0);
   const [editorTab, setEditorTab] = useState<'document' | 'sources' | 'assistant'>('document');
   const [selectedSources, setSelectedSources] = useState<DocumentFile[]>([]);
 
-  // Save status
-  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const coverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Latest unsaved text of a section; cleared once that exact content is saved.
-  const dirtyRef = useRef<{ sectionId: string; html: string } | null>(null);
+  // What is not on the server yet, section by section (sectionSaves.ts).
+  const [saveState, setSaveState] = useState<SaveState>('saved');
+  const sectionsRef = useRef<DocumentSection[]>([]);
+  const putSections = useCallback((next: DocumentSection[]) => {
+    sectionsRef.current = next;
+    setSections(next);
+  }, []);
+  const [saver] = useState(() =>
+    createSectionSaver({
+      onState: setSaveState,
+      send: async (sectionId, html, reason) => {
+        const path = `/api/mobile/documents/${documentId}${sectionId === COVER ? '' : `/sections/${sectionId}`}`;
+        const res = await authFetch(path, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sectionId === COVER ? { cover_data: JSON.parse(html) } : { content_html: html, snapshot: reason }),
+        });
+        if (!res.ok) throw new Error('Enregistrement refusé.');
+      },
+    }),
+  );
+  // Leaving the app or the screen saves at once.
+  useEffect(() => {
+    const listener = AppState.addEventListener('change', (state) => { if (state !== 'active') void saver.flush(); });
+    return () => {
+      listener.remove();
+      void saver.flush();
+    };
+  }, [saver]);
+  // Set just before the page applies an AI edit: the change it sends back keeps the old text.
+  const nextReason = useRef<SaveReason | undefined>(undefined);
+  // Gap to show once the section that holds it is open.
+  const pendingFocus = useRef<{ raw: string; occurrence: number } | null>(null);
+  const [todoFocus, setTodoFocus] = useState<{ sectionId: string; raw: string; occurrence: number } | null>(null);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [historyVisible, setHistoryVisible] = useState(false);
+  const [managerVisible, setManagerVisible] = useState(false);
+  const [writing, setWriting] = useState<WritingProgress | null>(null);
+  const followed = useRef<string | null>(null);
 
   // AI states
   const [aiPrompt, setAiPrompt] = useState('');
@@ -196,50 +242,91 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
   // Load report data
   const loadReport = useCallback(async () => {
     try {
-      setLoading(true);
       setError('');
       const res = await authFetch(`/api/mobile/documents/${documentId}`);
       if (!res.ok) throw new Error('Impossible de charger le document.');
       const data = await res.json();
-      setReport(data.document);
-      const fetchedSections: DocumentSection[] = data.sections || [];
-      setSections(fetchedSections);
-
-      // Open first section
-      const initialId = fetchedSections[0]?.id ?? null;
-      setCurrentSectionId(initialId);
-      if (initialId) {
-        const currentSec = fetchedSections.find(s => s.id === initialId);
-        setCurrentHtml(currentSec?.content_html || '');
-        setEditorSeed(currentSec?.content_html || '');
-      }
+      const { cover_data: savedCover, ...rest } = data.document;
+      const waiting = saver.pending(COVER);
+      setReport({ ...rest, cover_data: waiting ? JSON.parse(waiting) : savedCover });
+      // Text not saved yet is newer than the server's.
+      const fetched: DocumentSection[] = (data.sections || []).map((s: DocumentSection) => ({ ...s, content_html: saver.pending(s.id) ?? s.content_html ?? '' }));
+      putSections(fetched);
+      // Stay on the open section when the document is loaded again.
+      setCurrentSectionId((open) => {
+        const shown = fetched.find((s) => s.id === open) ?? fetched[0];
+        setEditorSeed(shown?.content_html ?? '');
+        return shown?.id ?? null;
+      });
       loadCounts();
     } catch (err: any) {
       setError(err.message || 'Erreur de chargement.');
     } finally {
       setLoading(false);
     }
-  }, [documentId, loadCounts]);
+  }, [documentId, loadCounts, putSections, saver]);
 
   useEffect(() => {
     loadReport();
   }, [loadReport]);
 
-  // Saves the pending text right away (section switch, close, retry).
-  const flushPendingSave = () => {
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    const pending = dirtyRef.current;
-    if (pending) return saveSectionContent(pending.sectionId, pending.html);
-    return Promise.resolve();
-  };
+  const flushPendingSave = () => saver.flush();
+
+  // Sections the AI has just written: they fill the empty ones, never the student's text.
+  const receiveSections = useCallback((written: WrittenSection[]) => {
+    const local = new Map(sectionsRef.current.map((s) => [s.id, s]));
+    const next = written.map((s) => {
+      const mine = local.get(s.id);
+      const typed = saver.pending(s.id);
+      return { ...s, content_html: typed ?? (hasText(mine?.content_html) ? mine!.content_html : s.content_html ?? '') };
+    });
+    setCurrentSectionId((open) => {
+      const shown = next.find((s) => s.id === open) ?? next[0];
+      if (shown && shown.content_html !== (local.get(shown.id)?.content_html ?? '')) setEditorSeed(shown.content_html);
+      return shown?.id ?? null;
+    });
+    putSections(next);
+  }, [putSections, saver]);
+
+  const checkWriting = useCallback(async () => {
+    const data = await fetchWriting(documentId);
+    receiveSections(data.sections);
+    setWriting(data.writing);
+    const job = data.writing;
+    if (!job) return;
+    if (job.state === 'running') {
+      followed.current = job.id;
+      return;
+    }
+    if (followed.current !== job.id) return;
+    followed.current = null;
+    if (job.state !== 'failed' && job.scope === 'full') setReport((prev) => (prev ? { ...prev, writing_unlocked: true } : prev));
+    if (job.state === 'done') AppAlert.alert('Document rédigé', 'Relis chaque section et complète les passages entre crochets.');
+    if (job.state === 'failed') {
+      setReport((prev) => (prev && job.scope === 'full' ? { ...prev, writing_unlocked: false } : prev));
+      AppAlert.alert('Rédaction impossible', 'L’IA n’a rien pu écrire. Ce que tu avais utilisé t’a été rendu : réessaie dans un instant.');
+    }
+  }, [documentId, receiveSections]);
+
+  // Once at opening (a writing may be running), then until it ends.
+  const running = writing?.state === 'running';
+  useEffect(() => {
+    if (loading || error) return;
+    if (!running) {
+      checkWriting().catch(() => undefined);
+      return;
+    }
+    const timer = setInterval(() => void checkWriting().catch(() => undefined), WRITING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [loading, error, running, checkWriting]);
 
   // The first part is written and chapters are still empty: the AI can write the rest, paid once.
   const isAcademic = report?.template_type === 'stage' || report?.template_type === 'memoire' || report?.template_type === 'blank';
   const bodySections = sections.filter((s) => !isSidePage(s.title));
   const canWriteRest =
     isAcademic &&
-    bodySections.some((s) => hasText(s.id === currentSectionId ? currentHtml : s.content_html)) &&
-    bodySections.some((s) => !hasText(s.id === currentSectionId ? currentHtml : s.content_html));
+    bodySections.some((s) => hasText(s.content_html)) &&
+    bodySections.some((s) => !hasText(s.content_html));
   const alreadyPaid = report?.writing_unlocked === true;
   const restPrice = report?.template_type === 'memoire' ? PRICE_THESIS : PRICE_REPORT;
 
@@ -250,19 +337,23 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
     fetchBonusState().then((state) => setReportCredits(state.reportCredits)).catch(() => undefined);
   }, [report?.template_type, alreadyPaid]);
 
-  const writeRest = async () => {
+  const writeRest = async (scope: 'first_part' | 'full' = 'full') => {
     if (!report || writingRest) return;
     setWritingRest(true);
     try {
-      await flushPendingSave();
-      const result = await writeDocument({ documentId, documentType: report.template_type, scope: 'full' });
-      if (result.ok) {
+      if (!(await saver.flush())) throw new Error('Ton texte n’est pas encore enregistré. Vérifie ta connexion, puis réessaie.');
+      const result = await writeDocument({ documentId, documentType: report.template_type, scope, background: true });
+      if (result.ok && result.running) {
+        await checkWriting();
+      } else if (result.ok) {
         await loadReport();
         if (result.unlockedOnly) {
           AppAlert.alert('Document débloqué', 'L’IA peut maintenant rédiger chaque section avec toi, sans nouveau paiement.');
         } else {
           AppAlert.alert('Document rédigé', 'Relis chaque section et complète les passages entre crochets.');
         }
+      } else if (result.code === 'WRITING_RUNNING') {
+        await checkWriting();
       } else if (result.code === 'INSUFFICIENT_COINS' && onOpenWallet) {
         AppAlert.alert('Solde insuffisant', result.message, [
           { text: 'Annuler', style: 'cancel' },
@@ -299,40 +390,41 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
       { text: 'Payer', onPress: () => void writeRest() },
     ]);
 
-  const handleClose = () => {
-    flushPendingSave();
-    onClose();
+  const [closing, setClosing] = useState(false);
+  const handleClose = async () => {
+    if (closing) return;
+    setClosing(true);
+    const saved = await saver.flush();
+    setClosing(false);
+    if (saved) {
+      onClose();
+      return;
+    }
+    AppAlert.alert('Texte non enregistré', 'La connexion a échoué. Si tu quittes maintenant, tes dernières modifications sont perdues.', [
+      { text: 'Quitter quand même', style: 'destructive', onPress: onClose },
+      { text: 'Réessayer', onPress: () => void handleClose() },
+    ]);
   };
 
-  // When switching section
   const handleSelectSection = (sectionId: string) => {
     if (currentSectionId === sectionId) return;
-    flushPendingSave();
+    void saver.flush();
     setCurrentSectionId(sectionId);
-    const sec = sections.find(s => s.id === sectionId);
-    setCurrentHtml(sec?.content_html || '');
-    setEditorSeed(sec?.content_html || '');
+    setEditorSeed(sectionsRef.current.find((s) => s.id === sectionId)?.content_html || '');
     setEditorTab('document');
   };
 
-  // Debounced auto-save for current section text
-  const saveSectionContent = async (secId: string, htmlToSave: string) => {
-    setSaveState('saving');
-    try {
-      await authFetch(`/api/mobile/documents/${documentId}/sections/${secId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content_html: htmlToSave }),
-      });
-      setSections(prev => prev.map(s => s.id === secId ? { ...s, content_html: htmlToSave } : s));
-      const pending = dirtyRef.current;
-      if (pending && pending.sectionId === secId && pending.html === htmlToSave) dirtyRef.current = null;
-      setSaveState(dirtyRef.current ? 'saving' : 'saved');
-    } catch (e) {
-      console.warn('Auto-save error:', e);
-      setSaveState('error');
-    }
+  // New text of a section: in the app at once, on the server after a pause (or now, with
+  // the old text kept, when something else than typing replaced it).
+  const editSection = (sectionId: string, html: string, reason?: SaveReason) => {
+    putSections(sectionsRef.current.map((s) => (s.id === sectionId ? { ...s, content_html: html } : s)));
+    saver.edit(sectionId, html, { reason, now: Boolean(reason) });
   };
+
+  const currentSection = sections.find(s => s.id === currentSectionId);
+  const currentTitle = currentSection?.title ?? '';
+  const currentHtml = currentSection?.content_html ?? '';
+  const isSummarySection = /^(r[ée]sum[ée]|abstract)(?![a-zà-ÿ])/i.test(currentTitle.trim());
 
   // Message handler from WYSIWYG editor
   const handleEditorMessage = (event: any) => {
@@ -341,6 +433,25 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
       const data = typeof rawData === 'string' ? JSON.parse(rawData) : rawData;
       if (data.type === 'ready') {
         resolveEditorImages(editorSeed);
+        const spot = pendingFocus.current;
+        pendingFocus.current = null;
+        if (spot) editorSurfaceRef.current?.injectJavaScript(`focusTodo(${JSON.stringify(spot.raw)}, ${spot.occurrence}); true;`);
+        return;
+      }
+      if (data.type === 'todo') {
+        if (!currentSectionId) return;
+        setTodoFocus({ sectionId: currentSectionId, raw: String(data.raw), occurrence: Number(data.occurrence) || 0 });
+        setTodoVisible(true);
+        return;
+      }
+      if (data.type === 'edit-target') {
+        if (!data.html && !isSummarySection) AppAlert.alert('Section vide', 'Écris d’abord un texte : l’IA le corrige ou le reformule ensuite.');
+        else setEditTarget({ html: String(data.html || ''), whole: data.whole === true });
+        return;
+      }
+      if (data.type === 'edit-stale') {
+        nextReason.current = undefined;
+        AppAlert.alert('Texte modifié entre-temps', 'Le passage a changé pendant la demande : rien n’a été remplacé. Recommence sur le texte actuel.');
         return;
       }
       if (data.type === 'stats') {
@@ -368,17 +479,11 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
         return;
       }
       if (data.type === 'change') {
-        const updatedHtml = data.html || '';
-        setCurrentHtml(updatedHtml);
         setWordCount(data.wordCount || 0);
-
         if (!currentSectionId) return;
-        dirtyRef.current = { sectionId: currentSectionId, html: updatedHtml };
-        setSaveState('saving');
-        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-        saveTimeoutRef.current = setTimeout(() => {
-          saveSectionContent(currentSectionId, updatedHtml);
-        }, 1200);
+        const reason = nextReason.current;
+        nextReason.current = undefined;
+        editSection(currentSectionId, data.html || '', reason);
       }
     } catch (e) {
       // Ignored
@@ -391,20 +496,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
     const updatedCover = { ...(report.cover_data || {}), [field]: value };
     setReport(prev => prev ? { ...prev, cover_data: updatedCover } : prev);
 
-    setSaveState('saving');
-    if (coverTimeoutRef.current) clearTimeout(coverTimeoutRef.current);
-    coverTimeoutRef.current = setTimeout(async () => {
-      try {
-        await authFetch(`/api/mobile/documents/${documentId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ cover_data: updatedCover }),
-        });
-        setSaveState(dirtyRef.current ? 'saving' : 'saved');
-      } catch {
-        setSaveState('error');
-      }
-    }, 1200);
+    saver.edit(COVER, JSON.stringify(updatedCover));
   };
 
   // AI Prompt generation with WYSIWYG HTML insertion
@@ -412,6 +504,11 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
     const prompt = promptToSend.trim();
     if (!prompt) {
       AppAlert.alert('Prompt requis', 'Décrivez ce que vous souhaitez rédiger.');
+      return;
+    }
+
+    if (EDIT_REQUEST.test(prompt) && hasText(currentHtml)) {
+      editorSurfaceRef.current?.injectJavaScript('requestEdit(); true;');
       return;
     }
 
@@ -435,6 +532,8 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
         editorSurfaceRef.current?.injectJavaScript(`insertAiContent(${JSON.stringify(generatedHtml)}); true;`);
         setAiPrompt('');
         AppAlert.alert('✨ IA', 'Contenu rédigé et inséré dans votre document !');
+      } else {
+        AppAlert.alert('Erreur IA', 'L’IA n’a rien renvoyé. Ton texte n’a pas changé, réessaie.');
       }
     } catch (err: any) {
       if (err instanceof WritingLockedError) showLocked(err.message);
@@ -457,15 +556,63 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
       });
       if (!res.ok) throw new Error("Impossible d'ajouter la section.");
       const data = await res.json();
-      const newSec = data.section;
-      setSections(prev => [...prev, newSec]);
+      const newSec: DocumentSection = data.section;
+      // Right after the open section, not behind the table of contents.
+      const list = sectionsRef.current;
+      const at = list.findIndex((s) => s.id === currentSectionId);
+      const place = at < 0 ? list.length : at + 1;
+      putSections([...list, newSec]);
       setNewSectionTitle('');
       setShowAddSection(false);
       handleSelectSection(newSec.id);
+      if (place < list.length) await saveOrder([...list.slice(0, place), newSec, ...list.slice(place)]);
     } catch (err: any) {
       AppAlert.alert('Erreur', err.message);
     } finally {
       setAddingSection(false);
+    }
+  };
+
+  // The whole order in one request; the old one comes back when it fails.
+  const saveOrder = async (next: DocumentSection[]) => {
+    const before = sectionsRef.current;
+    putSections(next.map((s, index) => ({ ...s, sort_order: index })));
+    try {
+      const res = await authFetch(`/api/mobile/documents/${documentId}/sections`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orders: next.map((s, index) => ({ id: s.id, sort_order: index })) }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      const text = new Map(sectionsRef.current.map((s) => [s.id, s.content_html]));
+      putSections(before.map((s) => ({ ...s, content_html: text.get(s.id) ?? s.content_html })));
+      AppAlert.alert('Ordre non enregistré', 'La connexion a échoué : l’ancien ordre est remis.');
+    }
+  };
+  const moveSection = (sectionId: string, step: -1 | 1) => {
+    const next = [...sectionsRef.current];
+    const at = next.findIndex((s) => s.id === sectionId);
+    if (at < 0 || !next[at + step]) return;
+    [next[at], next[at + step]] = [next[at + step], next[at]];
+    void saveOrder(next);
+  };
+  const renameSection = async (sectionId: string, title: string) => {
+    const old = sectionsRef.current.find((s) => s.id === sectionId)?.title;
+    if (!old || old === title) return;
+    const put = (value: string) => putSections(sectionsRef.current.map((s) => (s.id === sectionId ? { ...s, title: value } : s)));
+    if (sectionId === currentSectionId) setEditorSeed(currentHtml);
+    put(title);
+    try {
+      const res = await authFetch(`/api/mobile/documents/${documentId}/sections/${sectionId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      put(old);
+      AppAlert.alert('Titre non enregistré', 'La connexion a échoué : l’ancien titre est remis.');
     }
   };
 
@@ -486,11 +633,13 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
           text: 'Supprimer', style: 'destructive',
           onPress: async () => {
             try {
-              await authFetch(`/api/mobile/documents/${documentId}/sections/${sectionId}`, {
+              const res = await authFetch(`/api/mobile/documents/${documentId}/sections/${sectionId}`, {
                 method: 'DELETE',
               });
-              const remaining = sections.filter(s => s.id !== sectionId);
-              setSections(remaining);
+              if (!res.ok) throw new Error();
+              saver.forget(sectionId);
+              const remaining = sectionsRef.current.filter(s => s.id !== sectionId);
+              putSections(remaining);
               if (currentSectionId === sectionId) {
                 handleSelectSection(remaining[0]?.id ?? '');
               }
@@ -596,8 +745,6 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
     }
   };
 
-  const currentSection = sections.find(s => s.id === currentSectionId);
-  const currentTitle = currentSection?.title ?? '';
   const style = useMemo(() => resolveStyle(report?.document_style), [report?.document_style]);
   const styleKey = useMemo(() => JSON.stringify(style), [style]);
   const editorHtml = useMemo(
@@ -629,11 +776,11 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
     if (!previewVisible || !report) return '';
     return buildPreviewHtml(
       { title: report.title, template_type: report.template_type, cover_data: report.cover_data || {} },
-      sections.map((s) => ({ title: s.title, html: s.id === currentSectionId ? currentHtml : s.content_html || '' })),
+      sections.map((s) => ({ title: s.title, html: s.content_html || '' })),
       style,
       coverLogoUrls,
     );
-  }, [previewVisible, report, sections, currentSectionId, currentHtml, style, coverLogoUrls]);
+  }, [previewVisible, report, sections, style, coverLogoUrls]);
 
   // Document style: applied at once (optimistic), saved in the background.
   const updateStyle = async (patch: DocumentStylePatch) => {
@@ -668,18 +815,14 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
       `insertFigure(${JSON.stringify(figure.fileId)}, ${JSON.stringify(figure.displayUrl)}, ${JSON.stringify(figure.caption)}, ${JSON.stringify(figure.width)}); true;`
     );
 
-  const replaceSectionContent = (html: string) => {
+  const replaceSectionContent = (html: string, reason: SaveReason = 'ai_replace') => {
     runInEditor(`setEditorContent(${JSON.stringify(html)}); true;`);
-    if (currentSectionId) saveSectionContent(currentSectionId, html);
+    if (currentSectionId) editSection(currentSectionId, html, reason);
   };
 
   const insertAtCursor = (html: string) => runInEditor(`insertAiContent(${JSON.stringify(html)}); true;`);
 
-  // Every section at its latest state (the one being edited included).
-  const liveSections = useMemo(
-    () => sections.map((s) => (s.id === currentSectionId ? { ...s, content_html: currentHtml } : s)),
-    [sections, currentSectionId, currentHtml],
-  );
+  const liveSections = sections;
   // What the defense coach needs, read from the cover and the sections as they stand now.
   const coachInput = useMemo(() => {
     const cover = report?.cover_data || {};
@@ -710,23 +853,34 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
   const todoTotal = todoGroups.reduce((n, g) => n + g.todos.length, 0);
   const todoCountBySection = useMemo(() => new Map(todoGroups.map((g) => [g.sectionId, g.todos.length])), [todoGroups]);
 
-  // Replaces one gap with the student's answer, in the editor or in another section.
-  const fillTodo = (sectionId: string, raw: string, value: string): boolean => {
-    const section = liveSections.find((s) => s.id === sectionId);
-    if (!section) return false;
-    const next = fillTodoMarker(section.content_html || '', raw, value);
-    if (next === (section.content_html || '')) return false;
-    if (sectionId === currentSectionId) {
-      setCurrentHtml(next);
-      editorSurfaceRef.current?.injectJavaScript(`setEditorContent(${JSON.stringify(next)}); true;`);
-    } else {
-      setSections((prev) => prev.map((s) => (s.id === sectionId ? { ...s, content_html: next } : s)));
-    }
-    saveSectionContent(sectionId, next);
+  const applyTodo = (sectionId: string, change: (html: string) => string): boolean => {
+    const html = sectionsRef.current.find((s) => s.id === sectionId)?.content_html || '';
+    const next = change(html);
+    if (next === html) return false;
+    if (sectionId === currentSectionId) runInEditor(`setEditorContent(${JSON.stringify(next)}); true;`);
+    editSection(sectionId, next);
     return true;
   };
+  // Replaces one gap with the student's answer, or every identical one in the document.
+  const fillTodo = (sectionId: string, todo: TodoItem, value: string, all: boolean): boolean => {
+    if (!all) return applyTodo(sectionId, (html) => fillTodoMarker(html, todo.raw, value, todo.occurrence));
+    return sectionsRef.current.map((s) => applyTodo(s.id, (html) => fillAllTodoMarkers(html, todo.raw, value))).some(Boolean);
+  };
+  const confirmTodo = (sectionId: string, todo: TodoItem) =>
+    applyTodo(sectionId, (html) => confirmTodoMarker(html, todo.raw, todo.occurrence));
+  const showTodo = (sectionId: string, todo?: TodoItem) => {
+    setTodoVisible(false);
+    const spot = todo ? { raw: todo.raw, occurrence: todo.occurrence } : null;
+    if (sectionId !== currentSectionId) {
+      pendingFocus.current = spot;
+      handleSelectSection(sectionId);
+    } else if (spot) {
+      // Once the panel is closed: a page under a modal cannot take the focus.
+      setTimeout(() => runInEditor(`focusTodo(${JSON.stringify(spot.raw)}, ${spot.occurrence}); true;`), 350);
+    }
+  };
   const isCoverSection = currentTitle.toLowerCase().includes('page de garde');
-  const isTocSection = currentTitle.toLowerCase().includes('sommaire');
+  const isTocSection = classifySection(currentTitle).kind === 'toc';
   const isListsSection = classifySection(currentTitle).kind === 'lists';
   // Table of contents and lists of figures/tables, as the export will build them.
   const outline = useMemo(
@@ -792,9 +946,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
               {report?.title || 'Document'}
             </Text>
             {saveState === 'error' ? (
-              <Pressable onPress={() => flushPendingSave()} hitSlop={8} accessibilityRole="button">
-                <Text style={[styles.saveStatus, styles.saveStatusError]}>⚠ Non enregistré · Réessayer</Text>
-              </Pressable>
+              <Text style={[styles.saveStatus, styles.saveStatusError]}>Non enregistré</Text>
             ) : (
               <Text style={styles.saveStatus}>{saveState === 'saving' ? 'Enregistrement…' : '✓ Enregistré'}</Text>
             )}
@@ -874,6 +1026,10 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
             );
           })}
 
+          <Pressable style={styles.addTabBtn} onPress={() => setManagerVisible(true)} accessibilityRole="button" accessibilityLabel="Plan du document">
+            <ListOrdered size={14} color={stitchColors.secondary} />
+            <Text style={styles.addTabBtnText}>Plan</Text>
+          </Pressable>
           <Pressable style={styles.addTabBtn} onPress={() => setShowAddSection(true)}>
             <Plus size={14} color={stitchColors.secondary} />
             <Text style={styles.addTabBtnText}>Section</Text>
@@ -881,11 +1037,34 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
         </ScrollView>
       </View>
 
-      {canWriteRest && editorTab === 'document' ? (
-        <View style={styles.restBar}>
+      {saveState === 'error' ? (
+        <View style={[styles.restBar, styles.errorBar]} accessibilityRole="alert">
+          <Text style={styles.restText}>Tes dernières modifications ne sont pas enregistrées. Elles restent dans l’app tant que tu ne la fermes pas.</Text>
+          <Pressable style={styles.restBtn} onPress={() => void saver.flush()} accessibilityRole="button" testID="btn-save-retry">
+            <Text style={styles.restBtnText}>Réessayer</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {running && writing ? (
+        <View style={styles.restBar} testID="writing-progress">
+          <ActivityIndicator size="small" color={stitchColors.primary} />
           <Text style={styles.restText}>
-            {writingRest ? 'Rédaction en cours, garde l’app ouverte quelques minutes.' : 'Il reste des sections à rédiger.'}
+            {writing.done} section{writing.done > 1 ? 's' : ''} sur {writing.total} rédigée{writing.done > 1 ? 's' : ''}. Tu peux quitter, la rédaction continue.
           </Text>
+        </View>
+      ) : writing && writing.owed.length > 0 ? (
+        <View style={styles.restBar} testID="writing-owed">
+          <Text style={styles.restText}>
+            {writing.state === 'interrupted' ? 'La rédaction s’est interrompue. ' : ''}À relancer, sans nouveau paiement : {writing.owed.map((s) => s.title).join(', ')}.
+          </Text>
+          <Pressable style={styles.restBtn} onPress={() => void writeRest(writing.scope)} disabled={writingRest} accessibilityRole="button" testID="btn-write-owed">
+            {writingRest ? <ActivityIndicator size="small" color={stitchColors.white} /> : <Text style={styles.restBtnText}>Relancer</Text>}
+          </Pressable>
+        </View>
+      ) : canWriteRest && editorTab === 'document' ? (
+        <View style={styles.restBar}>
+          <Text style={styles.restText}>Il reste des sections à rédiger.</Text>
           <Pressable
             style={styles.restBtn}
             onPress={confirmWriteRest}
@@ -970,7 +1149,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
               {todoCountBySection.get(currentSectionId || '') ? (
                 <Pressable
                   style={styles.todoChip}
-                  onPress={() => setTodoVisible(true)}
+                  onPress={() => { setTodoFocus(null); setTodoVisible(true); }}
                   accessibilityRole="button"
                   accessibilityLabel="Voir les informations à compléter"
                   hitSlop={8}
@@ -993,10 +1172,15 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
             </View>
 
             {/* Document actions: section, image from the phone, assistant */}
-            <View style={styles.docActions}>
-              <Pressable style={styles.docActionBtn} onPress={() => setShowAddSection(true)}>
-                <Plus size={14} color={stitchColors.primary} />
-                <Text style={styles.docActionText}>Section</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.docActionsScroll} contentContainerStyle={styles.docActions}>
+              <Pressable
+                style={styles.docActionBtn}
+                onPress={() => editorSurfaceRef.current?.injectJavaScript('requestEdit(); true;')}
+                accessibilityRole="button"
+                accessibilityLabel="Corriger ou reformuler avec l’IA"
+              >
+                <PenLine size={14} color={stitchColors.primary} />
+                <Text style={styles.docActionText}>Corriger</Text>
               </Pressable>
               <Pressable style={styles.docActionBtn} onPress={() => { setImageSuggestion(null); setImagesModalVisible(true); }}>
                 <ImageIcon size={14} color={stitchColors.primary} />
@@ -1004,7 +1188,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
               </Pressable>
               <Pressable
                 style={[styles.docActionBtn, todoTotal > 0 && styles.docActionWarn]}
-                onPress={() => setTodoVisible(true)}
+                onPress={() => { setTodoFocus(null); setTodoVisible(true); }}
                 accessibilityLabel="Informations à compléter"
               >
                 <ClipboardList size={14} color={todoTotal > 0 ? stitchColors.warningDeep : stitchColors.primary} />
@@ -1025,7 +1209,11 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
                   <Text style={styles.docActionText}>Soutenance</Text>
                 </Pressable>
               )}
-            </View>
+              <Pressable style={styles.docActionBtn} onPress={() => setHistoryVisible(true)} accessibilityRole="button">
+                <History size={14} color={stitchColors.primary} />
+                <Text style={styles.docActionText}>Versions précédentes</Text>
+              </Pressable>
+            </ScrollView>
 
             {/* Bottom Quick AI Action Bar */}
             <View style={styles.aiDock}>
@@ -1057,7 +1245,11 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
 
       {/* ── Sources tab ─────────────────────────────────────────────── */}
       <KeyboardSafeView style={[styles.workspace, editorTab !== 'sources' && styles.hidden]}>
-        <DocumentSourcesPanel documentId={documentId} onSelectionChange={setSelectedSources} />
+        <DocumentSourcesPanel
+          documentId={documentId}
+          onSelectionChange={setSelectedSources}
+          catalogueDocuments={catalogueDocuments}
+        />
       </KeyboardSafeView>
 
       {/* ── Assistant tab ───────────────────────────────────────────── */}
@@ -1074,6 +1266,8 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
           onInsert={insertAtCursor}
           onReplaceSection={isCoverSection || isTocSection ? undefined : replaceSectionContent}
           onOpenSources={() => setEditorTab('sources')}
+          onBeforeAsk={flushPendingSave}
+          onEditText={!isCoverSection && !isTocSection && !isListsSection && hasText(currentHtml) ? () => runInEditor('requestEdit(); true;') : undefined}
         />
       </KeyboardSafeView>
 
@@ -1140,7 +1334,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
             {todoTotal > 0 ? (
               <Pressable
                 style={styles.exportWarn}
-                onPress={() => { setExportVisible(false); setTodoVisible(true); }}
+                onPress={() => { setExportVisible(false); setTodoFocus(null); setTodoVisible(true); }}
                 accessibilityRole="button"
               >
                 <ClipboardList size={16} color={stitchColors.warningDeep} />
@@ -1241,12 +1435,51 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet }: Docu
       <DocumentTodoPanel
         visible={todoVisible}
         groups={todoGroups}
+        cover={report?.cover_data ?? {}}
+        focus={todoFocus}
         onClose={() => setTodoVisible(false)}
         onFill={fillTodo}
-        onOpenSection={(sectionId) => {
-          setTodoVisible(false);
-          handleSelectSection(sectionId);
+        onConfirm={confirmTodo}
+        onOpenSection={showTodo}
+      />
+
+      <AiEditSheet
+        target={editTarget}
+        documentId={documentId}
+        sectionId={currentSectionId ?? undefined}
+        sectionTitle={currentTitle}
+        summary={isSummarySection && editTarget?.whole === true}
+        onAccept={(html) => {
+          nextReason.current = 'ai_edit';
+          setEditTarget(null);
+          runInEditor(`applyEdit(${JSON.stringify(insertableHtml(html))}); true;`);
         }}
+        onClose={() => setEditTarget(null)}
+        onLocked={showLocked}
+      />
+
+      <SectionHistoryModal
+        visible={historyVisible}
+        documentId={documentId}
+        sectionId={currentSectionId ?? ''}
+        sectionTitle={currentTitle}
+        onRestore={(html) => {
+          setHistoryVisible(false);
+          replaceSectionContent(html, 'restore');
+        }}
+        onClose={() => setHistoryVisible(false)}
+      />
+
+      <SectionManagerModal
+        visible={managerVisible}
+        sections={sections}
+        currentId={currentSectionId}
+        onOpen={(id) => { setManagerVisible(false); handleSelectSection(id); }}
+        onRename={(id, title) => void renameSection(id, title)}
+        onMove={moveSection}
+        onDelete={handleDeleteSection}
+        onAdd={() => { setManagerVisible(false); setShowAddSection(true); }}
+        onClose={() => setManagerVisible(false)}
       />
       {isAcademic ? <IdentityWatermark /> : null}
     </SafeAreaView>
@@ -1760,6 +1993,7 @@ const styles = StyleSheet.create({
   },
 
   // Document actions row (above the quick AI dock)
+  docActionsScroll: { flexGrow: 0, backgroundColor: stitchColors.background },
   docActions: {
     flexDirection: 'row',
     gap: 8,
@@ -1833,6 +2067,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: stitchColors.siennaBg,
   },
+  errorBar: { backgroundColor: stitchColors.errorBg },
   restText: { flex: 1, fontSize: 13, color: stitchColors.inkSoft },
   restBtn: {
     minHeight: 40,

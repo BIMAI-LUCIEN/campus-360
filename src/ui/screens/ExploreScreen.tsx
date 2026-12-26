@@ -1,3 +1,4 @@
+import { REWARD_LABEL } from '../../features/pdf/contributionsApi';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
@@ -11,7 +12,7 @@ import {
   Pressable,
   ActivityIndicator,
 } from 'react-native';
-import { Search, Package } from 'lucide-react-native';
+import { Search, Package, Upload } from 'lucide-react-native';
 import {
   GlassInput,
   GlassPill,
@@ -20,6 +21,7 @@ import {
   ScreenMasthead,
   EmptyState,
   SearchFilterBar,
+  SiennaButton,
   TrustBadgeStrip,
 } from '../GlassComponents';
 import type { CampusDocument, CampusPdfPack } from '../../types';
@@ -47,6 +49,8 @@ interface ExploreScreenProps {
   purchasingPackId?: string | null;
   onRefresh: () => void;
   hideHeader?: boolean;
+  /** Opens the sharing window (reward: REWARD_LABEL). */
+  onSharePdfs?: () => void;
 }
 
 function ExploreScreenBase({
@@ -59,6 +63,7 @@ function ExploreScreenBase({
   onBuyPack,
   onRefresh,
   hideHeader = false,
+  onSharePdfs,
 }: ExploreScreenProps) {
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('Tous');
@@ -107,6 +112,10 @@ function ExploreScreenBase({
     [packs, query],
   );
 
+  const searching = query.trim() !== '' || activeFilter !== 'Tous';
+  // The empty result carries the button itself: never twice on screen.
+  const showShareButton = Boolean(onSharePdfs) && !(viewMode === 'grid' && filteredDocs.length === 0);
+
   const ownedSet = useMemo(() => new Set(purchasedDocumentIds), [purchasedDocumentIds]);
 
   const listHeader = useMemo(
@@ -132,6 +141,18 @@ function ExploreScreenBase({
             style={{ paddingHorizontal: 0, marginBottom: 0 }}
           />
         </View>
+
+        {showShareButton && onSharePdfs && (
+          <View style={styles.shareSection}>
+            <SiennaButton
+              label="Ajouter des PDF"
+              icon={<Upload size={16} color={stitchColors.paper} />}
+              onPress={onSharePdfs}
+              fluid
+            />
+            <Text style={styles.shareNote}>{REWARD_LABEL}</Text>
+          </View>
+        )}
 
         {/* Filter pills */}
         <ScrollView
@@ -172,7 +193,7 @@ function ExploreScreenBase({
         </View>
       </View>
     ),
-    [hideHeader, documents.length, query, activeFilter, filteredDocs.length, filteredPacks.length, viewMode],
+    [hideHeader, documents.length, query, activeFilter, filteredDocs.length, filteredPacks.length, viewMode, showShareButton, onSharePdfs],
   );
 
   const renderDocItem = useCallback(
@@ -247,8 +268,14 @@ function ExploreScreenBase({
         ListEmptyComponent={
           <EmptyState
             icon={<Search size={26} color={stitchColors.inkSubtle} strokeWidth={1.5} />}
-            title="Aucun résultat"
-            body="Essaie d'autres mots-clés ou change de filtre."
+            title={searching ? 'Aucun résultat' : 'Aucun PDF pour l’instant'}
+            body={
+              onSharePdfs
+                ? `${searching ? 'Essaie d’autres mots-clés ou change de filtre. ' : ''}Tu as ce cours ? Ajoute-le : ${REWARD_LABEL}.`
+                : 'Essaie d’autres mots-clés ou change de filtre.'
+            }
+            ctaLabel={onSharePdfs ? 'Ajouter des PDF' : undefined}
+            onCta={onSharePdfs}
           />
         }
         columnWrapperStyle={styles.gridRow}
@@ -320,6 +347,16 @@ const styles = StyleSheet.create({
   searchSection: {
     paddingHorizontal: stitchSpacing.containerMargin,
     paddingBottom: stitchSpacing.stackSm,
+  },
+  shareSection: {
+    paddingHorizontal: stitchSpacing.containerMargin,
+    paddingBottom: stitchSpacing.stackSm,
+    gap: 6,
+  },
+  shareNote: {
+    ...stitchTypography.labelSm,
+    color: stitchColors.inkMuted,
+    textAlign: 'center',
   },
   filterRow: {
     paddingHorizontal: stitchSpacing.containerMargin,

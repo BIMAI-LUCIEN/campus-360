@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ChevronRight, Image as ImageIcon, ListTree, Table2, Wand2 } from 'lucide-react-native';
 import { stitchColors, stitchRadius } from '../../theme/stitch';
-import type { NumberedDocument } from './documentNumbering';
+import { tocEntriesFor, type NumberedDocument } from './documentNumbering';
 
 // Live view of what the export generates: the table of contents from the
 // titles of every section, and the lists of figures and tables from the
@@ -20,14 +20,15 @@ export function DocumentOutlineView({ mode, sectionTitle, numbered, onOpenSectio
   // Each table of contents entry, with the section it belongs to.
   const entries = useMemo(() => {
     let owner = '';
+    const shown = new Set(tocEntriesFor(numbered, sectionTitle).map((e) => e.marker));
     return numbered.toc
       .map((entry) => {
         const section = numbered.sections.find((s) => s.sectionMarker === entry.marker);
         if (section) owner = section.id;
-        return { ...entry, sectionId: owner, isToc: section?.kind === 'toc' };
+        return { ...entry, sectionId: owner };
       })
-      .filter((e) => !e.isToc);
-  }, [numbered]);
+      .filter((e) => shown.has(e.marker));
+  }, [numbered, sectionTitle]);
 
   const t = sectionTitle.toLowerCase();
   const showFigures = /figure|illustration/.test(t) || !/tableau/.test(t);
