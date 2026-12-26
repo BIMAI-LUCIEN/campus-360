@@ -103,6 +103,42 @@ const recordCost = async (userId: string | undefined, feature: string, data: Com
   );
 };
 
+// Backup when the OpenRouter balance is empty (402): FreeModel, same request format,
+// Claude Haiku 5.5 only. Off without FREEMODEL_API_KEY.
+const FREEMODEL_URL = 'https://freemodel.in/v1/chat/completions';
+export const BACKUP_MODEL = 'claude-haiku-5.5';
+
+/** The same request for the backup: its model, and room for the thinking Claude does by itself. */
+export const backupBody = (body: string): string => {
+  const request = JSON.parse(body) as { max_tokens?: number; reasoning?: unknown };
+  return JSON.stringify({
+    ...request,
+    model: BACKUP_MODEL,
+    ...(request.reasoning
+      ? {}
+      : { reasoning: { effort: 'low' }, max_tokens: (request.max_tokens ?? 1_500) + THINKING_HEADROOM.low }),
+  });
+};
+
+/** The backup's answer, or null: the caller then sees OpenRouter's refusal as before. */
+const backupFetch = async (init: RequestInit & { headers: Record<string, string> }): Promise<Response | null> => {
+  const apiKey = process.env.FREEMODEL_API_KEY?.trim();
+  if (!apiKey || typeof init.body !== 'string') return null;
+  try {
+    const response = await fetch(FREEMODEL_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: backupBody(init.body),
+      signal: init.signal,
+    });
+    if (response.ok) return response;
+    console.error(`[llm] FreeModel backup refused, ${response.status}: ${(await response.text().catch(() => '')).slice(0, 200)}`);
+  } catch (error) {
+    console.error('[llm] FreeModel backup failed:', error instanceof Error ? error.message : String(error));
+  }
+  return null;
+};
+
 /**
  * The only door to OpenRouter: `fetch`, plus one row in app_ai_costs with the real price
  * of the answer. The feature is the title header. Recording never delays or fails the answer.
@@ -111,19 +147,27 @@ export const openRouterFetch = async (
   userId: string | undefined,
   init: RequestInit & { headers: Record<string, string> },
 ): Promise<Response> => {
-  const response = await fetch(OPENROUTER_URL, init);
+  let response = await fetch(OPENROUTER_URL, init);
+  let backup = false;
   // A refusal must show in the logs: callers silently try the next model, so an empty
   // OpenRouter balance (402) would serve paid documents with a cheaper model unnoticed.
   if (!response.ok && typeof response.clone === 'function') {
     const detail = (await response.clone().text().catch(() => '')).slice(0, 200);
     console.error(`[llm] ${init.headers['X-Title'] ?? 'Campus 360'} refused, ${response.status}${response.status === 402 ? ' (OpenRouter credit too low)' : ''}: ${detail}`);
   }
+  if (response.status === 402) {
+    const answer = await backupFetch(init);
+    if (answer) {
+      response = answer;
+      backup = true;
+    }
+  }
   if (response.ok && typeof response.clone === 'function') {
     const feature = init.headers['X-Title'] ?? init.headers['X-OpenRouter-Title'] ?? 'Campus 360';
     void response
       .clone()
       .json()
-      .then((data) => recordCost(userId, feature, data as Completion))
+      .then((data: Completion) => recordCost(userId, feature, backup ? { ...data, model: `freemodel/${BACKUP_MODEL}` } : data))
       .catch((error) => console.warn('[llm] cost not recorded:', error instanceof Error ? error.message : String(error)));
   }
   return response;
