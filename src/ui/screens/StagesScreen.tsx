@@ -39,6 +39,7 @@ import {
   ExternalLink,
   ChevronRight,
   ImagePlus,
+  Search,
 } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { StageJob } from '../../types';
@@ -65,6 +66,8 @@ import {
   stitchShadows,
 } from '../../theme/stitch';
 import { companyEmail, companyWhatsapp, CONTACT_UNAVAILABLE } from '../../features/stages/contactTargets';
+import { OfferHead, OfferRow } from '../../web/WebOffer';
+import { SIDEBAR_WIDTH } from '../../web/WebDesktopShell';
 import { formatAddedAgo } from '../../features/stages/addedAt';
 import {
   APPLY_LINK_LABEL,
@@ -476,14 +479,19 @@ function StagesScreenBase({
 }: StagesScreenProps) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const isWide = width >= 760;
+  const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
+  const isWide = !isDesktopWeb && width >= 760;
   const isCompact = width < 380;
-  const cardWidth = isWide
-    ? Math.floor((Math.min(width, 1040) - 48) / 2)
-    : Math.max(240, Math.min(width, 1040) - 32);
-  const heroHeight = Math.min(320, Math.max(220, Math.round(height * 0.30)));
-  const detailHeroWidth = Math.min(width, 680);
-  const detailMaxFlyerHeight = Math.round(Math.max(height * 0.85, 680));
+  const cardWidth = isDesktopWeb
+    ? 380
+    : isWide
+      ? Math.floor((Math.min(width, 1040) - 48) / 2)
+      : Math.max(240, Math.min(width, 1040) - 32);
+  const heroHeight = isDesktopWeb ? 240 : Math.min(320, Math.max(220, Math.round(height * 0.30)));
+  const detailHeroWidth = isDesktopWeb
+    ? Math.min(Math.max(320, width - SIDEBAR_WIDTH - 420 - 96), 460)
+    : Math.min(width, 680);
+  const detailMaxFlyerHeight = isDesktopWeb ? 480 : Math.round(Math.max(height * 0.85, 680));
 
   // Offers already loaded in this session are shown at once; the network only refreshes them.
   const [jobs, setJobs] = useState<StageJob[]>(
@@ -592,14 +600,33 @@ function StagesScreenBase({
     return () => { active = false; };
   }, [profileSig, jobs.length]);
 
+  const mergedJobs = useMemo(
+    () => mergeAiMatchIntoJobs(jobs, aiRankMatches),
+    [jobs, aiRankMatches],
+  );
+
+  const displayedJobs = useMemo(() => {
+    if (showTopThreeOnly) {
+      return [...mergedJobs].sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0)).slice(0, 3);
+    }
+    return mergedJobs;
+  }, [mergedJobs, showTopThreeOnly]);
+
+  // On desktop web, keep the first matching offer open in the right pane automatically.
+  const activeDetailJob = isDesktopWeb
+    ? (selectedDetailJob && displayedJobs.some((j) => j.id === selectedDetailJob.id)
+        ? selectedDetailJob
+        : selectedDetailJob ?? displayedJobs[0] ?? null)
+    : selectedDetailJob;
+
   useEffect(() => {
     let active = true;
-    if (!selectedDetailJob) {
+    if (!activeDetailJob) {
       setDetailAiMatch(null);
       setDetailAiLoading(false);
       return;
     }
-    const cached = peekAiDetailMatch(selectedDetailJob.id, matchProfile);
+    const cached = peekAiDetailMatch(activeDetailJob.id, matchProfile);
     if (cached) {
       setDetailAiMatch(cached);
       setDetailAiLoading(false);
@@ -607,13 +634,13 @@ function StagesScreenBase({
     }
     setDetailAiMatch(null);
     setDetailAiLoading(true);
-    void fetchAiDetailMatch(selectedDetailJob.id, matchProfile).then((next) => {
+    void fetchAiDetailMatch(activeDetailJob.id, matchProfile).then((next) => {
       if (!active) return;
       if (next) setDetailAiMatch(next);
       setDetailAiLoading(false);
     });
     return () => { active = false; };
-  }, [selectedDetailJob?.id, profileSig]);
+  }, [activeDetailJob?.id, profileSig]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -643,7 +670,7 @@ function StagesScreenBase({
   };
 
   const handleOpenDirections = (address?: string) => {
-    const loc = address || selectedDetailJob?.location || selectedDetailJob?.company?.address || 'Douala, Cameroun';
+    const loc = address || activeDetailJob?.location || activeDetailJob?.company?.address || 'Douala, Cameroun';
     const query = encodeURIComponent(loc);
     const url = Platform.select({
       ios: `maps:0,0?q=${query}`,
@@ -656,13 +683,13 @@ function StagesScreenBase({
   };
 
   const handleRecruiterWhatsapp = () => {
-    if (!selectedDetailJob) return;
-    const phone = companyWhatsapp(selectedDetailJob.company);
+    if (!activeDetailJob) return;
+    const phone = companyWhatsapp(activeDetailJob.company);
     if (!phone) return;
     const clean = cleanPhoneNumber(phone);
     const candidateName = studentProfile?.fullName ? `${studentProfile.fullName}, ` : '';
     const textMsg = encodeURIComponent(
-      `Bonjour, je suis ${candidateName}candidat sur Campus 360 pour l'offre "${selectedDetailJob.title}" au sein de ${selectedDetailJob.company?.name || 'votre structure'}.`
+      `Bonjour, je suis ${candidateName}candidat sur Campus 360 pour l'offre "${activeDetailJob.title}" au sein de ${activeDetailJob.company?.name || 'votre structure'}.`
     );
     const url = `https://wa.me/${clean}?text=${textMsg}`;
     Linking.openURL(url).catch(() => {
@@ -671,12 +698,12 @@ function StagesScreenBase({
   };
 
   const handleRecruiterEmail = () => {
-    if (!selectedDetailJob) return;
-    const email = companyEmail(selectedDetailJob.company);
+    if (!activeDetailJob) return;
+    const email = companyEmail(activeDetailJob.company);
     if (!email) return;
-    const subject = encodeURIComponent(`Candidature Stage : ${selectedDetailJob.title}`);
+    const subject = encodeURIComponent(`Candidature Stage : ${activeDetailJob.title}`);
     const body = encodeURIComponent(
-      `Bonjour,\n\nJe souhaite postuler au poste de ${selectedDetailJob.title} publié sur Campus 360.\n\nCordialement,\n${studentProfile.fullName}`
+      `Bonjour,\n\nJe souhaite postuler au poste de ${activeDetailJob.title} publié sur Campus 360.\n\nCordialement,\n${studentProfile.fullName}`
     );
     const url = `mailto:${email}?subject=${subject}&body=${body}`;
     Linking.openURL(url).catch(() => {
@@ -685,10 +712,14 @@ function StagesScreenBase({
   };
 
   const handleApplyFromDetail = () => {
-    const job = selectedDetailJob;
+    const job = activeDetailJob;
     if (!job) return;
     if (isLinkApply(job) && isOfferExpired(job)) {
       openOnSite(job);
+      return;
+    }
+    if (isDesktopWeb) {
+      setApplyingJob(job);
       return;
     }
     if (Platform.OS === 'ios') {
@@ -720,25 +751,13 @@ function StagesScreenBase({
     onFocusHandled?.();
   }, [focusJobId, jobs]);
 
-  const mergedJobs = useMemo(
-    () => mergeAiMatchIntoJobs(jobs, aiRankMatches),
-    [jobs, aiRankMatches],
-  );
-
-  const displayedJobs = useMemo(() => {
-    if (showTopThreeOnly) {
-      return [...mergedJobs].sort((a, b) => (b.matchScore || 0) - (a.matchScore || 0)).slice(0, 3);
-    }
-    return mergedJobs;
-  }, [mergedJobs, showTopThreeOnly]);
-
   // One clock reading per list refresh, shared by every card's "added X ago" label.
   const listNow = useMemo(() => new Date(), [displayedJobs]);
 
   const detailMatch = useMemo(() => {
-    if (!selectedDetailJob) return null;
-    const base = analyzeJobMatch(selectedDetailJob, matchProfile);
-    const ai = detailAiMatch ?? aiRankMatches[selectedDetailJob.id];
+    if (!activeDetailJob) return null;
+    const base = analyzeJobMatch(activeDetailJob, matchProfile);
+    const ai = detailAiMatch ?? aiRankMatches[activeDetailJob.id];
     if (!ai) return base;
     return {
       ...base,
@@ -751,7 +770,7 @@ function StagesScreenBase({
       missingSkills: ai.missingSkills,
       source: ai.source,
     };
-  }, [selectedDetailJob, matchProfile, detailAiMatch, aiRankMatches]);
+  }, [activeDetailJob, matchProfile, detailAiMatch, aiRankMatches]);
 
   const handleSelectJob = useCallback((job: StageJob) => {
     setSelectedDetailJob(job);
@@ -851,7 +870,9 @@ function StagesScreenBase({
   }, [loading, loadError, searchQuery, activeSector, activeKind, showTopThreeOnly]);
 
   const renderJobItem = useCallback(
-    ({ item, index }: { item: StageJob; index: number }) => (
+    ({ item, index }: { item: StageJob; index: number }) => isDesktopWeb ? (
+      <OfferRow job={item} now={listNow} selected={activeDetailJob?.id === item.id} onSelect={handleSelectJob} />
+    ) : (
       <StageJobCard
         job={item}
         index={index}
@@ -863,33 +884,768 @@ function StagesScreenBase({
         onOpenOnSite={openOnSite}
       />
     ),
-    [listNow, isWide, cardWidth, handleSelectJob, handleApplyJob, openOnSite],
+    [listNow, isWide, cardWidth, isDesktopWeb, activeDetailJob?.id, handleSelectJob, handleApplyJob, openOnSite],
   );
+
+  // Shared detail body: rendered inline in the right split pane on desktop web, or inside a Modal on mobile.
+  const renderDetailBody = (selectedDetailJob: StageJob, inline: boolean) => {
+    const detailHasFlyer = hasCustomFlyer(selectedDetailJob);
+    const detailBannerUri = getRotatingJobBanner(selectedDetailJob);
+    const detailFallbackUri = getSectorFallbackBanner(selectedDetailJob);
+    return (
+      <View style={[styles.detailModalContainer, inline && styles.desktopDetailContainer]}>
+        <ScrollView
+          style={styles.detailScroll}
+          contentContainerStyle={[
+            styles.detailScrollContent,
+            inline && styles.desktopDetailScrollContent,
+            isLinkApply(selectedDetailJob) && !isOfferExpired(selectedDetailJob) && { paddingBottom: 170 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Feature 1: Full adaptive flyer when DB flyerUrl exists; cover hero otherwise */}
+          {inline ? null : detailHasFlyer ? (
+            <View>
+              <View
+                style={[
+                  styles.detailTopBarClean,
+                  { paddingTop: Math.max(Platform.OS === 'ios' ? 48 : 36, insets.top + 8) },
+                ]}
+              >
+                <Pressable
+                  testID="btn-detail-back"
+                  style={styles.detailCircleBtn}
+                  onPress={() => setSelectedDetailJob(null)}
+                >
+                  <ChevronLeft size={22} color={stitchColors.ink} />
+                </Pressable>
+
+                <Text style={styles.detailTopBarTitle} numberOfLines={1}>
+                  Affiche de l'offre
+                </Text>
+
+                <View style={styles.detailHeaderActions}>
+                  <Pressable
+                    testID="btn-detail-share"
+                    style={styles.detailCircleBtn}
+                    onPress={() => handleShareJob(selectedDetailJob)}
+                  >
+                    <Share2 size={19} color={stitchColors.ink} />
+                  </Pressable>
+
+                  <Pressable
+                    testID="btn-detail-favorite"
+                    accessibilityRole="button"
+                    accessibilityLabel={favorites[selectedDetailJob.id] ? "Retirer des favoris" : "Ajouter aux favoris"}
+                    accessibilityState={{ selected: !!favorites[selectedDetailJob.id] }}
+                    style={styles.detailCircleBtn}
+                    onPress={() => toggleFavorite(selectedDetailJob.id)}
+                  >
+                    <Heart
+                      size={19}
+                      color={favorites[selectedDetailJob.id] ? stitchColors.error : stitchColors.ink}
+                      fill={favorites[selectedDetailJob.id] ? stitchColors.error : 'transparent'}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={styles.detailFlyerStage}>
+                <AdaptiveOfferImage
+                  testID="detail-offer-flyer"
+                  uri={detailBannerUri}
+                  fallbackUri={detailFallbackUri}
+                  width={detailHeroWidth}
+                  defaultAspectRatio={0.85}
+                  minAspectRatio={0.45}
+                  maxAspectRatio={2.5}
+                  maxHeight={detailMaxFlyerHeight}
+                  fallbackHeight={heroHeight}
+                  style={styles.detailFlyerFrame}
+                  showZoomHint
+                  accessibilityLabel={`Affiche de l'offre ${selectedDetailJob.title}`}
+                  onPress={() => setSelectedPreviewPhoto(detailBannerUri)}
+                />
+              </View>
+            </View>
+          ) : (
+            <View style={[styles.detailHeroContainer, { height: heroHeight }]}>
+              <Image
+                source={{ uri: detailBannerUri }}
+                style={styles.detailHeroImage}
+                resizeMode="cover"
+              />
+              <LinearGradient
+                colors={['rgba(15, 23, 42, 0.50)', 'rgba(15, 23, 42, 0.05)', 'rgba(15, 23, 42, 0.40)']}
+                style={styles.detailHeroOverlay}
+              />
+
+              {/* Floating Circular Action Buttons: Back, Share, Favorite */}
+              <View
+                style={[
+                  styles.detailFloatingHeader,
+                  { top: Math.max(Platform.OS === 'ios' ? 48 : 36, insets.top + 8) },
+                ]}
+              >
+                <Pressable
+                  testID="btn-detail-back"
+                  style={styles.detailCircleBtn}
+                  onPress={() => setSelectedDetailJob(null)}
+                >
+                  <ChevronLeft size={22} color={stitchColors.ink} />
+                </Pressable>
+
+                <View style={styles.detailHeaderActions}>
+                  <Pressable
+                    testID="btn-detail-share"
+                    style={styles.detailCircleBtn}
+                    onPress={() => handleShareJob(selectedDetailJob)}
+                  >
+                    <Share2 size={19} color={stitchColors.ink} />
+                  </Pressable>
+
+                  <Pressable
+                    testID="btn-detail-favorite"
+                    accessibilityRole="button"
+                    accessibilityLabel={favorites[selectedDetailJob.id] ? "Retirer des favoris" : "Ajouter aux favoris"}
+                    accessibilityState={{ selected: !!favorites[selectedDetailJob.id] }}
+                    style={styles.detailCircleBtn}
+                    onPress={() => toggleFavorite(selectedDetailJob.id)}
+                  >
+                    <Heart
+                      size={19}
+                      color={favorites[selectedDetailJob.id] ? stitchColors.error : stitchColors.ink}
+                      fill={favorites[selectedDetailJob.id] ? stitchColors.error : 'transparent'}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          )}
+
+          {/* Detail Content Container */}
+          <View style={[styles.detailContent, inline && styles.desktopDetailContent]}>
+            {inline ? (
+              <>
+                <OfferHead
+                  job={selectedDetailJob}
+                  score={detailMatch?.score ?? selectedDetailJob.matchScore ?? 0}
+                  favorite={!!favorites[selectedDetailJob.id]}
+                  onApply={handleApplyFromDetail}
+                  onOpenSite={() => openOnSite(selectedDetailJob)}
+                  onShare={() => handleShareJob(selectedDetailJob)}
+                  onFavorite={() => toggleFavorite(selectedDetailJob.id)}
+                  onDirections={() => handleOpenDirections(selectedDetailJob.location || selectedDetailJob.company?.address)}
+                />
+                {detailHasFlyer && (
+                  <View style={styles.desktopFlyer}>
+                    <AdaptiveOfferImage
+                      testID="detail-offer-flyer"
+                      uri={detailBannerUri}
+                      fallbackUri={detailFallbackUri}
+                      width={detailHeroWidth}
+                      defaultAspectRatio={0.85}
+                      minAspectRatio={0.45}
+                      maxAspectRatio={2.5}
+                      maxHeight={detailMaxFlyerHeight}
+                      fallbackHeight={heroHeight}
+                      showZoomHint
+                      accessibilityLabel={`Affiche de l'offre ${selectedDetailJob.title}`}
+                      onPress={() => setSelectedPreviewPhoto(detailBannerUri)}
+                    />
+                  </View>
+                )}
+              </>
+            ) : (
+              <>
+            {/* Feature 3: Domain Pill Badge & AI Match Rating Badge */}
+            <View style={styles.detailBadgesRow}>
+              <View style={styles.domainPill}>
+                <Briefcase size={12} color={stitchColors.sienna} style={{ marginRight: 4 }} />
+                <Text style={styles.domainPillText}>
+                  {selectedDetailJob.contractType || 'Stage Pré-embauche'} • {selectedDetailJob.company?.industry || 'Informatique'}
+                </Text>
+              </View>
+
+              <View style={styles.aiMatchPill}>
+                <Star size={12} color={stitchColors.emeraldTone} fill={stitchColors.emeraldTone} style={{ marginRight: 4 }} />
+                <Text style={styles.aiMatchPillText}>
+                  {detailMatch?.source === 'ai' || detailMatch?.source === 'cache' ? 'IA · ' : ''}
+                  {detailMatch?.score ?? selectedDetailJob.matchScore ?? 0}% Match
+                </Text>
+              </View>
+            </View>
+
+            {/* Feature 4: Prominent Job Title & Company Location with Direction Action */}
+            <Text style={styles.detailJobTitle}>{selectedDetailJob.title}</Text>
+
+            <View style={styles.companyDirectionRow}>
+              <View style={styles.companyInfoLeft}>
+                <View style={styles.companyAvatarBox}>
+                  {selectedDetailJob.company?.logoUrl ? (
+                    <Image
+                      source={{ uri: selectedDetailJob.company.logoUrl }}
+                      style={styles.companyLogoImg}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Text style={styles.companyInitialsText}>
+                      {selectedDetailJob.company?.name ? selectedDetailJob.company.name.slice(0, 2).toUpperCase() : 'CP'}
+                    </Text>
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                    <Text style={styles.detailCompanyName} numberOfLines={1}>
+                      {selectedDetailJob.company?.name || 'Entreprise Partenaire'}
+                    </Text>
+                    <CheckCircle2 size={14} color={stitchColors.emeraldTone} />
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                    <MapPin size={12} color={stitchColors.inkMuted} />
+                    <Text style={styles.detailCompanyLocation} numberOfLines={1}>
+                      {selectedDetailJob.location || selectedDetailJob.company?.address || 'Lieu à préciser'}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              <Pressable
+                testID="btn-detail-directions"
+                style={styles.directionBtn}
+                onPress={() => handleOpenDirections(selectedDetailJob.location || selectedDetailJob.company?.address)}
+              >
+                <Compass size={14} color={stitchColors.sienna} />
+                <Text style={styles.directionBtnText}>Itinéraire ↗</Text>
+              </Pressable>
+            </View>
+
+              </>
+            )}
+
+            {/* Feature 5: Segmented Tabs with Purple Underline Indicators */}
+            <View style={[styles.segmentedTabsContainer, inline && styles.desktopTabs]}>
+              <Pressable
+                testID="tab-about"
+                style={[styles.segmentedTab, inline && styles.desktopTab]}
+                onPress={() => setActiveDetailTab('about')}
+              >
+                <Text
+                  style={[
+                    styles.segmentedTabText,
+                    activeDetailTab === 'about' && styles.segmentedTabTextActive,
+                  ]}
+                >
+                  À propos
+                </Text>
+                {activeDetailTab === 'about' && <View style={[styles.activeTabUnderline, inline && styles.desktopTabUnderline]} />}
+              </Pressable>
+
+              <Pressable
+                testID="tab-company"
+                style={[styles.segmentedTab, inline && styles.desktopTab]}
+                onPress={() => setActiveDetailTab('company')}
+              >
+                <Text
+                  style={[
+                    styles.segmentedTabText,
+                    activeDetailTab === 'company' && styles.segmentedTabTextActive,
+                  ]}
+                >
+                  Entreprise
+                </Text>
+                {activeDetailTab === 'company' && <View style={[styles.activeTabUnderline, inline && styles.desktopTabUnderline]} />}
+              </Pressable>
+
+              <Pressable
+                testID="tab-aiAdvice"
+                style={[styles.segmentedTab, inline && styles.desktopTab]}
+                onPress={() => setActiveDetailTab('aiAdvice')}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Sparkles
+                    size={13}
+                    color={activeDetailTab === 'aiAdvice' ? stitchColors.sienna : stitchColors.inkMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.segmentedTabText,
+                      activeDetailTab === 'aiAdvice' && styles.segmentedTabTextActive,
+                    ]}
+                  >
+                    Conseils IA
+                  </Text>
+                </View>
+                {activeDetailTab === 'aiAdvice' && <View style={[styles.activeTabUnderline, inline && styles.desktopTabUnderline]} />}
+              </Pressable>
+            </View>
+
+            {/* Feature 6: Quick Metadata Pill Row */}
+            {!inline && (
+            <View style={styles.metadataGridRow}>
+              <View style={styles.metadataCard}>
+                <Clock size={16} color={stitchColors.sienna} />
+                <Text style={styles.metadataCardLabel}>Durée</Text>
+                <Text style={styles.metadataCardValue} numberOfLines={1}>
+                  🏃 {selectedDetailJob.duration || 'À préciser'}
+                </Text>
+              </View>
+              <View style={styles.metadataCard}>
+                <MapPin size={16} color={stitchColors.sienna} />
+                <Text style={styles.metadataCardLabel}>Lieu</Text>
+                <Text style={styles.metadataCardValue} numberOfLines={1}>
+                  📍 {selectedDetailJob.location || 'À préciser'}
+                </Text>
+              </View>
+            </View>
+
+            )}
+
+            {/* Dynamic Tab Contents */}
+            {/* ── Tab 1: À propos ── */}
+            {activeDetailTab === 'about' && (
+              <View style={styles.tabContentBlock}>
+                <View style={styles.detailSection}>
+                  <Text style={styles.detailSectionTitle}>Description du poste</Text>
+                  <Text
+                    style={styles.detailDescriptionText}
+                    numberOfLines={isDescExpanded || inline ? undefined : 4}
+                  >
+                    {selectedDetailJob.description || "Aucune description détaillée n'a été fournie pour cette offre de stage."}
+                  </Text>
+                  {!inline && (selectedDetailJob.description?.length || 0) > 180 && (
+                    <Pressable
+                      testID="btn-toggle-description"
+                      style={styles.expandToggleBtn}
+                      onPress={() => setIsDescExpanded(!isDescExpanded)}
+                    >
+                      <Text style={styles.expandToggleText}>
+                        {isDescExpanded ? 'Voir moins' : 'Voir plus'}
+                      </Text>
+                      {isDescExpanded ? (
+                        <ChevronUp size={15} color={stitchColors.sienna} />
+                      ) : (
+                        <ChevronDown size={15} color={stitchColors.sienna} />
+                      )}
+                    </Pressable>
+                  )}
+                </View>
+
+                <View style={styles.detailSection}>
+                  <Text style={styles.detailSectionTitle}>Compétences &amp; Technologies requises</Text>
+                  <View style={styles.skillsTagWrap}>
+                    {selectedDetailJob.requirements.map((req, rIdx) => {
+                      const isUserSkill =
+                        isSkillCoveredByStudent(studentProfile.skills ?? [], req) ||
+                        Boolean(detailMatch?.matchedSkills?.some((ms) => isSkillCoveredByStudent([ms], req)));
+                      return (
+                        <View
+                          key={rIdx}
+                          style={[
+                            styles.detailSkillChip,
+                            isUserSkill && styles.detailSkillChipMatched,
+                          ]}
+                        >
+                          {isUserSkill && (
+                            <CheckCircle2
+                              size={11}
+                              color={stitchColors.sienna}
+                              style={{ marginRight: 4 }}
+                            />
+                          )}
+                          <Text
+                            style={[
+                              styles.detailSkillChipText,
+                              isUserSkill && styles.detailSkillChipTextMatched,
+                            ]}
+                          >
+                            {req}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* ── Tab 2: Entreprise ── */}
+            {activeDetailTab === 'company' && (
+              <View style={styles.tabContentBlock}>
+                <View style={styles.detailSection}>
+                  <Text style={styles.detailSectionTitle}>À propos de l'entreprise</Text>
+                  <Text style={styles.detailDescriptionText}>
+                    {selectedDetailJob.company?.name || "L'entreprise"} publie cette offre sur Campus 360.
+                    {selectedDetailJob.company?.industry ? ` Secteur : ${selectedDetailJob.company.industry}.` : ''}
+                  </Text>
+                </View>
+
+                <View style={styles.companyKybCard}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <View style={styles.kybIconCircle}>
+                      <ShieldCheck size={20} color={stitchColors.emeraldTone} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.kybTitle}>Audit &amp; Fiabilité KYB</Text>
+                      <Text style={styles.kybSubtitle}>
+                        {typeof selectedDetailJob.company?.kybScore === 'number'
+                          ? `Score de conformité : ${selectedDetailJob.company.kybScore} %`
+                          : 'Vérification de l’entreprise non encore faite'}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={styles.detailSection}>
+                  <Text style={styles.detailSectionTitle}>Siège &amp; Coordonnées</Text>
+                  <View style={styles.companyAddressRow}>
+                    <MapPin size={15} color={stitchColors.inkMuted} />
+                    <Text style={styles.companyAddressText}>
+                      {selectedDetailJob.company?.address || selectedDetailJob.location || 'Adresse non communiquée'}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* ── Tab 3: Conseils IA ── */}
+            {activeDetailTab === 'aiAdvice' && (
+              <View style={styles.tabContentBlock}>
+                <View style={styles.aiAdviceBanner}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Sparkles size={16} color={stitchColors.emeraldTone} />
+                      <Text style={styles.aiAdviceBannerTitle}>
+                        {detailMatch?.source === 'ai' || detailMatch?.source === 'cache'
+                          ? "Analyse d'Affinité IA"
+                          : "Analyse de Compatibilité"}
+                      </Text>
+                    </View>
+                    <Text style={styles.aiAdviceScoreBadge}>
+                      {detailAiLoading ? 'Analyse IA… · ' : ''}
+                      {detailMatch?.score ?? 0}% de compatibilité
+                    </Text>
+                  </View>
+                  <Text style={styles.aiAdviceHeadline}>
+                    {detailMatch?.headline || 'Analyse selon ton profil et tes compétences'}
+                  </Text>
+                </View>
+
+                {detailMatch?.matchedSkills && detailMatch.matchedSkills.length > 0 && (
+                  <View style={styles.detailSection}>
+                    <Text style={styles.detailSectionTitle}>Compétences alignées</Text>
+                    <View style={styles.skillsTagWrap}>
+                      {detailMatch.matchedSkills.map((skill, idx) => (
+                        <View key={`m-${idx}`} style={[styles.detailSkillChip, styles.detailSkillChipMatched]}>
+                          <CheckCircle2 size={11} color={stitchColors.sienna} style={{ marginRight: 4 }} />
+                          <Text style={[styles.detailSkillChipText, styles.detailSkillChipTextMatched]}>{skill}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {detailMatch?.missingSkills && detailMatch.missingSkills.length > 0 && (
+                  <View style={styles.detailSection}>
+                    <Text style={styles.detailSectionTitle}>Compétences à renforcer pour cette offre</Text>
+                    <View style={styles.skillsTagWrap}>
+                      {detailMatch.missingSkills.map((skill, idx) => (
+                        <View key={`miss-${idx}`} style={styles.detailSkillChip}>
+                          <Text style={styles.detailSkillChipText}>{skill}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {detailMatch && detailMatch.matchedPoints.length > 0 && (
+                  <View style={styles.detailSection}>
+                    <Text style={styles.detailSectionTitle}>Points clés de correspondance</Text>
+                    <View style={{ gap: 8 }}>
+                      {detailMatch.matchedPoints.map((pt, idx) => (
+                        <View key={idx} style={styles.aiPointRow}>
+                          <CheckCircle2 size={15} color={stitchColors.emeraldTone} style={{ marginTop: 2 }} />
+                          <Text style={styles.aiPointText}>{pt}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
+                {detailMatch?.strategicAdvice && (
+                  <View style={styles.strategicAdviceBox}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                      <Sparkles size={14} color={stitchColors.sienna} />
+                      <Text style={styles.strategicAdviceTitle}>Conseil Stratégique Entretien</Text>
+                    </View>
+                    <Text style={styles.strategicAdviceText}>
+                      {detailMatch.strategicAdvice}
+                    </Text>
+                  </View>
+                )}
+
+                {!isLinkApply(selectedDetailJob) && (
+                  <View style={styles.officialCvTipBox}>
+                    <Text style={styles.officialCvTipTitle}>📄 Candidature Optimisée Campus 360</Text>
+                    <Text style={styles.officialCvTipDesc}>
+                      Postuler via le bouton « Postuler en 1 Clic » transmettra automatiquement votre CV officiel RH 2 colonnes avec lettre de motivation ciblée directement au recruteur.
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* Feature 8: Recruiter / Company Info Card */}
+            <View style={styles.recruiterCard}>
+              <View style={styles.recruiterHeaderRow}>
+                <View style={styles.recruiterAvatarCircle}>
+                  <Building2 size={20} color={stitchColors.sienna} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={styles.recruiterTitle}>{selectedDetailJob.company?.name || 'Recruteur'}</Text>
+                  </View>
+                  {!isLinkApply(selectedDetailJob) &&
+                  !companyWhatsapp(selectedDetailJob.company) &&
+                  !companyEmail(selectedDetailJob.company) ? (
+                    <Text style={styles.recruiterSubtitle}>{CONTACT_UNAVAILABLE}</Text>
+                  ) : null}
+                </View>
+              </View>
+
+              {isLinkApply(selectedDetailJob) ? (
+                <>
+                  <Text style={styles.recruiterSubtitle}>{APPLY_LINK_NOTICE}</Text>
+                  <Pressable
+                    testID="btn-track-on-site"
+                    style={styles.trackOnSiteBtn}
+                    onPress={() => void trackOnSite(selectedDetailJob)}
+                  >
+                    <CheckCircle2 size={15} color={stitchColors.primary} />
+                    <Text style={styles.trackOnSiteText}>{APPLY_LINK_TRACK_LABEL}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <View style={styles.recruiterActionsRow}>
+                  <Pressable
+                    testID="btn-contact-whatsapp"
+                    style={[styles.recruiterWhatsAppBtn, !companyWhatsapp(selectedDetailJob.company) && { opacity: 0.4 }]}
+                    onPress={handleRecruiterWhatsapp}
+                    disabled={!companyWhatsapp(selectedDetailJob.company)}
+                  >
+                    <MessageCircle size={16} color={stitchColors.emeraldDeep} />
+                    <Text style={styles.recruiterWhatsAppText}>
+                      {companyWhatsapp(selectedDetailJob.company) ? 'WhatsApp RH' : 'WhatsApp indisponible'}
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    testID="btn-contact-email"
+                    style={[styles.recruiterEmailBtn, !companyEmail(selectedDetailJob.company) && { opacity: 0.4 }]}
+                    onPress={handleRecruiterEmail}
+                    disabled={!companyEmail(selectedDetailJob.company)}
+                  >
+                    <Mail size={16} color={stitchColors.sienna} />
+                    <Text style={styles.recruiterEmailText}>
+                      {companyEmail(selectedDetailJob.company) ? 'Email RH' : 'E-mail indisponible'}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+            </View>
+
+            <View style={{ height: 30 }} />
+          </View>
+        </ScrollView>
+
+        {/* Feature 9: Fixed Sticky Bottom Bar (on a computer the buttons are at the top) */}
+        {!inline && (
+        <View
+          style={[
+            styles.stickyBottomBar,
+            ((isLinkApply(selectedDetailJob) && !isOfferExpired(selectedDetailJob)) || isCompact)
+              ? styles.stickyBottomBarStacked
+              : null,
+            { paddingBottom: Math.max(Platform.OS === 'ios' ? 32 : 16, insets.bottom + 10) },
+          ]}
+        >
+          <View style={[styles.stipendCol, !(isLinkApply(selectedDetailJob) && !isOfferExpired(selectedDetailJob)) && !isCompact && styles.stipendColInline]}>
+            <Text style={styles.stipendLabel}>INDEMNITÉ</Text>
+            <View style={styles.stipendValueRow}>
+              <Text style={styles.stipendAmount}>
+                {selectedDetailJob.stipend ? selectedDetailJob.stipend.replace(/\(.*\)/, '').trim() : 'Non précisée'}
+              </Text>
+              {selectedDetailJob.stipend ? <Text style={styles.stipendPeriod}> /mois</Text> : null}
+            </View>
+            <Text style={styles.applyPriceText} testID="detail-apply-price">
+              {applyPriceLine(selectedDetailJob, isLinkApply(selectedDetailJob))}
+            </Text>
+          </View>
+
+          {isLinkApply(selectedDetailJob) ? (
+            <View style={styles.linkActionsCol}>
+              {!isOfferExpired(selectedDetailJob) && (
+                <Pressable
+                  testID="btn-sticky-apply"
+                  style={[styles.stickyApplyBtn, styles.applyBtnFull]}
+                  onPress={handleApplyFromDetail}
+                >
+                  <Sparkles size={16} color={stitchColors.white} />
+                  <Text style={styles.stickyApplyBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+                    {formatKitButtonLabel(jobApplyPrice(selectedDetailJob))}
+                  </Text>
+                </Pressable>
+              )}
+              <Pressable
+                testID="btn-sticky-site-direct"
+                style={styles.directSiteLinkBtn}
+                onPress={() => openOnSite(selectedDetailJob)}
+              >
+                <ExternalLink size={13} color={stitchColors.primary} />
+                <Text style={styles.directSiteLinkText}>{APPLY_LINK_LABEL}</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              testID="btn-sticky-apply"
+              style={[styles.stickyApplyBtn, isCompact && styles.applyBtnFull, !isCompact && { flexShrink: 0 }]}
+              onPress={handleApplyFromDetail}
+            >
+              <Sparkles size={17} color={stitchColors.white} />
+              <Text style={styles.stickyApplyBtnText}>Postuler en 1 Clic</Text>
+            </Pressable>
+          )}
+        </View>
+        )}
+      </View>
+    );
+  };
+
+  const photoPreview = selectedPreviewPhoto ? (
+      <Modal
+        visible={!!selectedPreviewPhoto}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedPreviewPhoto(null)}
+      >
+        <Pressable
+          style={styles.photoPreviewOverlay}
+          onPress={() => setSelectedPreviewPhoto(null)}
+        >
+          <Pressable
+            style={[
+              styles.photoPreviewCloseBtn,
+              { top: Math.max(Platform.OS === 'ios' ? 48 : 32, insets.top + 10) },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Fermer l'aperçu de l'affiche"
+            onPress={() => setSelectedPreviewPhoto(null)}
+          >
+            <X size={20} color={stitchColors.white} />
+          </Pressable>
+          <View style={styles.photoPreviewContainer}>
+            <Image
+              source={{ uri: selectedPreviewPhoto }}
+              style={styles.photoPreviewImage}
+              resizeMode="contain"
+            />
+          </View>
+        </Pressable>
+      </Modal>
+  ) : null;
 
   return (
     <View style={styles.container}>
       {/* ── Search & Header Bar ──────────────────────────────────── */}
-      <View style={styles.header}>
-        <View style={styles.greetingRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.greetingTitle}>Stages &amp; Emplois</Text>
-            <Text style={styles.greetingSubtitle} numberOfLines={1}>
-              {studentProfile.major
-                ? `Opportunités adaptées à votre profil (${studentProfile.major})`
-                : 'Opportunités adaptées à votre profil'}
-            </Text>
+      <View style={[styles.header, isDesktopWeb && styles.desktopHeader]}>
+        {!isDesktopWeb && (
+          <View style={styles.greetingRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.greetingTitle}>Stages &amp; Emplois</Text>
+              <Text style={styles.greetingSubtitle} numberOfLines={1}>
+                {studentProfile.major
+                  ? `Opportunités adaptées à votre profil (${studentProfile.major})`
+                  : 'Opportunités adaptées à votre profil'}
+              </Text>
+            </View>
           </View>
-        </View>
+        )}
 
-        {/* Search Input */}
-        <SearchFilterBar
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Poste, entreprise, compétences, ville..."
-          onFilterPress={() => setShowTopThreeOnly(!showTopThreeOnly)}
-          hasActiveFilters={showTopThreeOnly || activeSector !== 'Tous' || activeKind !== 'Tous'}
-          style={{ paddingHorizontal: 0, marginBottom: 12 }}
-        />
+        {/* Search Input (+ inline kind filters & external offer button on desktop web) */}
+        {isDesktopWeb ? (
+          <>
+            <View style={styles.desktopTitleRow}>
+              <Text style={styles.desktopTitle} role="heading" aria-level={1}>Stages et emplois</Text>
+              <Pressable
+                accessibilityRole="button"
+                style={styles.desktopExternalBtn}
+                onPress={() => setShowExternalOffer(true)}
+                testID="btn-external-offer"
+              >
+                <ImagePlus size={17} color={stitchColors.ink} strokeWidth={1.9} />
+                <Text style={styles.desktopExternalBtnText}>Ajouter une offre vue ailleurs</Text>
+              </Pressable>
+            </View>
+            <View style={styles.desktopToolbarRow}>
+              <View style={styles.desktopSearch}>
+                <Search size={18} color={stitchColors.inkMuted} strokeWidth={1.9} />
+                <TextInput
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  placeholder="Poste, entreprise, ville"
+                  placeholderTextColor={stitchColors.inkMuted}
+                  style={styles.desktopSearchInput}
+                  autoCorrect={false}
+                />
+              </View>
+              <View style={styles.desktopKinds}>
+                {KIND_FILTERS.map((filter) => {
+                  const isActive = activeKind === filter.value;
+                  return (
+                    <Pressable
+                      key={filter.value}
+                      testID={`filter-kind-${filter.value}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
+                      style={[styles.desktopKind, isActive && styles.desktopKindActive]}
+                      onPress={() => setActiveKind(filter.value)}
+                    >
+                      <Text style={[styles.desktopKindText, isActive && styles.desktopKindTextActive]}>{filter.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.desktopSectors}>
+                {SECTORS.map((sector) => {
+                  const isActive = activeSector === sector;
+                  return (
+                    <Pressable
+                      key={sector}
+                      testID={`filter-sector-${sector}`}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
+                      style={[styles.desktopSector, isActive && styles.desktopSectorActive]}
+                      onPress={() => setActiveSector(sector)}
+                    >
+                      <Text style={[styles.desktopSectorText, isActive && styles.desktopSectorTextActive]}>
+                        {sector === 'Tous' ? 'Toutes les filières' : sector}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </>
+        ) : (
+          <>
+            <SearchFilterBar
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Poste, entreprise, compétences, ville..."
+              onFilterPress={() => setShowTopThreeOnly(!showTopThreeOnly)}
+              hasActiveFilters={showTopThreeOnly || activeSector !== 'Tous' || activeKind !== 'Tous'}
+              style={{ paddingHorizontal: 0, marginBottom: 12 }}
+            />
 
         {/* Filter Scroll: Sectors */}
         <ScrollView
@@ -932,691 +1688,124 @@ function StagesScreenBase({
             );
           })}
         </ScrollView>
+          </>
+        )}
 
-        {/* Filter Scroll: Contract Types */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.contractsScroll}
-          contentContainerStyle={styles.filtersContent}
-        >
-          {KIND_FILTERS.map((filter) => {
-            const isActive = activeKind === filter.value;
-            return (
-              <Pressable
-                key={filter.value}
-                testID={`filter-kind-${filter.value}`}
-                style={[styles.contractChip, isActive && styles.contractChipActive]}
-                onPress={() => setActiveKind(filter.value)}
-              >
-                <Text style={[styles.contractChipText, isActive && styles.contractChipTextActive]}>
-                  {filter.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {/* Filter Scroll: Contract Types (mobile only; desktop renders inline above) */}
+        {!isDesktopWeb && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.contractsScroll}
+            contentContainerStyle={styles.filtersContent}
+          >
+            {KIND_FILTERS.map((filter) => {
+              const isActive = activeKind === filter.value;
+              return (
+                <Pressable
+                  key={filter.value}
+                  testID={`filter-kind-${filter.value}`}
+                  style={[styles.contractChip, isActive && styles.contractChipActive]}
+                  onPress={() => setActiveKind(filter.value)}
+                >
+                  <Text style={[styles.contractChipText, isActive && styles.contractChipTextActive]}>
+                    {filter.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        )}
       </View>
 
-      {/* ── Main Job Feed (virtualized FlatList for instant tab switch & 60fps scroll) ── */}
-      <FlatList
-        key={isWide ? 'stages-grid' : 'stages-list'}
-        data={loading || loadError ? [] : displayedJobs}
-        keyExtractor={(item) => item.id}
-        numColumns={isWide ? 2 : 1}
-        columnWrapperStyle={isWide ? styles.gridRow : undefined}
-        renderItem={renderJobItem}
-        ListHeaderComponent={renderFeedHeader}
-        ListEmptyComponent={renderFeedEmpty}
-        style={styles.feedScroll}
-        contentContainerStyle={styles.feedContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        initialNumToRender={5}
-        maxToRenderPerBatch={4}
-        windowSize={5}
-        updateCellsBatchingPeriod={40}
-        removeClippedSubviews={Platform.OS === 'android'}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={stitchColors.sienna}
-            colors={[stitchColors.sienna]}
-          />
-        }
-      />
+      {/* ── Main Content: Desktop Master-Detail Split-View vs Mobile FlatList ── */}
+      {isDesktopWeb ? (
+        <View style={styles.desktopSplitBody}>
+          <View style={styles.desktopListCol}>
+            <View style={styles.desktopListCountBar}>
+              <Text style={styles.resultsCountText}>
+                {displayedJobs.length} offre{displayedJobs.length > 1 ? 's' : ''}
+              </Text>
+              <Text style={styles.desktopSortText}>Les plus proches d’abord</Text>
+            </View>
+            <FlatList
+              key="stages-desktop-split"
+              data={loading || loadError ? [] : displayedJobs}
+              keyExtractor={(item) => item.id}
+              renderItem={renderJobItem}
+              ListEmptyComponent={renderFeedEmpty}
+              style={styles.feedScroll}
+              contentContainerStyle={styles.desktopListContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              initialNumToRender={10}
+              maxToRenderPerBatch={8}
+              windowSize={7}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={onRefresh}
+                  tintColor={stitchColors.sienna}
+                  colors={[stitchColors.sienna]}
+                />
+              }
+            />
+          </View>
 
-      {/* ── Immersive Stage Detail Screen (Screen 2 Reference) ──────── */}
-      {selectedDetailJob && (() => {
-        const detailHasFlyer = hasCustomFlyer(selectedDetailJob);
-        const detailBannerUri = getRotatingJobBanner(selectedDetailJob);
-        const detailFallbackUri = getSectorFallbackBanner(selectedDetailJob);
-        return (
+          <View style={styles.desktopDetailCol}>
+            {activeDetailJob ? (
+              renderDetailBody(activeDetailJob, true)
+            ) : (
+              <View style={styles.desktopEmptyDetail}>
+                <Text style={styles.desktopEmptyDetailTitle}>Choisis une offre dans la liste pour l’ouvrir ici.</Text>
+              </View>
+            )}
+          </View>
+        </View>
+      ) : (
+        <FlatList
+          key={isWide ? 'stages-grid' : 'stages-list'}
+          data={loading || loadError ? [] : displayedJobs}
+          keyExtractor={(item) => item.id}
+          numColumns={isWide ? 2 : 1}
+          columnWrapperStyle={isWide ? styles.gridRow : undefined}
+          renderItem={renderJobItem}
+          ListHeaderComponent={renderFeedHeader}
+          ListEmptyComponent={renderFeedEmpty}
+          style={styles.feedScroll}
+          contentContainerStyle={styles.feedContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={5}
+          maxToRenderPerBatch={4}
+          windowSize={5}
+          updateCellsBatchingPeriod={40}
+          removeClippedSubviews={Platform.OS === 'android'}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={stitchColors.sienna}
+              colors={[stitchColors.sienna]}
+            />
+          }
+        />
+      )}
+
+      {/* ── Mobile Detail Modal (disabled on desktop where detail is rendered inline) ── */}
+      {!isDesktopWeb && selectedDetailJob ? (
         <Modal
           visible={!!selectedDetailJob}
           animationType="slide"
           statusBarTranslucent
           onRequestClose={() => setSelectedDetailJob(null)}
         >
-          <View style={styles.detailModalContainer}>
-            <ScrollView
-              style={styles.detailScroll}
-              contentContainerStyle={[
-                styles.detailScrollContent,
-                isLinkApply(selectedDetailJob) && !isOfferExpired(selectedDetailJob) && { paddingBottom: 170 },
-              ]}
-              showsVerticalScrollIndicator={false}
-            >
-              {/* Feature 1: Full adaptive flyer when DB flyerUrl exists; cover hero otherwise */}
-              {detailHasFlyer ? (
-                <View>
-                  <View
-                    style={[
-                      styles.detailTopBarClean,
-                      { paddingTop: Math.max(Platform.OS === 'ios' ? 48 : 36, insets.top + 8) },
-                    ]}
-                  >
-                    <Pressable
-                      testID="btn-detail-back"
-                      style={styles.detailCircleBtn}
-                      onPress={() => setSelectedDetailJob(null)}
-                    >
-                      <ChevronLeft size={22} color={stitchColors.ink} />
-                    </Pressable>
-
-                    <Text style={styles.detailTopBarTitle} numberOfLines={1}>
-                      Affiche de l'offre
-                    </Text>
-
-                    <View style={styles.detailHeaderActions}>
-                      <Pressable
-                        testID="btn-detail-share"
-                        style={styles.detailCircleBtn}
-                        onPress={() => handleShareJob(selectedDetailJob)}
-                      >
-                        <Share2 size={19} color={stitchColors.ink} />
-                      </Pressable>
-
-                      <Pressable
-                        testID="btn-detail-favorite"
-                        accessibilityRole="button"
-                        accessibilityLabel={favorites[selectedDetailJob.id] ? "Retirer des favoris" : "Ajouter aux favoris"}
-                        accessibilityState={{ selected: !!favorites[selectedDetailJob.id] }}
-                        style={styles.detailCircleBtn}
-                        onPress={() => toggleFavorite(selectedDetailJob.id)}
-                      >
-                        <Heart
-                          size={19}
-                          color={favorites[selectedDetailJob.id] ? stitchColors.error : stitchColors.ink}
-                          fill={favorites[selectedDetailJob.id] ? stitchColors.error : 'transparent'}
-                        />
-                      </Pressable>
-                    </View>
-                  </View>
-
-                  <View style={styles.detailFlyerStage}>
-                    <AdaptiveOfferImage
-                      testID="detail-offer-flyer"
-                      uri={detailBannerUri}
-                      fallbackUri={detailFallbackUri}
-                      width={detailHeroWidth}
-                      defaultAspectRatio={0.85}
-                      minAspectRatio={0.45}
-                      maxAspectRatio={2.5}
-                      maxHeight={detailMaxFlyerHeight}
-                      fallbackHeight={heroHeight}
-                      style={styles.detailFlyerFrame}
-                      showZoomHint
-                      accessibilityLabel={`Affiche de l'offre ${selectedDetailJob.title}`}
-                      onPress={() => setSelectedPreviewPhoto(detailBannerUri)}
-                    />
-                  </View>
-                </View>
-              ) : (
-                <View style={[styles.detailHeroContainer, { height: heroHeight }]}>
-                  <Image
-                    source={{ uri: detailBannerUri }}
-                    style={styles.detailHeroImage}
-                    resizeMode="cover"
-                  />
-                  <LinearGradient
-                    colors={['rgba(15, 23, 42, 0.50)', 'rgba(15, 23, 42, 0.05)', 'rgba(15, 23, 42, 0.40)']}
-                    style={styles.detailHeroOverlay}
-                  />
-
-                  {/* Floating Circular Action Buttons: Back, Share, Favorite */}
-                  <View style={[styles.detailFloatingHeader, { top: Math.max(Platform.OS === 'ios' ? 48 : 36, insets.top + 8) }]}>
-                    <Pressable
-                      testID="btn-detail-back"
-                      style={styles.detailCircleBtn}
-                      onPress={() => setSelectedDetailJob(null)}
-                    >
-                      <ChevronLeft size={22} color={stitchColors.ink} />
-                    </Pressable>
-
-                    <View style={styles.detailHeaderActions}>
-                      <Pressable
-                        testID="btn-detail-share"
-                        style={styles.detailCircleBtn}
-                        onPress={() => handleShareJob(selectedDetailJob)}
-                      >
-                        <Share2 size={19} color={stitchColors.ink} />
-                      </Pressable>
-
-                      <Pressable
-                        testID="btn-detail-favorite"
-                        accessibilityRole="button"
-                        accessibilityLabel={favorites[selectedDetailJob.id] ? "Retirer des favoris" : "Ajouter aux favoris"}
-                        accessibilityState={{ selected: !!favorites[selectedDetailJob.id] }}
-                        style={styles.detailCircleBtn}
-                        onPress={() => toggleFavorite(selectedDetailJob.id)}
-                      >
-                        <Heart
-                          size={19}
-                          color={favorites[selectedDetailJob.id] ? stitchColors.error : stitchColors.ink}
-                          fill={favorites[selectedDetailJob.id] ? stitchColors.error : 'transparent'}
-                        />
-                      </Pressable>
-                    </View>
-                  </View>
-                </View>
-              )}
-
-              {/* Detail Content Container */}
-              <View style={styles.detailContent}>
-                {/* Feature 3: Domain Pill Badge & AI Match Rating Badge */}
-                <View style={styles.detailBadgesRow}>
-                  <View style={styles.domainPill}>
-                    <Briefcase size={12} color={stitchColors.sienna} style={{ marginRight: 4 }} />
-                    <Text style={styles.domainPillText}>
-                      {selectedDetailJob.contractType || 'Stage Pré-embauche'} • {selectedDetailJob.company?.industry || 'Informatique'}
-                    </Text>
-                  </View>
-
-                  <View style={styles.aiMatchPill}>
-                    <Star size={12} color={stitchColors.emeraldTone} fill={stitchColors.emeraldTone} style={{ marginRight: 4 }} />
-                    <Text style={styles.aiMatchPillText}>
-                      {detailMatch?.source === 'ai' || detailMatch?.source === 'cache' ? 'IA · ' : ''}
-                      {detailMatch?.score ?? selectedDetailJob.matchScore ?? 0}% Match
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Feature 4: Prominent Job Title & Company Location with Direction Action */}
-                <Text style={styles.detailJobTitle}>{selectedDetailJob.title}</Text>
-
-                <View style={styles.companyDirectionRow}>
-                  <View style={styles.companyInfoLeft}>
-                    <View style={styles.companyAvatarBox}>
-                      {selectedDetailJob.company?.logoUrl ? (
-                        <Image
-                          source={{ uri: selectedDetailJob.company.logoUrl }}
-                          style={styles.companyLogoImg}
-                          resizeMode="cover"
-                        />
-                      ) : (
-                        <Text style={styles.companyInitialsText}>
-                          {selectedDetailJob.company?.name ? selectedDetailJob.company.name.slice(0, 2).toUpperCase() : 'CP'}
-                        </Text>
-                      )}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <Text style={styles.detailCompanyName} numberOfLines={1}>
-                          {selectedDetailJob.company?.name || 'Entreprise Partenaire'}
-                        </Text>
-                        <CheckCircle2 size={14} color={stitchColors.emeraldTone} />
-                      </View>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                        <MapPin size={12} color={stitchColors.inkMuted} />
-                        <Text style={styles.detailCompanyLocation} numberOfLines={1}>
-                          {selectedDetailJob.location || selectedDetailJob.company?.address || 'Lieu à préciser'}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-
-                  <Pressable
-                    testID="btn-detail-directions"
-                    style={styles.directionBtn}
-                    onPress={() => handleOpenDirections(selectedDetailJob.location || selectedDetailJob.company?.address)}
-                  >
-                    <Compass size={14} color={stitchColors.sienna} />
-                    <Text style={styles.directionBtnText}>Itinéraire ↗</Text>
-                  </Pressable>
-                </View>
-
-                {/* Feature 5: Segmented Tabs with Purple Underline Indicators */}
-                <View style={styles.segmentedTabsContainer}>
-                  <Pressable
-                    testID="tab-about"
-                    style={styles.segmentedTab}
-                    onPress={() => setActiveDetailTab('about')}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentedTabText,
-                        activeDetailTab === 'about' && styles.segmentedTabTextActive,
-                      ]}
-                    >
-                      À propos
-                    </Text>
-                    {activeDetailTab === 'about' && <View style={styles.activeTabUnderline} />}
-                  </Pressable>
-
-                  <Pressable
-                    testID="tab-company"
-                    style={styles.segmentedTab}
-                    onPress={() => setActiveDetailTab('company')}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentedTabText,
-                        activeDetailTab === 'company' && styles.segmentedTabTextActive,
-                      ]}
-                    >
-                      Entreprise
-                    </Text>
-                    {activeDetailTab === 'company' && <View style={styles.activeTabUnderline} />}
-                  </Pressable>
-
-                  <Pressable
-                    testID="tab-aiAdvice"
-                    style={styles.segmentedTab}
-                    onPress={() => setActiveDetailTab('aiAdvice')}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Sparkles
-                        size={13}
-                        color={activeDetailTab === 'aiAdvice' ? stitchColors.sienna : stitchColors.inkMuted}
-                      />
-                      <Text
-                        style={[
-                          styles.segmentedTabText,
-                          activeDetailTab === 'aiAdvice' && styles.segmentedTabTextActive,
-                        ]}
-                      >
-                        Conseils IA
-                      </Text>
-                    </View>
-                    {activeDetailTab === 'aiAdvice' && <View style={styles.activeTabUnderline} />}
-                  </Pressable>
-                </View>
-
-                {/* Feature 6: Quick Metadata Pill Row */}
-                <View style={styles.metadataGridRow}>
-                  <View style={styles.metadataCard}>
-                    <Clock size={16} color={stitchColors.sienna} />
-                    <Text style={styles.metadataCardLabel}>Durée</Text>
-                    <Text style={styles.metadataCardValue} numberOfLines={1}>
-                      🏃 {selectedDetailJob.duration || 'À préciser'}
-                    </Text>
-                  </View>
-                  <View style={styles.metadataCard}>
-                    <MapPin size={16} color={stitchColors.sienna} />
-                    <Text style={styles.metadataCardLabel}>Lieu</Text>
-                    <Text style={styles.metadataCardValue} numberOfLines={1}>
-                      📍 {selectedDetailJob.location || 'À préciser'}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Dynamic Tab Contents */}
-                {/* ── Tab 1: À propos ── */}
-                {activeDetailTab === 'about' && (
-                  <View style={styles.tabContentBlock}>
-                    {/* Feature 7: Rich Description Block with Expandable Toggle */}
-                    <View style={styles.detailSection}>
-                      <Text style={styles.detailSectionTitle}>Description du poste</Text>
-                      <Text
-                        style={styles.detailDescriptionText}
-                        numberOfLines={isDescExpanded ? undefined : 4}
-                      >
-                        {selectedDetailJob.description || "Aucune description détaillée n'a été fournie pour cette offre de stage."}
-                      </Text>
-                      {(selectedDetailJob.description?.length || 0) > 180 && (
-                        <Pressable
-                          testID="btn-toggle-description"
-                          style={styles.expandToggleBtn}
-                          onPress={() => setIsDescExpanded(!isDescExpanded)}
-                        >
-                          <Text style={styles.expandToggleText}>
-                            {isDescExpanded ? 'Voir moins' : 'Voir plus'}
-                          </Text>
-                          {isDescExpanded ? (
-                            <ChevronUp size={15} color={stitchColors.sienna} />
-                          ) : (
-                            <ChevronDown size={15} color={stitchColors.sienna} />
-                          )}
-                        </Pressable>
-                      )}
-                    </View>
-
-                    {/* Feature 7: Required Skills Chips */}
-                    <View style={styles.detailSection}>
-                      <Text style={styles.detailSectionTitle}>Compétences &amp; Technologies requises</Text>
-                      <View style={styles.skillsTagWrap}>
-                        {selectedDetailJob.requirements.map((req, rIdx) => {
-                          const isUserSkill =
-                            isSkillCoveredByStudent(studentProfile.skills ?? [], req) ||
-                            Boolean(detailMatch?.matchedSkills?.some((ms) => isSkillCoveredByStudent([ms], req)));
-                          return (
-                            <View
-                              key={rIdx}
-                              style={[
-                                styles.detailSkillChip,
-                                isUserSkill && styles.detailSkillChipMatched,
-                              ]}
-                            >
-                              {isUserSkill && (
-                                <CheckCircle2
-                                  size={11}
-                                  color={stitchColors.sienna}
-                                  style={{ marginRight: 4 }}
-                                />
-                              )}
-                              <Text
-                                style={[
-                                  styles.detailSkillChipText,
-                                  isUserSkill && styles.detailSkillChipTextMatched,
-                                ]}
-                              >
-                                {req}
-                              </Text>
-                            </View>
-                          );
-                        })}
-                      </View>
-                    </View>
-                  </View>
-                )}
-
-                {/* ── Tab 2: Entreprise ── */}
-                {activeDetailTab === 'company' && (
-                  <View style={styles.tabContentBlock}>
-                    <View style={styles.detailSection}>
-                      <Text style={styles.detailSectionTitle}>À propos de l'entreprise</Text>
-                      <Text style={styles.detailDescriptionText}>
-                        {selectedDetailJob.company?.name || "L'entreprise"} publie cette offre sur Campus 360.
-                        {selectedDetailJob.company?.industry ? ` Secteur : ${selectedDetailJob.company.industry}.` : ''}
-                      </Text>
-                    </View>
-
-                    <View style={styles.companyKybCard}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <View style={styles.kybIconCircle}>
-                          <ShieldCheck size={20} color={stitchColors.emeraldTone} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.kybTitle}>Audit &amp; Fiabilité KYB</Text>
-                          <Text style={styles.kybSubtitle}>
-                            {typeof selectedDetailJob.company?.kybScore === 'number'
-                              ? `Score de conformité : ${selectedDetailJob.company.kybScore} %`
-                              : 'Vérification de l’entreprise non encore faite'}
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    <View style={styles.detailSection}>
-                      <Text style={styles.detailSectionTitle}>Siège &amp; Coordonnées</Text>
-                      <View style={styles.companyAddressRow}>
-                        <MapPin size={15} color={stitchColors.inkMuted} />
-                        <Text style={styles.companyAddressText}>
-                          {selectedDetailJob.company?.address || selectedDetailJob.location || 'Adresse non communiquée'}
-                        </Text>
-                      </View>
-                    </View>
-                  </View>
-                )}
-
-                {/* ── Tab 3: Conseils IA ── */}
-                {activeDetailTab === 'aiAdvice' && (
-                  <View style={styles.tabContentBlock}>
-                    <View style={styles.aiAdviceBanner}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <Sparkles size={16} color={stitchColors.emeraldTone} />
-                          <Text style={styles.aiAdviceBannerTitle}>
-                            {detailMatch?.source === 'ai' || detailMatch?.source === 'cache'
-                              ? "Analyse d'Affinité IA"
-                              : "Analyse de Compatibilité"}
-                          </Text>
-                        </View>
-                        <Text style={styles.aiAdviceScoreBadge}>
-                          {detailAiLoading ? 'Analyse IA… · ' : ''}
-                          {detailMatch?.score ?? 0}% de compatibilité
-                        </Text>
-                      </View>
-                      <Text style={styles.aiAdviceHeadline}>
-                        {detailMatch?.headline || 'Analyse selon ton profil et tes compétences'}
-                      </Text>
-                    </View>
-
-                    {detailMatch?.matchedSkills && detailMatch.matchedSkills.length > 0 && (
-                      <View style={styles.detailSection}>
-                        <Text style={styles.detailSectionTitle}>Compétences alignées</Text>
-                        <View style={styles.skillsTagWrap}>
-                          {detailMatch.matchedSkills.map((skill, idx) => (
-                            <View key={`m-${idx}`} style={[styles.detailSkillChip, styles.detailSkillChipMatched]}>
-                              <CheckCircle2 size={11} color={stitchColors.sienna} style={{ marginRight: 4 }} />
-                              <Text style={[styles.detailSkillChipText, styles.detailSkillChipTextMatched]}>{skill}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      </View>
-                    )}
-
-                    {detailMatch?.missingSkills && detailMatch.missingSkills.length > 0 && (
-                      <View style={styles.detailSection}>
-                        <Text style={styles.detailSectionTitle}>Compétences à renforcer pour cette offre</Text>
-                        <View style={styles.skillsTagWrap}>
-                          {detailMatch.missingSkills.map((skill, idx) => (
-                            <View key={`miss-${idx}`} style={styles.detailSkillChip}>
-                              <Text style={styles.detailSkillChipText}>{skill}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      </View>
-                    )}
-
-                    {detailMatch && detailMatch.matchedPoints.length > 0 && (
-                      <View style={styles.detailSection}>
-                        <Text style={styles.detailSectionTitle}>Points clés de correspondance</Text>
-                        <View style={{ gap: 8 }}>
-                          {detailMatch.matchedPoints.map((pt, idx) => (
-                            <View key={idx} style={styles.aiPointRow}>
-                              <CheckCircle2 size={15} color={stitchColors.emeraldTone} style={{ marginTop: 2 }} />
-                              <Text style={styles.aiPointText}>{pt}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      </View>
-                    )}
-
-                    {detailMatch?.strategicAdvice && (
-                      <View style={styles.strategicAdviceBox}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                          <Sparkles size={14} color={stitchColors.sienna} />
-                          <Text style={styles.strategicAdviceTitle}>Conseil Stratégique Entretien</Text>
-                        </View>
-                        <Text style={styles.strategicAdviceText}>
-                          {detailMatch.strategicAdvice}
-                        </Text>
-                      </View>
-                    )}
-
-                    {!isLinkApply(selectedDetailJob) && (
-                      <View style={styles.officialCvTipBox}>
-                        <Text style={styles.officialCvTipTitle}>📄 Candidature Optimisée Campus 360</Text>
-                        <Text style={styles.officialCvTipDesc}>
-                          Postuler via le bouton « Postuler en 1 Clic » transmettra automatiquement votre CV officiel RH 2 colonnes avec lettre de motivation ciblée directement au recruteur.
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                )}
-
-                {/* Feature 8: Recruiter / Company Info Card */}
-                <View style={styles.recruiterCard}>
-                  <View style={styles.recruiterHeaderRow}>
-                    <View style={styles.recruiterAvatarCircle}>
-                      <Building2 size={20} color={stitchColors.sienna} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={styles.recruiterTitle}>{selectedDetailJob.company?.name || 'Recruteur'}</Text>
-                      </View>
-                      {!isLinkApply(selectedDetailJob) &&
-                      !companyWhatsapp(selectedDetailJob.company) &&
-                      !companyEmail(selectedDetailJob.company) ? (
-                        <Text style={styles.recruiterSubtitle}>{CONTACT_UNAVAILABLE}</Text>
-                      ) : null}
-                    </View>
-                  </View>
-
-                  {isLinkApply(selectedDetailJob) ? (
-                    <>
-                      <Text style={styles.recruiterSubtitle}>{APPLY_LINK_NOTICE}</Text>
-                      <Pressable
-                        testID="btn-track-on-site"
-                        style={styles.trackOnSiteBtn}
-                        onPress={() => void trackOnSite(selectedDetailJob)}
-                      >
-                        <CheckCircle2 size={15} color={stitchColors.primary} />
-                        <Text style={styles.trackOnSiteText}>{APPLY_LINK_TRACK_LABEL}</Text>
-                      </Pressable>
-                    </>
-                  ) : (
-                  <View style={styles.recruiterActionsRow}>
-                    <Pressable
-                      testID="btn-contact-whatsapp"
-                      style={[styles.recruiterWhatsAppBtn, !companyWhatsapp(selectedDetailJob.company) && { opacity: 0.4 }]}
-                      onPress={handleRecruiterWhatsapp}
-                      disabled={!companyWhatsapp(selectedDetailJob.company)}
-                    >
-                      <MessageCircle size={16} color={stitchColors.emeraldDeep} />
-                      <Text style={styles.recruiterWhatsAppText}>
-                        {companyWhatsapp(selectedDetailJob.company) ? 'WhatsApp RH' : 'WhatsApp indisponible'}
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      testID="btn-contact-email"
-                      style={[styles.recruiterEmailBtn, !companyEmail(selectedDetailJob.company) && { opacity: 0.4 }]}
-                      onPress={handleRecruiterEmail}
-                      disabled={!companyEmail(selectedDetailJob.company)}
-                    >
-                      <Mail size={16} color={stitchColors.sienna} />
-                      <Text style={styles.recruiterEmailText}>
-                        {companyEmail(selectedDetailJob.company) ? 'Email RH' : 'E-mail indisponible'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                  )}
-                </View>
-
-                {/* Bottom Spacing */}
-                <View style={{ height: 30 }} />
-              </View>
-            </ScrollView>
-
-            {/* Feature 9: Fixed Sticky Bottom Bar (Rendered Outside ScrollView) */}
-            <View
-              style={[
-                styles.stickyBottomBar,
-                (isLinkApply(selectedDetailJob) && !isOfferExpired(selectedDetailJob)) || isCompact
-                  ? styles.stickyBottomBarStacked
-                  : null,
-                { paddingBottom: Math.max(Platform.OS === 'ios' ? 32 : 16, insets.bottom + 10) },
-              ]}
-            >
-              <View style={[styles.stipendCol, !(isLinkApply(selectedDetailJob) && !isOfferExpired(selectedDetailJob)) && !isCompact && styles.stipendColInline]}>
-                <Text style={styles.stipendLabel}>INDEMNITÉ</Text>
-                <View style={styles.stipendValueRow}>
-                  <Text style={styles.stipendAmount}>
-                    {selectedDetailJob.stipend ? selectedDetailJob.stipend.replace(/\(.*\)/, '').trim() : 'Non précisée'}
-                  </Text>
-                  {selectedDetailJob.stipend ? <Text style={styles.stipendPeriod}> /mois</Text> : null}
-                </View>
-                <Text style={styles.applyPriceText} testID="detail-apply-price">
-                  {applyPriceLine(selectedDetailJob, isLinkApply(selectedDetailJob))}
-                </Text>
-              </View>
-
-              {isLinkApply(selectedDetailJob) ? (
-                <View style={styles.linkActionsCol}>
-                  {!isOfferExpired(selectedDetailJob) && (
-                    <Pressable
-                      testID="btn-sticky-apply"
-                      style={[styles.stickyApplyBtn, styles.applyBtnFull]}
-                      onPress={handleApplyFromDetail}
-                    >
-                      <Sparkles size={16} color={stitchColors.white} />
-                      <Text style={styles.stickyApplyBtnText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
-                        {formatKitButtonLabel(jobApplyPrice(selectedDetailJob))}
-                      </Text>
-                    </Pressable>
-                  )}
-                  <Pressable
-                    testID="btn-sticky-site-direct"
-                    style={styles.directSiteLinkBtn}
-                    onPress={() => openOnSite(selectedDetailJob)}
-                  >
-                    <ExternalLink size={13} color={stitchColors.primary} />
-                    <Text style={styles.directSiteLinkText}>{APPLY_LINK_LABEL}</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <Pressable
-                  testID="btn-sticky-apply"
-                  style={[styles.stickyApplyBtn, isCompact && styles.applyBtnFull, !isCompact && { flexShrink: 0 }]}
-                  onPress={handleApplyFromDetail}
-                >
-                  <Sparkles size={17} color={stitchColors.white} />
-                  <Text style={styles.stickyApplyBtnText}>Postuler en 1 Clic</Text>
-                </Pressable>
-              )}
-            </View>
-          </View>
-
-          {/* Photo Preview Modal */}
-          {selectedPreviewPhoto && (
-            <Modal
-              visible={!!selectedPreviewPhoto}
-              transparent
-              animationType="fade"
-              onRequestClose={() => setSelectedPreviewPhoto(null)}
-            >
-              <Pressable
-                style={styles.photoPreviewOverlay}
-                onPress={() => setSelectedPreviewPhoto(null)}
-              >
-                <Pressable
-                  style={[
-                    styles.photoPreviewCloseBtn,
-                    { top: Math.max(Platform.OS === 'ios' ? 48 : 32, insets.top + 10) },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Fermer l'aperçu de l'affiche"
-                  onPress={() => setSelectedPreviewPhoto(null)}
-                >
-                  <X size={20} color={stitchColors.white} />
-                </Pressable>
-                <View style={styles.photoPreviewContainer}>
-                  <Image
-                    source={{ uri: selectedPreviewPhoto }}
-                    style={styles.photoPreviewImage}
-                    resizeMode="contain"
-                  />
-                </View>
-              </Pressable>
-            </Modal>
-          )}
+          {renderDetailBody(selectedDetailJob, false)}
+          {photoPreview}
         </Modal>
-        );
-      })()}
+      ) : null}
+
+      {isDesktopWeb && photoPreview}
 
       {/* AI Apply Modal (1-Click Background Dispatch Flow) */}
       <AiApplyModal
@@ -1678,6 +1867,39 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: stitchColors.paperSoft,
   },
+  desktopHeader: { paddingHorizontal: 40, paddingTop: 26, paddingBottom: 18, backgroundColor: stitchColors.paper, borderBottomWidth: 1, borderBottomColor: stitchColors.glassBorder },
+  desktopTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 20, marginBottom: 18 },
+  desktopToolbarRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  desktopSearch: { width: 300, height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, borderRadius: stitchRadius.sm, borderWidth: 1, borderColor: stitchColors.outline, backgroundColor: stitchColors.paper },
+  desktopSearchInput: { flex: 1, minWidth: 0, height: 42, fontFamily: fontFamilies.inter, fontSize: 15, color: stitchColors.ink },
+  desktopKinds: { flexDirection: 'row', padding: 3, borderRadius: stitchRadius.sm, backgroundColor: stitchColors.paperSoft },
+  desktopKind: { height: 38, paddingHorizontal: 14, borderRadius: 9, justifyContent: 'center' },
+  desktopKindActive: { backgroundColor: stitchColors.paper },
+  desktopKindText: { fontFamily: fontFamilies.interMedium, fontSize: 14, color: stitchColors.inkMuted },
+  desktopKindTextActive: { fontFamily: fontFamilies.interSemi, color: stitchColors.ink },
+  desktopSectors: { alignItems: 'center', gap: 2 },
+  desktopSector: { height: 38, paddingHorizontal: 12, borderRadius: stitchRadius.full, justifyContent: 'center' },
+  desktopSectorActive: { backgroundColor: stitchColors.siennaBg },
+  desktopSectorText: { fontFamily: fontFamilies.interMedium, fontSize: 14, color: stitchColors.inkMuted },
+  desktopSectorTextActive: { fontFamily: fontFamilies.interSemi, color: stitchColors.siennaDeep },
+  desktopTitle: { fontFamily: fontFamilies.display, fontSize: 30, lineHeight: 38, color: stitchColors.ink, letterSpacing: -0.9 },
+  desktopExternalBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingHorizontal: 14, borderRadius: stitchRadius.sm, borderWidth: 1, borderColor: stitchColors.outline },
+  desktopExternalBtnText: { fontFamily: fontFamilies.interSemi, fontSize: 13.5, color: stitchColors.ink },
+  desktopSplitBody: { flex: 1, minHeight: 0, flexDirection: 'row', backgroundColor: stitchColors.paper },
+  desktopListCol: { width: '38%', minWidth: 330, maxWidth: 440, minHeight: 0, borderRightWidth: 1, borderRightColor: stitchColors.glassBorder },
+  desktopListCountBar: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingLeft: 40, paddingRight: 20, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: stitchColors.outlineVariant },
+  desktopSortText: { fontFamily: fontFamilies.inter, fontSize: 13, color: stitchColors.inkMuted },
+  desktopListContent: { paddingLeft: 24, paddingBottom: 40 },
+  desktopDetailCol: { flex: 1, minWidth: 0, minHeight: 0 },
+  desktopDetailContainer: { flex: 1, backgroundColor: stitchColors.paper },
+  desktopDetailScrollContent: { width: '100%', maxWidth: 820, alignSelf: 'center', paddingBottom: 56 },
+  desktopDetailContent: { paddingHorizontal: 44, paddingTop: 0 },
+  desktopFlyer: { marginTop: 24, alignItems: 'flex-start' },
+  desktopTabs: { justifyContent: 'flex-start', gap: 28, marginTop: 14 },
+  desktopTab: { flex: undefined, flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 0 },
+  desktopTabUnderline: { left: 0, right: 0, width: '100%' },
+  desktopEmptyDetail: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
+  desktopEmptyDetailTitle: { fontFamily: fontFamilies.interMedium, fontSize: 15, color: stitchColors.inkMuted },
   greetingRow: {
     flexDirection: 'row',
     alignItems: 'center',

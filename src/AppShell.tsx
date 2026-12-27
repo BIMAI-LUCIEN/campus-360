@@ -105,7 +105,8 @@ const SERIF = fontFamilies.serif;
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', web: 'monospace' }) as string;
 const SANS = fontFamilies.display;
 
-import { TopBar, BottomNav, SideNav } from './ui/GlassComponents';
+import { TopBar, BottomNav } from './ui/GlassComponents';
+import { WebPageTitle, WebSidebar } from './web/WebDesktopShell';
 import { sectionFromAddress, useWebHistory } from './web/useWebHistory';
 import { HomeScreen } from './ui/screens/HomeScreen';
 import { ExploreScreen } from './ui/screens/ExploreScreen';
@@ -1307,6 +1308,7 @@ function AppShellInner() {
   useWebHistory(activeSection, openSectionStable);
   const openNavSectionStable = React.useCallback((key: string) => openSectionStable(key as AppSection), [openSectionStable]);
   const goStages = React.useCallback(() => openSectionStable('stages'), [openSectionStable]);
+  const openOfferStable = React.useCallback((jobId: string) => { setFocusJobId(jobId); openSectionStable('stages'); }, [openSectionStable]);
   const goApplications = React.useCallback(() => openSectionStable('applications'), [openSectionStable]);
   const goDocuments = React.useCallback(() => openSectionStable('documents'), [openSectionStable]);
   const goResources = React.useCallback(() => openSectionStable('resources'), [openSectionStable]);
@@ -1479,7 +1481,7 @@ function AppShellInner() {
         {/* Boot wait keeps white fallback behind animated BootSplash so zero flash occurs */}
         {!bootReady ? (
           <View style={styles.bootFallback} />
-        ) : !hasSeenOnboarding ? (
+        ) : !hasSeenOnboarding && !wideWeb ? (
           <IntroSliderScreen
             onFinish={() => {
               setHasSeenOnboarding(true);
@@ -1554,10 +1556,23 @@ function AppShellInner() {
           />
         ) : (
           <View style={[styles.appShell, wideWeb && styles.appShellWide]}>
-            {wideWeb && <SideNav activeSection={activeSection} onPress={openNavSectionStable} />}
+            {wideWeb && (
+              <WebSidebar
+                activeSection={activeSection}
+                onSelectSection={openNavSectionStable}
+                onOpenRecharge={openRecharge}
+                onBellPress={openBellStable}
+                balance={balance}
+                unreadCount={unreadNotifications}
+                studentName={studentProfile?.name}
+                studentSubline={locationNameStable}
+                avatarInitials={initials}
+              />
+            )}
             <View style={styles.appShellMain}>
-            {/* TopBar (masqué sur l'écran profil qui possède déjà son propre en-tête dédié) */}
-            {shownSection !== 'account' && (
+            {wideWeb ? (
+              <WebPageTitle section={shownSection} />
+            ) : shownSection !== 'account' ? (
               <TopBar
                 appName="Campus 360"
                 onBellPress={openBellStable}
@@ -1571,7 +1586,7 @@ function AppShellInner() {
                 onWalletPress={goAccount}
                 showSearch={false}
               />
-            )}
+            ) : null}
 
             {/* Content: chaque onglet principal garde son état et défilement dans son propre calque */}
             <KeyboardSafeView style={styles.stageContainer}>
@@ -1636,10 +1651,11 @@ function AppShellInner() {
                     balance={balance}
                     iaCredits={iaCredits}
                     transactions={transactions}
-                    onRecharge={goAccount}
+                    onRecharge={openRecharge}
                     onStages={goStages}
                     onApplications={goApplications}
                     onProfileSaved={applyProfilePatchStable}
+                    onOpenOffer={openOfferStable}
                     onDocuments={goDocuments}
                     onResources={goResources}
                     onProfile={goAccount}

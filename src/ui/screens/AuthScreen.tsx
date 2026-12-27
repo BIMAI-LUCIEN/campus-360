@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react-native';
+import { WebAuthPanel } from '../../web/WebAuthPanel';
 import { legalLinks } from '../../config/legalLinks';
 import { publicEnv } from '../../config/env';
 import { KeyboardSafeView, useKeyboardOpen } from '../KeyboardSafeView';
@@ -95,6 +96,7 @@ export function AuthScreen({
   const { width, height } = useWindowDimensions();
   const isCompact = width < 380;
   const isShort = height < 680;
+  const isDesktopWeb = Platform.OS === 'web' && width >= 1024 && !onClose;
   const keyboardOpen = useKeyboardOpen();
 
   const title =
@@ -118,10 +120,17 @@ export function AuthScreen({
   return (
     <KeyboardSafeView
       keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 0}
-      style={styles.container}
+      style={[styles.container, isDesktopWeb && styles.desktopSplitRoot]}
     >
+      {isDesktopWeb && <WebAuthPanel />}
+
       <ScrollView
-        contentContainerStyle={[styles.scrollContent, isCompact && styles.scrollContentCompact]}
+        style={isDesktopWeb ? styles.desktopFormPane : undefined}
+        contentContainerStyle={[
+          styles.scrollContent,
+          isCompact && styles.scrollContentCompact,
+          isDesktopWeb && styles.desktopScrollContent,
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
@@ -132,7 +141,9 @@ export function AuthScreen({
         <View style={styles.cardWrap}>
           <GlassCard
             style={
-              isCompact
+              isDesktopWeb
+                ? StyleSheet.flatten([styles.authCard, styles.desktopAuthCard])
+                : isCompact
                 ? StyleSheet.flatten([styles.authCard, styles.authCardCompact])
                 : styles.authCard
             }
@@ -147,6 +158,8 @@ export function AuthScreen({
               </Pressable>
             )}
 
+            {!isDesktopWeb && (
+              <>
             {/* Editorial eyebrow */}
             <Text style={styles.eyebrow}>ACCÈS ÉTUDIANT</Text>
 
@@ -164,9 +177,11 @@ export function AuthScreen({
               </Text>
               <Text style={styles.logoSubtitle}>Portail Étudiant, Stages &amp; Réussite</Text>
             </View>
+              </>
+            )}
 
             {/* Title */}
-            <Text style={[styles.cardTitle, isCompact && styles.cardTitleCompact]}>{title}</Text>
+            <Text style={[styles.cardTitle, isCompact && styles.cardTitleCompact, isDesktopWeb && styles.desktopCardTitle]}>{title}</Text>
 
             {/* Mode toggle */}
             {(mode === 'sign-in' || mode === 'sign-up') && (
@@ -433,6 +448,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: stitchColors.background, // Clean white / slate 50
   },
+  desktopSplitRoot: { flexDirection: 'row', backgroundColor: stitchColors.paper },
+  desktopFormPane: { flex: 1, backgroundColor: stitchColors.paper },
+  desktopScrollContent: { paddingHorizontal: 40, paddingVertical: 32 },
+  desktopAuthCard: { borderWidth: 0, shadowOpacity: 0, elevation: 0, padding: 0, backgroundColor: 'transparent' },
+  desktopCardTitle: { fontSize: 32, lineHeight: 40, letterSpacing: -1, textAlign: 'left', marginBottom: 22 },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 20,

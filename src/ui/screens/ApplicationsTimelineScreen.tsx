@@ -1,3 +1,4 @@
+import { useIsDesktopWeb } from '../../web/useWebLayout';
 import React, { useState, useEffect } from 'react';
 
 import {
@@ -84,7 +85,7 @@ interface ApplicationsTimelineProps {
 
 
 
-const STATUS_CONFIG: Record<
+export const APPLICATION_STATUS: Record<
 
   AppStatus,
 
@@ -115,6 +116,7 @@ const STATUS_CONFIG: Record<
 
 
 export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }: ApplicationsTimelineProps) {
+  const isDesktopWeb = useIsDesktopWeb();
 
   const [applications, setApplications] = useState<StageApplication[]>(() => peekStudentApplications() ?? []);
 
@@ -240,10 +242,11 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
   return (
 
-    <View style={styles.container}>
+    <View style={[styles.container, isDesktopWeb && styles.desktopPage]}>
 
       {/* ── Modern Header ────────────────────────────────────────── */}
 
+      {!isDesktopWeb && (
       <View style={styles.header}>
 
         {onBack && (
@@ -269,6 +272,7 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
         </View>
 
       </View>
+      )}
 
 
 
@@ -276,7 +280,7 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
         style={styles.scroll}
 
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.desktopScrollContent]}
 
         showsVerticalScrollIndicator={false}
 
@@ -364,7 +368,7 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
           applications.map((app) => {
 
-            const conf = STATUS_CONFIG[app.status] || STATUS_CONFIG.PENDING;
+            const conf = APPLICATION_STATUS[app.status] || APPLICATION_STATUS.PENDING;
 
             const StatusIcon = conf.icon;
 
@@ -772,6 +776,8 @@ const styles = StyleSheet.create({
 
   },
 
+  desktopPage: { backgroundColor: stitchColors.paper },
+  desktopScrollContent: { maxWidth: 960, alignSelf: 'flex-start', paddingHorizontal: 40, paddingTop: 4 },
   scrollContent: {
     padding: 16,
     gap: 14,

@@ -3,6 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
+  Platform,
   Pressable,
   useWindowDimensions,
 } from 'react-native';
@@ -64,6 +65,7 @@ function ResourcesScreenBase({
   const [templateReport, setTemplateReport] = useState<ScrapedStageReport | null>(null);
   const { width } = useWindowDimensions();
   const compact = width < 400;
+  const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
 
   const ownedCount = ownedDocuments.length || purchasedDocumentIds.length;
 
@@ -72,20 +74,42 @@ function ResourcesScreenBase({
       {/* Background ambient glow */}
       <View style={styles.glowTop} />
 
-      {/* ── Refined Obsidian Violet Header ───────────────────────── */}
-      <View style={styles.header}>
-        <View style={styles.headerInner}>
-          <View style={styles.titleRow}>
-            <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220 }}>
-              <View style={styles.titleBadgeRow}>
-                <GraduationCap size={18} color={stitchColors.secondary} />
-                <Text style={styles.title} numberOfLines={2}>Ressources Académiques</Text>
+      {/* ── Refined Header (compact toolbar on desktop web) ─────── */}
+      <View style={[styles.header, isDesktopWeb && styles.desktopHeader]}>
+        <View style={[styles.headerInner, isDesktopWeb && styles.desktopHeaderInner]}>
+          <View style={[styles.titleRow, isDesktopWeb && styles.desktopTitleRow]}>
+            {!isDesktopWeb ? (
+              <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 220 }}>
+                <View style={styles.titleBadgeRow}>
+                  <GraduationCap size={18} color={stitchColors.secondary} />
+                  <Text style={styles.title} numberOfLines={2}>Ressources Académiques</Text>
+                </View>
+                <Text style={styles.subtitle} numberOfLines={2}>
+                  Annales d'examens, fiches de révision et rapports de référence
+                </Text>
               </View>
-              <Text style={styles.subtitle} numberOfLines={2}>
-                Annales d'examens, fiches de révision et rapports de référence
-              </Text>
-            </View>
+            ) : (
+              <View style={styles.desktopTabs}>
+                {([
+                  ['catalogue', `Épreuves et cours (${documents.length})`],
+                  ['courses', 'Mes cours'],
+                  ['library', `Bibliothèque (${ownedCount})`],
+                  ['reports', 'Rapports de stage'],
+                ] as const).map(([key, label]) => (
+                  <Pressable
+                    key={key}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: activeSubTab === key }}
+                    style={[styles.desktopTab, activeSubTab === key && styles.desktopTabActive]}
+                    onPress={() => setActiveSubTab(key)}
+                  >
+                    <Text style={[styles.desktopTabText, activeSubTab === key && styles.desktopTabTextActive]}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
 
+            {!isDesktopWeb && (
             <View style={styles.headerActions}>
               <Pressable
                 style={styles.writingBtn}
@@ -105,9 +129,11 @@ function ResourcesScreenBase({
                 </Pressable>
               )}
             </View>
+            )}
           </View>
 
-          {/* Modern Sub-Tab Pill Bar */}
+          {/* Modern Sub-Tab Pill Bar (mobile only; desktop renders it inline above) */}
+          {!isDesktopWeb && (
           <View style={styles.subTabBar}>
             <Pressable
               style={[styles.subTab, activeSubTab === 'catalogue' && styles.subTabActive]}
@@ -193,6 +219,7 @@ function ResourcesScreenBase({
               </Text>
             </Pressable>
           </View>
+          )}
         </View>
       </View>
 
@@ -284,6 +311,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: stitchColors.paperSoft,
   },
+  desktopPage: { backgroundColor: stitchColors.paper },
+  desktopHeader: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0, backgroundColor: stitchColors.paper, borderBottomWidth: 1, borderBottomColor: stitchColors.glassBorder },
+  desktopHeaderInner: { maxWidth: '100%', paddingHorizontal: 40 },
+  desktopTitleRow: { marginBottom: 0 },
+  desktopTabs: { flexDirection: 'row', gap: 30 },
+  desktopTab: { paddingBottom: 13, paddingTop: 4, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
+  desktopTabActive: { borderBottomColor: stitchColors.primary },
+  desktopTabText: { fontSize: 15, fontWeight: '500', color: stitchColors.inkMuted },
+  desktopTabTextActive: { fontSize: 15, fontWeight: '600', color: stitchColors.ink },
   headerInner: {
     width: '100%',
     maxWidth: 1040,

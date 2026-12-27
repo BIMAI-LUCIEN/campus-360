@@ -3,7 +3,6 @@
 // Component names + prop signatures are preserved for drop-in compatibility.
 import React from 'react';
 import {
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -485,33 +484,6 @@ export function BottomNav({
           );
         })}
       </View>
-    </View>
-  );
-}
-
-// ─── SideNav — barre latérale du site web, sur écran d'ordinateur (remplace la BottomNav) ──
-export function SideNav({ activeSection, onPress }: { activeSection: string; onPress: (section: string) => void }) {
-  return (
-    <View style={styles.sideNav} role="navigation" accessibilityLabel="Menu principal">
-      <Pressable onPress={() => onPress('home')} accessibilityLabel="Campus 360, accueil" style={styles.sideNavBrand}>
-        <Image source={{ uri: '/brand/logotype-couleur.svg' }} style={styles.sideNavLogo} resizeMode="contain" />
-      </Pressable>
-      {NAV_ITEMS.map(({ key, label, Icon }) => {
-        const active = activeSection === key;
-        return (
-          <Pressable
-            key={key}
-            testID={`nav-${key}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            onPress={() => onPress(key)}
-            style={({ pressed }) => [styles.sideNavItem, active && styles.sideNavItemActive, pressed && { opacity: 0.7 }]}
-          >
-            <Icon size={20} color={active ? stitchColors.white : stitchColors.inkMuted} strokeWidth={active ? 2.4 : 1.8} />
-            <Text style={[styles.sideNavLabel, active && styles.sideNavLabelActive]}>{label}</Text>
-          </Pressable>
-        );
-      })}
     </View>
   );
 }
@@ -1184,6 +1156,7 @@ export function SearchFilterBar({
           autoCorrect={false}
           autoCapitalize="none"
         />
+        {onFilterPress && (
         <Pressable
           onPress={onFilterPress}
           style={({ pressed }) => [
@@ -1198,6 +1171,7 @@ export function SearchFilterBar({
             strokeWidth={2}
           />
         </Pressable>
+        )}
       </View>
     </View>
   );
@@ -1435,29 +1409,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   btnSecondaryText: { fontFamily: SANS, fontSize: 15, fontWeight: '600', color: stitchColors.ink },
-
-  sideNav: {
-    width: 232,
-    paddingHorizontal: 14,
-    paddingTop: 22,
-    gap: 4,
-    backgroundColor: stitchColors.surface,
-    borderRightWidth: 1,
-    borderRightColor: stitchColors.paperSoft,
-  },
-  sideNavBrand: { paddingHorizontal: 10, marginBottom: 22 },
-  sideNavLogo: { width: 165, height: 26 },
-  sideNavItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 46,
-    paddingHorizontal: 14,
-    borderRadius: stitchRadius.md,
-  },
-  sideNavItemActive: { backgroundColor: stitchColors.sienna },
-  sideNavLabel: { fontFamily: SANS, fontSize: 15, fontWeight: '600', color: stitchColors.inkMuted },
-  sideNavLabelActive: { color: stitchColors.white, fontWeight: '700' },
 
   // BottomNav — Floating Clean White Capsule
   bottomNavWrap: {

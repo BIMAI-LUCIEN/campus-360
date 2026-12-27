@@ -58,6 +58,14 @@ const TYPE_TILES = [
   { key: 'memoire', label: 'Mémoire Complet' },
 ] as const;
 
+// Computer screen only: room to say what each document is for, and what it costs.
+const DESKTOP_TILE_TEXT: Record<(typeof TYPE_TILES)[number]['key'], { use: string; price: string }> = {
+  cv: { use: 'Adapté à l’offre que tu vises.', price: '2 crédits IA' },
+  lettre_motivation: { use: 'Écrite pour l’entreprise.', price: '2 crédits IA' },
+  stage: { use: 'De 25 à 45 pages, chapitre par chapitre.', price: 'Plan gratuit, puis 2 000 FCFA' },
+  memoire: { use: 'De 50 à 100 pages, chapitre par chapitre.', price: 'Plan gratuit, dès 1 000 FCFA' },
+};
+
 const shortDate = (value: string) => new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
 const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', web: 'Georgia, serif' }) as string;
@@ -226,6 +234,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
   const { width } = useWindowDimensions();
   const isCompact = width < 370;
   const isWide = width >= 720;
+  const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
 
   const [documents, setDocuments] = useState<Document[]>(() => cachedDocumentsList ?? []);
   const [loading, setLoading] = useState(() => cachedDocumentsList === null);
@@ -712,8 +721,8 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
 
   return (
     <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={styles.container}
+      style={[styles.scroll, isDesktopWeb && styles.desktopPage]}
+      contentContainerStyle={[styles.container, isDesktopWeb && styles.desktopContainer]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       refreshControl={
@@ -726,11 +735,15 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
       }
     >
       {/* Header — greeting + gradient question */}
-      <View style={styles.header}>
-        <Text style={styles.greeting}>Atelier de rédaction</Text>
-        <GradientText text="Qu'écris-tu aujourd'hui ?" size={isCompact ? 21 : 26} weight="700" style={styles.headerQuestion} />
+      <View style={[styles.header, isDesktopWeb && styles.desktopHeaderRow]}>
+        {!isDesktopWeb && (
+          <>
+            <Text style={styles.greeting}>Atelier de rédaction</Text>
+            <GradientText text="Qu'écris-tu aujourd'hui ?" size={isCompact ? 21 : 26} weight="700" style={styles.headerQuestion} />
+          </>
+        )}
         {iaCredits !== null && iaCredits > 0 && (
-          <View style={styles.creditsPill}>
+          <View style={[styles.creditsPill, isDesktopWeb && { marginTop: 0 }]}>
             <Sparkles size={12} color={stitchColors.sienna} strokeWidth={2} />
             <Text style={styles.creditsPillText}>{iaCredits} crédits IA</Text>
           </View>
@@ -738,48 +751,62 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
       </View>
 
       {/* Options de rédaction — icon tile grid */}
-      <View style={styles.optionsCard}>
-        <Text style={styles.optionsTitle}>Options de rédaction</Text>
-        <View style={styles.tileGrid}>
+      <View style={[styles.optionsCard, isDesktopWeb && styles.desktopOptionsCard]}>
+        {!isDesktopWeb && <Text style={styles.optionsTitle}>Options de rédaction</Text>}
+        <View style={[styles.tileGrid, isDesktopWeb && styles.desktopTileGrid]}>
           {TYPE_TILES.map((tile) => {
             const { Icon, color, tint } = docTheme(tile.key);
             return (
               <Pressable
                 key={tile.key}
                 accessibilityRole="button"
-                style={({ pressed }) => [styles.tile, isWide && styles.tileWide, pressed && styles.tilePressed]}
+                style={({ pressed }) => [
+                  styles.tile,
+                  isWide && styles.tileWide,
+                  isDesktopWeb && styles.desktopTile,
+                  pressed && styles.tilePressed,
+                ]}
                 onPress={() => chooseType(tile.key)}
               >
                 <View style={[styles.tileIcon, { backgroundColor: tint }]}>
                   <Icon size={20} color={color} strokeWidth={2} />
                 </View>
-                <Text style={styles.tileLabel} numberOfLines={2}>{tile.label}</Text>
-                <Text style={styles.tileBadge}>IA</Text>
+                <Text style={[styles.tileLabel, isDesktopWeb && styles.desktopTileLabel]} numberOfLines={2}>{tile.label}</Text>
+                {isDesktopWeb ? (
+                  <>
+                    <Text style={styles.desktopTileDesc}>{DESKTOP_TILE_TEXT[tile.key].use}</Text>
+                    <Text style={styles.desktopTilePrice}>{DESKTOP_TILE_TEXT[tile.key].price}</Text>
+                  </>
+                ) : (
+                  <Text style={styles.tileBadge}>IA</Text>
+                )}
               </Pressable>
             );
           })}
         </View>
       </View>
 
-      {/* ── Vitrine CV Officiel RH : choix du gabarit et de la photo ──── */}
-      <View style={styles.cvShowcaseCard}>
-        <Text style={styles.cvShowcaseTitle}>Mon CV officiel</Text>
-        <Text style={styles.cvShowcaseDesc}>
-          Choisis la mise en page, ajoute ta photo. Ce qui manque reste marqué [à compléter].
-        </Text>
-        <CvTemplatePickerButton value={cvTemplate} onChange={setCvTemplate} label="Design" compact />
-        {renderPhotoControls()}
-        <View style={styles.cvShowcaseActions}>
-          <Pressable
-            style={({ pressed }) => [styles.cvPreviewBtn, pressed && { opacity: 0.88 }]}
-            onPress={() => setCvPreviewVisible(true)}
-          >
-            <Eye size={15} color={stitchColors.white} strokeWidth={2.2} style={{ marginRight: 6 }} />
-            <Text style={styles.cvPreviewBtnText}>Aperçu du CV</Text>
-          </Pressable>
+      <View style={isDesktopWeb ? styles.desktopStudioSplit : undefined}>
+        {/* ── Vitrine CV Officiel RH : colonne gauche fixe sur desktop ──── */}
+        <View style={[styles.cvShowcaseCard, isDesktopWeb && styles.desktopCvColumn]}>
+          <Text style={styles.cvShowcaseTitle}>Mon CV officiel</Text>
+          <Text style={styles.cvShowcaseDesc}>
+            Choisis la mise en page, ajoute ta photo. Ce qui manque reste marqué [à compléter].
+          </Text>
+          <CvTemplatePickerButton value={cvTemplate} onChange={setCvTemplate} label="Design" compact />
+          {renderPhotoControls()}
+          <View style={styles.cvShowcaseActions}>
+            <Pressable
+              style={({ pressed }) => [styles.cvPreviewBtn, pressed && { opacity: 0.88 }]}
+              onPress={() => setCvPreviewVisible(true)}
+            >
+              <Eye size={15} color={stitchColors.white} strokeWidth={2.2} style={{ marginRight: 6 }} />
+              <Text style={styles.cvPreviewBtnText}>Aperçu du CV</Text>
+            </Pressable>
+          </View>
         </View>
-      </View>
 
+        <View style={isDesktopWeb ? styles.desktopDocsColumn : undefined}>
       <View style={styles.section}>
         <SectionHeader title="Mes CV" count={savedCvs.length} />
         {savedCvs.length === 0 ? (
@@ -872,6 +899,8 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
           </View>
         </>
       )}
+        </View>
+      </View>
 
       {/* ─── SAVED CV PREVIEW ──────────────────────────────────────────── */}
       {selectedSavedCv !== null && (
@@ -1349,6 +1378,18 @@ const styles = StyleSheet.create({
     maxWidth: 1040,
     alignSelf: 'center',
   },
+  desktopPage: { backgroundColor: stitchColors.paper },
+  desktopContainer: { maxWidth: '100%', paddingHorizontal: 40, paddingTop: 4, paddingBottom: 56 },
+  desktopHeaderRow: { flexDirection: 'row', marginBottom: 14 },
+  desktopOptionsCard: { padding: 0, marginBottom: 40, borderWidth: 0, backgroundColor: 'transparent', shadowOpacity: 0 },
+  desktopTileGrid: { maxWidth: 1180, flexDirection: 'row', flexWrap: 'nowrap', gap: 16 },
+  desktopTile: { flex: 1, width: undefined, minHeight: 186, padding: 20, borderRadius: stitchRadius.md, backgroundColor: stitchColors.paper, borderColor: stitchColors.glassBorder },
+  desktopTileLabel: { fontFamily: fontFamilies.displaySemi, fontSize: 18, letterSpacing: -0.4, marginTop: 6 },
+  desktopTileDesc: { fontSize: 14, lineHeight: 20, fontWeight: '400', color: stitchColors.inkMuted, marginTop: 4 },
+  desktopTilePrice: { fontSize: 13.5, fontWeight: '600', color: stitchColors.ink, marginTop: 'auto', paddingTop: 14 },
+  desktopStudioSplit: { maxWidth: 1180, flexDirection: 'row', alignItems: 'flex-start', gap: 48 },
+  desktopCvColumn: { width: 360, flexShrink: 0, marginBottom: 0, shadowOpacity: 0, borderColor: stitchColors.glassBorder },
+  desktopDocsColumn: { flex: 1, minWidth: 0 },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',

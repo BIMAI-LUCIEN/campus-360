@@ -60,6 +60,8 @@ import {
   type CategoryItem,
 } from '../GlassComponents';
 import { getRotatingJobBanner } from './StagesScreen';
+import { WebHome } from '../../web/WebHome';
+import { useIsDesktopWeb } from '../../web/useWebLayout';
 import { hasCustomFlyer } from '../AdaptiveOfferImage';
 import { analyzeJobMatch } from '../../features/stages/aiMatchEngine';
 import {
@@ -84,6 +86,8 @@ interface HomeScreenProps {
   onResources: () => void;
   onProfile: () => void;
   onProfileSaved?: (patch: ApplicationProfilePatch) => void;
+  /** Web on a computer: opens the offer in the Stages screen. */
+  onOpenOffer?: (jobId: string) => void;
 }
 
 const HOME_CATEGORIES: CategoryItem[] = [
@@ -105,12 +109,15 @@ function HomeScreenBase({
   onApplications,
   onDocuments,
   onResources,
-  onProfile: _onProfile,
+  onProfile,
   onProfileSaved,
+  profileComplete,
+  onOpenOffer,
 }: HomeScreenProps) {
   const { width } = useWindowDimensions();
   const isCompact = width < 380;
   const isWide = width >= 720;
+  const isDesktopWeb = useIsDesktopWeb();
   const carouselCardWidth = width < 500 ? Math.min(268, Math.max(222, Math.round(width * 0.68))) : 260;
 
   // Data already loaded in this session is shown at once when coming back to the tab.
@@ -284,6 +291,25 @@ function HomeScreenBase({
       : '';
   // Only real profile data: nothing is shown until the profile is loaded or filled in.
   const studiesLine = [studentProfile?.university, studentProfile?.faculty].filter(Boolean).join(' • ');
+
+  if (isDesktopWeb) {
+    return (
+      <WebHome
+        firstName={firstName}
+        studies={[studentProfile?.faculty, studentProfile?.level].filter(Boolean).join(', ')}
+        profileComplete={profileComplete}
+        offersCount={jobs.length}
+        offers={recommendedJobs}
+        applications={peekStudentApplications() ?? []}
+        loading={loading}
+        onOpenOffer={(job) => onOpenOffer?.(job.id)}
+        onStages={onStages}
+        onApplications={onApplications}
+        onDocuments={onDocuments}
+        onProfile={onProfile}
+      />
+    );
+  }
 
   return (
     <View style={styles.container}>

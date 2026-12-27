@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -164,6 +165,8 @@ function ProfileScreenBase({
   onSignOut,
   onDeleteAccount,
 }: ProfileScreenProps) {
+  const { width } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
   const handle = studentProfile?.email
     ? `@${studentProfile.email.split('@')[0]}`
     : '@campus360';
@@ -362,21 +365,25 @@ function ProfileScreenBase({
   return (
     <>
       <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.scrollContent}
+        style={[styles.container, isDesktopWeb && styles.desktopPage]}
+        contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.desktopScrollContent]}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── 1. En-tête Mon Profil ───────────────────────────────────── */}
-        <View style={styles.headerRow}>
-          <Text style={styles.headerTitle}>Mon Profil</Text>
-          <Pressable
-            onPress={onOpenNotificationsSettings}
-            style={({ pressed }) => [styles.bellBtn, pressed && { opacity: 0.8 }]}
-          >
-            <Bell size={18} color={stitchColors.ink} strokeWidth={2} />
-          </Pressable>
-        </View>
+        {/* ── 1. En-tête Mon Profil (sur ordinateur, WebPageTitle le remplace) ── */}
+        {!isDesktopWeb && (
+          <View style={styles.headerRow}>
+            <Text style={styles.headerTitle}>Mon Profil</Text>
+            <Pressable
+              onPress={onOpenNotificationsSettings}
+              style={({ pressed }) => [styles.bellBtn, pressed && { opacity: 0.8 }]}
+            >
+              <Bell size={18} color={stitchColors.ink} strokeWidth={2} />
+            </Pressable>
+          </View>
+        )}
 
+        <View style={isDesktopWeb ? styles.desktopSplit : undefined}>
+          <View style={isDesktopWeb ? styles.desktopLeftCol : undefined}>
         {/* ── 2. Carte d'Identité Étudiant Clean White ─────────────────── */}
         <View style={styles.profileCard}>
           <View style={styles.profileHeaderRow}>
@@ -482,7 +489,9 @@ function ProfileScreenBase({
         </View>
 
         {studentProfile?.id ? <DailyRewardsCard balance={balance} onEarned={onSync} /> : null}
+          </View>
 
+          <View style={isDesktopWeb ? styles.desktopRightCol : undefined}>
         {/* ── 4. Groupes de Menu Structurés Clean White ────────────────── */}
         <MenuCardGroup title="ACTIVITÉ & OUTILS" rows={activityRows} />
         <MenuCardGroup title="PARAMÈTRES & SÉCURITÉ" rows={settingsRows} />
@@ -507,9 +516,11 @@ function ProfileScreenBase({
             </View>
           </View>
         )}
+          </View>
+        </View>
 
         {/* Espace bas pour laisser respirer au-dessus de la BottomNav */}
-        <View style={{ height: 120 }} />
+        <View style={{ height: isDesktopWeb ? 48 : 120 }} />
       </ScrollView>
 
       {backgroundOpen && <CvBackgroundScreen visible={backgroundOpen} onClose={() => setBackgroundOpen(false)} />}
@@ -531,6 +542,11 @@ const styles = StyleSheet.create({
     maxWidth: 1040,
     alignSelf: 'center',
   },
+  desktopPage: { backgroundColor: stitchColors.paper },
+  desktopScrollContent: { maxWidth: '100%', paddingHorizontal: 40, paddingTop: 6 },
+  desktopSplit: { flexDirection: 'row', alignItems: 'flex-start', gap: 48, maxWidth: 1180 },
+  desktopLeftCol: { width: 380, flexShrink: 0 },
+  desktopRightCol: { flex: 1, minWidth: 0 },
 
   // 1. Header
   headerRow: {

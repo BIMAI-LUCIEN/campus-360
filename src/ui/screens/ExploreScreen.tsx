@@ -25,6 +25,7 @@ import {
   TrustBadgeStrip,
 } from '../GlassComponents';
 import type { CampusDocument, CampusPdfPack } from '../../types';
+import { DocumentRow, DocumentTableHead } from '../../web/WebDocumentRow';
 import {
   stitchColors,
   stitchSpacing,
@@ -69,8 +70,9 @@ function ExploreScreenBase({
   const [activeFilter, setActiveFilter] = useState('Tous');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const { width } = useWindowDimensions();
+  const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
 
-  const numColumns = width >= 960 ? 4 : width >= 640 ? 3 : 2;
+  const numColumns = isDesktopWeb ? 1 : width >= 960 ? 4 : width >= 640 ? 3 : 2;
   const horizontalPad = stitchSpacing.containerMargin;
   const columnGap = 12;
   const effectiveContainerWidth = Math.min(width, 1040);
@@ -132,33 +134,58 @@ function ExploreScreenBase({
           </View>
         )}
 
-        {/* Search */}
-        <View style={[styles.searchSection, hideHeader && { paddingTop: 12 }]}>
-          <SearchFilterBar
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Université, matière, niveau…"
-            style={{ paddingHorizontal: 0, marginBottom: 0 }}
-          />
-        </View>
-
-        {showShareButton && onSharePdfs && (
-          <View style={styles.shareSection}>
-            <SiennaButton
-              label="Ajouter des PDF"
-              icon={<Upload size={16} color={stitchColors.paper} />}
-              onPress={onSharePdfs}
-              fluid
-            />
-            <Text style={styles.shareNote}>{REWARD_LABEL}</Text>
+        {/* Search + Share toolbar (side-by-side compact row on desktop web) */}
+        {isDesktopWeb ? (
+          <View style={styles.desktopToolbarRow}>
+            <View style={{ flex: 1 }}>
+              <SearchFilterBar
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Matière, concours, établissement"
+                style={{ paddingHorizontal: 0, marginBottom: 0 }}
+              />
+            </View>
+            {showShareButton && onSharePdfs && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onSharePdfs}
+                style={({ pressed }) => [styles.desktopShareBtn, pressed && { opacity: 0.88 }]}
+              >
+                <Upload size={15} color={stitchColors.white} strokeWidth={2.2} />
+                <Text style={styles.desktopShareBtnTitle}>Ajouter des PDF</Text>
+              </Pressable>
+            )}
           </View>
+        ) : (
+          <>
+            <View style={[styles.searchSection, hideHeader && { paddingTop: 12 }]}>
+              <SearchFilterBar
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Université, matière, niveau…"
+                style={{ paddingHorizontal: 0, marginBottom: 0 }}
+              />
+            </View>
+
+            {showShareButton && onSharePdfs && (
+              <View style={styles.shareSection}>
+                <SiennaButton
+                  label="Ajouter des PDF"
+                  icon={<Upload size={16} color={stitchColors.paper} />}
+                  onPress={onSharePdfs}
+                  fluid
+                />
+                <Text style={styles.shareNote}>{REWARD_LABEL}</Text>
+              </View>
+            )}
+          </>
         )}
 
         {/* Filter pills */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}
+          contentContainerStyle={[styles.filterRow, isDesktopWeb && styles.desktopPadH]}
         >
           {FILTER_PILLS.map((pill) => (
             <GlassPill
@@ -172,7 +199,7 @@ function ExploreScreenBase({
         </ScrollView>
 
         {/* Count + PDF/Pack toggle */}
-        <View style={styles.viewToggle}>
+        <View style={[styles.viewToggle, isDesktopWeb && styles.desktopPadH]}>
           <Text style={styles.resultCount}>
             {filteredDocs.length} document{filteredDocs.length !== 1 ? 's' : ''} · {filteredPacks.length} pack{filteredPacks.length !== 1 ? 's' : ''}
           </Text>
@@ -191,14 +218,16 @@ function ExploreScreenBase({
             </Pressable>
           </View>
         </View>
+        {isDesktopWeb && viewMode === 'grid' && filteredDocs.length > 0 && <DocumentTableHead />}
       </View>
     ),
-    [hideHeader, documents.length, query, activeFilter, filteredDocs.length, filteredPacks.length, viewMode, showShareButton, onSharePdfs],
+    [hideHeader, documents.length, query, activeFilter, filteredDocs.length, filteredPacks.length, viewMode, showShareButton, onSharePdfs, isDesktopWeb],
   );
 
   const renderDocItem = useCallback(
     ({ item }: { item: CampusDocument }) => {
       const isOwned = ownedSet.has(item.id);
+      if (isDesktopWeb) return <DocumentRow document={item} owned={isOwned} onOpen={onBuyDocument} />;
       return (
         <View style={{ width: gridItemWidth, marginBottom: 12 }}>
           <DocumentGridCard
@@ -211,7 +240,7 @@ function ExploreScreenBase({
         </View>
       );
     },
-    [gridItemWidth, ownedSet, onBuyDocument],
+    [gridItemWidth, ownedSet, onBuyDocument, isDesktopWeb],
   );
 
   const renderPackItem = useCallback(
@@ -235,7 +264,7 @@ function ExploreScreenBase({
 
   if (loading) {
     return (
-      <View style={styles.centered}>
+      <View style={[styles.centered, isDesktopWeb && styles.desktopPage]}>
         <ActivityIndicator size="large" color={stitchColors.sienna} />
         <Text style={styles.loadingText}>Chargement du catalogue…</Text>
       </View>
@@ -244,7 +273,7 @@ function ExploreScreenBase({
 
   if (error) {
     return (
-      <View style={styles.centered}>
+      <View style={[styles.centered, isDesktopWeb && styles.desktopPage]}>
         <EmptyState
           icon={<Search size={26} color={stitchColors.inkSubtle} strokeWidth={1.5} />}
           title="Catalogue indisponible"
@@ -278,9 +307,9 @@ function ExploreScreenBase({
             onCta={onSharePdfs}
           />
         }
-        columnWrapperStyle={styles.gridRow}
-        style={styles.container}
-        contentContainerStyle={styles.listContent}
+        columnWrapperStyle={numColumns > 1 ? styles.gridRow : undefined}
+        style={[styles.container, isDesktopWeb && styles.desktopPage]}
+        contentContainerStyle={[styles.listContent, isDesktopWeb && styles.desktopListContent]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={8}
@@ -308,7 +337,7 @@ function ExploreScreenBase({
           body="Les bundles à prix réduit apparaîtront ici."
         />
       }
-      style={styles.container}
+      style={[styles.container, isDesktopWeb && styles.desktopPage]}
       contentContainerStyle={styles.listContent}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
@@ -406,6 +435,12 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingBottom: 120,
   },
+  desktopPage: { backgroundColor: stitchColors.paper },
+  desktopListContent: { maxWidth: '100%', paddingBottom: 56 },
+  desktopToolbarRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 40, paddingTop: 22, paddingBottom: 14 },
+  desktopShareBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 20, borderRadius: stitchRadius.sm, backgroundColor: stitchColors.primary },
+  desktopShareBtnTitle: { fontSize: 15, fontWeight: '600', color: stitchColors.white },
+  desktopPadH: { paddingHorizontal: 40 },
   gridRow: {
     gap: 12,
     paddingHorizontal: stitchSpacing.containerMargin,
