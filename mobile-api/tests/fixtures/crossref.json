@@ -1,0 +1,754 @@
+{
+ "search": {
+  "status": "ok",
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "message": {
+   "facets": {},
+   "total-results": 1504802,
+   "items": [
+    {
+     "publisher": "Agence Bibliographique de l'Enseignement Supérieur",
+     "abstract": "<jats:p xml:lang=\"fr\">Le domaine de la réparation et de la réhabilitation des ouvrages en béton armé est en pleine évolution. En effet, la plupart des ouvrages en béton armé, en particulier les structures marines, ont plus de 40 ans et beaucoup d’entre eux nécessitent des travaux de maintenance et de réparation vu leur état de dégradation. La corrosion des armatures occupe le premier rang des dégradations causant ainsi des désordres dans le béton jusqu'à la ruine partielle de l’ouvrage. Le coût engendré par ces réparations représente de grands enjeux économiques pour les maitres d’ouvrages. D’après la norme européenne EN 1504, il existe de nombreuses méthodes de réparation pour les ouvrages en béton armé (« produit et système pour la protection et la réparation des structures en béton »). Parmi lesquelles figure la réparation par mortiers, méthode choisie dans le cadre de ce projet de thèse. L’objectif principal de ce travail est de réaliser une analyse performantielle sur des mortiers de réparation industriels et de proposer un meilleur choix quant à l’utilisation de ces matériaux dans un milieu marin. Huit mortiers de réparation disponibles dans l'industrie ont été sélectionnés pour cette étude. Dans un premier temps, la formulation de ces mortiers a été estimée par la recherche des proportions de leurs constituants. Dans un deuxième temps, la quantification de leurs indicateurs de durabilité a été réalisée. Dans un troisième temps, l'objectif a été de quantifier leurs performances par des essais expérimentaux de corrosion accélérée sur des éprouvettes de béton armé réparé par ces mortiers. La méthode utilisée est la Spectroscopie d'Impédance Electrochimique. Enfin, une simulation de la pénétration des ions chlorures dans les mortiers de réparation a été réalisée, moyennant un modèle développé au laboratoire qui se base sur l’équation de Nernst-Planck.</jats:p>",
+     "DOI": "10.70675/96cf66d0zd4b4z4929z858czf85711f1400f",
+     "type": "dissertation",
+     "title": [
+      "Etude de la durabilité des systèmes béton armé : mortiers de réparation en milieu marin"
+     ],
+     "author": [
+      {
+       "ORCID": "https://orcid.org/0009-0000-4301-2579",
+       "authenticated-orcid": false,
+       "given": "Abderrahmane",
+       "family": "Soufi",
+       "sequence": "first",
+       "affiliation": [
+        {
+         "id": [
+          {
+           "id": "https://ror.org/04mv1z119",
+           "id-type": "ROR",
+           "asserted-by": "publisher"
+          }
+         ],
+         "name": "La Rochelle"
+        }
+       ],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        null
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.70675/96cf66d0zd4b4z4929z858czf85711f1400f"
+    },
+    {
+     "DOI": "10.51257/a-v2-c2317",
+     "title": [
+      "Béton armé - Règles BAEL - Pathologie des constructions en béton armé"
+     ],
+     "author": [
+      {
+       "given": "Jean",
+       "family": "PERCHAT",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        1998,
+        5
+       ]
+      ]
+     },
+     "container-title": [
+      "Les superstructures du bâtiment"
+     ],
+     "publisher": "Editions Techniques de l Ingenieur",
+     "type": "journal-article",
+     "URL": "https://doi.org/10.51257/a-v2-c2317"
+    },
+    {
+     "DOI": "10.51257/a-v1-c2317",
+     "title": [
+      "Béton armé - Règles BAEL - Pathologie des constructions en béton armé"
+     ],
+     "author": [
+      {
+       "given": "Jean",
+       "family": "BLÉVOT",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      },
+      {
+       "given": "Jean",
+       "family": "PERCHAT",
+       "sequence": "additional",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        1982,
+        10
+       ]
+      ]
+     },
+     "container-title": [
+      "Les superstructures du bâtiment"
+     ],
+     "publisher": "Editions Techniques de l Ingenieur",
+     "type": "journal-article",
+     "URL": "https://doi.org/10.51257/a-v1-c2317"
+    },
+    {
+     "DOI": "10.67599/anr-25-ce04-5559",
+     "issued": {
+      "date-parts": [
+       [
+        2026,
+        4,
+        1
+       ]
+      ]
+     },
+     "publisher": "Agence Nationale de la Recherche",
+     "type": "grant",
+     "URL": "https://doi.org/10.67599/anr-25-ce04-5559"
+    },
+    {
+     "DOI": "10.51257/a-v2-c2314",
+     "title": [
+      "Béton armé - Règles BAEL - Ossatures et éléments courants des structures en béton armé"
+     ],
+     "author": [
+      {
+       "given": "Jean",
+       "family": "PERCHAT",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        1995,
+        8
+       ]
+      ]
+     },
+     "container-title": [
+      "Les superstructures du bâtiment"
+     ],
+     "publisher": "Editions Techniques de l Ingenieur",
+     "type": "journal-article",
+     "URL": "https://doi.org/10.51257/a-v2-c2314"
+    },
+    {
+     "DOI": "10.51257/o-43805210",
+     "title": [
+      "Techniques du bâtiment : Construire en béton armé"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        null
+       ]
+      ]
+     },
+     "publisher": "Editions Techniques de l Ingenieur",
+     "type": "journal",
+     "URL": "https://doi.org/10.51257/o-43805210"
+    },
+    {
+     "DOI": "10.51257/a-v1-c2314",
+     "title": [
+      "Béton armé - Règles BAEL - Ossatures et éléments courants des structures en béton armé"
+     ],
+     "author": [
+      {
+       "given": "Jean",
+       "family": "BLÉVOT",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      },
+      {
+       "given": "Jean",
+       "family": "PERCHAT",
+       "sequence": "additional",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        1981,
+        10
+       ]
+      ]
+     },
+     "container-title": [
+      "Les superstructures du bâtiment"
+     ],
+     "publisher": "Editions Techniques de l Ingenieur",
+     "type": "journal-article",
+     "URL": "https://doi.org/10.51257/a-v1-c2314"
+    },
+    {
+     "DOI": "10.51257/a-v2-c2319",
+     "title": [
+      "Béton armé - Règles BAEL - Comportement expérimental des éléments en béton armé soumis à différents modes de sollicitations"
+     ],
+     "author": [
+      {
+       "given": "Jean",
+       "family": "PERCHAT",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        1998,
+        5
+       ]
+      ]
+     },
+     "container-title": [
+      "Les superstructures du bâtiment"
+     ],
+     "publisher": "Editions Techniques de l Ingenieur",
+     "type": "journal-article",
+     "URL": "https://doi.org/10.51257/a-v2-c2319"
+    }
+   ],
+   "items-per-page": 8,
+   "query": {
+    "start-index": 0,
+    "search-terms": null
+   }
+  }
+ },
+ "abstracts": {
+  "status": "ok",
+  "message-type": "work-list",
+  "message-version": "1.0.0",
+  "message": {
+   "facets": {},
+   "total-results": 247951,
+   "items": [
+    {
+     "publisher": "NACE International",
+     "abstract": "<jats:title>Abstract</jats:title>\n               <jats:p>Steel corrosion poses formidable concerns for long term reliability of reinforced concrete structures. In the United States, with its vast infrastructure of concrete and steel bridges, superhighways, and reinforced concrete buildings, billions of dollars have been spent on corrosion protection. Among the commercial technologies available today, migrating corrosion inhibitors (MCIs) show versatility in their use as admixtures, surface treatments, and in rehabilitation programs. The effectiveness of two commercial inhibitors applied to the reinforced concrete surface was evaluated. The corrosion behavior of the steel rebar was monitored using AC electrochemical impedance spectroscopy (EIS). Corrosion potentials and polarization resistance values corroborated the inhibiting effects of the amine carboxylate and amino alcohol chemistry in an aggressive environment. The MCI products have successfully inhibited corrosion of the rebar in a 3.5% NaCl solution for duration of testing. MCI protected samples showed an average corrosion rate of 0.34 μA/cm2 compared to untreated samples that were 1.50 μA/cm2. This will increase the life expectancy by more than 15 years. XPS analysis demonstrated the presence of inhibitor on the steel rebar surface indicating MCI migration through the concrete.</jats:p>",
+     "DOI": "10.5006/c2004-04323",
+     "type": "proceedings-article",
+     "title": [
+      "Improving Durability of Reinforced Concrete Structures Using Migrating Corrosion Inhibitors"
+     ],
+     "author": [
+      {
+       "given": "Behzad",
+       "family": "Bavarian",
+       "sequence": "additional",
+       "affiliation": [
+        {
+         "name": "Dept. of Manufacturing Systems Engineering & Management, College of Engineering and Computer Science, California State University, Northridge, USA"
+        }
+       ],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      },
+      {
+       "given": "Lisa",
+       "family": "Reiner",
+       "sequence": "additional",
+       "affiliation": [
+        {
+         "name": "Dept. of Manufacturing Systems Engineering & Management, College of Engineering and Computer Science, California State University, Northridge, USA"
+        }
+       ],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "container-title": [
+      "CORROSION 2004"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        2004,
+        3,
+        27
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.5006/c2004-04323"
+    },
+    {
+     "publisher": "IntechOpen",
+     "abstract": "<jats:p>Traditional reinforced concrete (RC) design has historically relied on time-consuming, iterative manual calculations to ensure structural safety. While effective for maintaining security, this method often hampers efficiency and innovation. Consequently, it has struggled to fully meet modern demands for sustainable and optimized construction. These approaches rely heavily on conservative assumptions, standardized material properties, and empirical rules. As a result, they lead to time-intensive design cycles, over-reinforced sections, and suboptimal outcomes in complex or non-standard scenarios. The inherent limitations in exploring high-dimensional design spaces and integrating multi-objective criteria (e.g., cost, durability, and environmental impact) restrict the potential for performance-based, adaptive, and resource-efficient structures. This chapter introduces artificial intelligence (AI)-driven design and optimization as a transformative paradigm shift. With the help of machine learning (ML), deep neural networks, genetic algorithms, and hybrid computational frameworks, it enables data-driven, predictive, and highly optimized RC systems. By automating generative design, topology optimization, and lifecycle performance forecasting, AI produces intelligent concrete structures that are stronger, lighter, and more sustainable. Despite its promise, the chapter also reviews key challenges such as data scarcity, interpretability of AI models, computational costs, regulatory compliance, and ethical concerns, underscoring the need for explainable AI and human–AI collaboration. Real-world case studies and meta-analyses highlight measurable environmental and economic benefits, advocating AI as a transformative paradigm for future sustainable construction. The chapter closes by calling for interdisciplinary efforts to advance reliable, transparent, and equitable AI adoption in structural engineering.</jats:p>",
+     "DOI": "10.5772/intechopen.1014050",
+     "type": "book-chapter",
+     "title": [
+      "Intelligent Concrete: AI-Driven Design and Optimization of Reinforced Concrete Structures"
+     ],
+     "author": [
+      {
+       "given": "Mohammad Mazedul",
+       "family": "Islam",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      },
+      {
+       "given": "Ahmed",
+       "family": "Sharif",
+       "sequence": "additional",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "container-title": [
+      "New Approaches in Reinforced Concrete - Durability, Corrosion, Rehabilitation and Intelligent Design [Working Title]"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        2026,
+        10,
+        6
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.5772/intechopen.1014050"
+    },
+    {
+     "publisher": "AMPP",
+     "abstract": "<jats:title>Abstract</jats:title>\n                  <jats:p>Corrosion of reinforced concrete for various civil infrastructure has been a challenge in certain aggressive environments. The effect of sulfates on the corrosion of steel in alkaline cementitious materials has not been widely addressed and discrepant findings have been presented in the literature and there remains interest to elucidate the role of sulfates in the corrosion of reinforced concrete. Testing is described with 0.4, 0.5 or 0.6 water-to-cement (w/c) ratio concrete exposed to either sulfate-or sulfate free- calcium hydroxide solution at earlier times during its curing and hydration. The OCP, Rp, and Rs were measured from the time of initial ponding to termination of the test after ~18 mo. Rebar exposed to sulfate free solutions remained in passive condition. Rebar with sulfate solution exposures showed a shift to more electronegative potentials and small Rp values, giving indication of the corrosion activity associated with the negative impact of the sulfates on steel passivation and concrete degradation. Rs values for the concrete specimens exposed to sulfate solutions gave indication that the sulfate solution ponding allowed for a decrease in the concrete electrical resistance whether it be due to increase in pore water conductivity or degradation of the cement paste. In addition to the effects of the concrete degradation, the sulfates created conditions where anodic electrochemical noise events, that can be indicative of metastable pitting, developed.</jats:p>",
+     "DOI": "10.5006/c2026-00185",
+     "type": "proceedings-article",
+     "title": [
+      "Durability and Corrosion of Reinforced Concrete Due to Sulfates"
+     ],
+     "author": [
+      {
+       "given": "Carla",
+       "family": "Reid",
+       "sequence": "additional",
+       "affiliation": [
+        {
+         "name": "Florida International University, Dept. of Civil and Environmental Engineering , 10555 W. Flager St. TAG city ENDTAG Miami &lt;/city&gt; , TAG state ENDTAG FL &lt;/state&gt; TAG postal-code ENDTAG 33174 &lt;/postal-code&gt; .",
+         "place": [
+          "U.S.A."
+         ]
+        }
+       ],
+       "role": [
+        {
+         "role": "author",
+         "vocabulary": "crossref"
+        }
+       ]
+      },
+      {
+       "given": "Kingsley",
+       "family": "Lau",
+       "sequence": "additional",
+       "affiliation": [
+        {
+         "name": "Florida International University, Dept. of Civil and Environmental Engineering , 10555 W. Flager St. TAG city ENDTAG Miami &lt;/city&gt; , TAG state ENDTAG FL &lt;/state&gt; TAG postal-code ENDTAG 33174 &lt;/postal-code&gt; .",
+         "place": [
+          "U.S.A."
+         ]
+        }
+       ],
+       "role": [
+        {
+         "role": "author",
+         "vocabulary": "crossref"
+        }
+       ]
+      }
+     ],
+     "container-title": [
+      "CONFERENCE 2026"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        2026,
+        3,
+        15
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.5006/c2026-00185"
+    },
+    {
+     "publisher": "ASTM International100 Barr Harbor Drive, PO Box C700, West Conshohocken, PA 19428-2959",
+     "abstract": "<jats:p>Portland cement and modified portland cement concrete overlays were placed on reinforced concrete base slabs containing differing quantities of added chlorides. The specimens were ponded intermittently with sodium chloride solution. Concrete overlays were effective in retarding the penetration of chloride ions. Resistance to chloride penetration was improved by decreasing the water/cement ratio of the concrete and by the use of a latex modifier or internally sealing with wax. Initially high concentrations of chloride ions within the base concrete were redistributed within the base and the overlay. The concrete overlays caused a decrease in corrosion activity of reinforcing steel embedded in concrete containing more chloride than the chloride content corrosion threshold. Cracks accelerated the onset of corrosion of intercepted reinforcing bars.</jats:p>",
+     "DOI": "10.1520/stp36059s",
+     "type": "book-chapter",
+     "title": [
+      "Concrete Overlays for the Protection of Reinforced Concrete Against Corrosion"
+     ],
+     "author": [
+      {
+       "given": "DG",
+       "family": "Manning",
+       "sequence": "first",
+       "affiliation": [
+        {
+         "name": "Ministry of Transportation and Communication 1 Research officer and concrete testing engineer , respectively, , Downsview, Ont., Canada ."
+        }
+       ],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      },
+      {
+       "given": "B",
+       "family": "Chojnacki",
+       "sequence": "additional",
+       "affiliation": [
+        {
+         "name": "Ministry of Transportation and Communication 1 Research officer and concrete testing engineer , respectively, , Downsview, Ont., Canada ."
+        }
+       ],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "container-title": [
+      "Durability of Building Materials and Components"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        1980,
+        1,
+        1
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.1520/stp36059s"
+    },
+    {
+     "publisher": "MDPI AG",
+     "abstract": "<jats:p>The design processes for reinforced concrete are changing. More often, durability targets are being achieved by using modelling. This paper compares some of the models available and the precision undertaken to obtain the data that underpins the calculations, and it reflects on the change in the environment that is known to be occurring. In addition, a review of the sustainability implications of durability is considered. It is concluded that there may be more sustainable methods to achieve a long life than simply increasing cement contents and covers.</jats:p>",
+     "DOI": "10.3390/cmd3030019",
+     "type": "journal-article",
+     "title": [
+      "Limitations in Modelling Reinforced Concrete Durability"
+     ],
+     "author": [
+      {
+       "ORCID": "https://orcid.org/0000-0003-1322-3759",
+       "authenticated-orcid": false,
+       "given": "Chris",
+       "family": "Atkins",
+       "sequence": "first",
+       "affiliation": [
+        {
+         "name": "Technical Principal, Materials and Corrosion Technology, Mott MacDonald, Altrincham WA14 1ES, UK"
+        }
+       ],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      },
+      {
+       "ORCID": "https://orcid.org/0000-0002-2815-1674",
+       "authenticated-orcid": false,
+       "given": "Paul",
+       "family": "Lambert",
+       "sequence": "additional",
+       "affiliation": [
+        {
+         "name": "Centre for Infrastructure Management, Sheffield Hallam University, Sheffield S1 1WB, UK"
+        }
+       ],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "container-title": [
+      "Corrosion and Materials Degradation"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        2022,
+        6,
+        26
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.3390/cmd3030019"
+    },
+    {
+     "publisher": "Association for Materials Protection and Performance (AMPP)",
+     "abstract": "<jats:p>Recently, a number of light rail systems have been built or extended in North America. Typical design lives of metallic and concrete transit structures are required to exceed 75 y, with exposure to de-icing salts, freeze/thaw, and the potential for stray currents. Measures to mitigate the risks of reinforcement corrosion to rail structures have progressed over the last century, with some diversion between the preferred practices in Europe and North America. One significant difference with large cost impacts on projects is the means and methods to achieve continuity of the reinforcing steel within rail structures to control stray currents to negligible levels. Herein we review the available standards and literature as it relates to the risks of stray current corrosion of reinforcing steel, specifically with respect to the requirement for welding reinforcing. Field measurements of steel resistivity taken during the construction of rail structures are presented to clarify the as-built condition. Taking into account the effect of stray currents on the chloride threshold for corrosion initiation, methods are recommended to achieve durability requirements for the least lifecycle cost to asset owners.</jats:p>",
+     "DOI": "10.5006/4167",
+     "type": "journal-article",
+     "title": [
+      "Durability in Design of Light Rail Reinforced Concrete Structures"
+     ],
+     "author": [
+      {
+       "ORCID": "https://orcid.org/0000-0001-5809-6808",
+       "authenticated-orcid": true,
+       "given": "Will",
+       "family": "Nash",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "role": "author",
+         "vocabulary": "crossref"
+        }
+       ]
+      }
+     ],
+     "container-title": [
+      "Corrosion"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        2023,
+        6,
+        9
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.5006/4167"
+    },
+    {
+     "publisher": "IntechOpen",
+     "abstract": "<jats:p>The majority of conventional rehabilitation practices are still prescriptive, reactive, and often unrelated to quantitative on-site performance indicators. This chapter presents a coherent, performance-based rehabilitation approach to further the interconnected imperatives of sustainability, resilience, and lifecycle cost-effectiveness. This paradigm, called From Cracks to Resilience, combines advanced multiphysics computer modeling, data-driven decision-making, and experimental insights from material science into a cohesive approach. Its foundation is a thorough, condition-informed sectional analysis supported by extensive field observations and a variety of nondestructive evaluation (NDE) and structural health monitoring (SHM) methods, such as electrochemical impedance spectroscopy, fiber-optic strain sensing, penetrating radar, and ultrasonic pulse velocity. These methods make it possible to quantitatively characterize deterioration mechanisms such as fatigue, alkali–silica reaction, carbonation, chloride intrusion, corrosion-induced cracking, and freeze–thaw damage. Beyond diagnostic evaluation, the framework rationally guides the choice, development, and improvement of sophisticated repair and retrofitting methods. These include near-surface mounted (NSM) reinforcement, steel jacketing, engineered cementitious composite (ECC) overlays, externally bonded carbon-fiber-reinforced polymer (CFRP) laminates, and electrochemical rehabilitation techniques. These changes are assessed using a multicriteria lens that takes into account not only increasing structural reliability and extending service life, but also lowering embodied carbon, improving constructability, and optimizing lifecycle costs holistically. As a result, the suggested method enables true performance-based retrofitting, allowing interventions to be carefully customized to a structure’s particular material state, distinct risk profile, and functional requirements. This goes beyond the constraints of prescriptive, code-minimum compliance and promotes a new paradigm of resilient and sustainable infrastructure stewardship.</jats:p>",
+     "DOI": "10.5772/intechopen.1015085",
+     "type": "book-chapter",
+     "title": [
+      "From Cracks to Resilience: An Integrated Rehabilitation Method and Performance-Based Retrofitting of Reinforced Concrete Structures"
+     ],
+     "author": [
+      {
+       "given": "Ali",
+       "family": "Biglarifadafan",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      },
+      {
+       "given": "Su-Gwang",
+       "family": "Jeong",
+       "sequence": "additional",
+       "affiliation": [],
+       "role": [
+        {
+         "vocabulary": "crossref",
+         "role": "author"
+        }
+       ]
+      }
+     ],
+     "container-title": [
+      "New Approaches in Reinforced Concrete - Durability, Corrosion, Rehabilitation and Intelligent Design [Working Title]"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        2026,
+        7,
+        29
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.5772/intechopen.1015085"
+    },
+    {
+     "publisher": "Wiley",
+     "abstract": "<jats:title>Abstract</jats:title><jats:p>For determination the electrolytic resistivity of concrete, resistances of realistic designed probes are measured during a one and two year period, respectively. Measurements are made with a commercially available instrument normally used for measuring earth resistances. Comparison to other usually applied methods show not only that the used method GEOHM is qualified for measuring the electrolytic resistance of concrete but also that the magnitude of measured values is realistic. To obtain electrolytic resistivities from these measurements the individual cell constant for the investigated system was derived from experimental research. First results of the in‐situ stored specimens are presented, intended future activities are sketched.</jats:p>",
+     "DOI": "10.1002/maco.200604019",
+     "type": "journal-article",
+     "title": [
+      "On‐site investigations on concrete resistivity – a parameter of durability calculation of reinforced concrete structures"
+     ],
+     "author": [
+      {
+       "given": "M.",
+       "family": "Büteführ",
+       "sequence": "first",
+       "affiliation": [],
+       "role": [
+        {
+         "role": "author",
+         "vocabulary": "crossref"
+        }
+       ]
+      },
+      {
+       "given": "C.",
+       "family": "Fischer",
+       "sequence": "additional",
+       "affiliation": [],
+       "role": [
+        {
+         "role": "author",
+         "vocabulary": "crossref"
+        }
+       ]
+      },
+      {
+       "given": "C.",
+       "family": "Gehlen",
+       "sequence": "additional",
+       "affiliation": [],
+       "role": [
+        {
+         "role": "author",
+         "vocabulary": "crossref"
+        }
+       ]
+      },
+      {
+       "given": "K.",
+       "family": "Menzel",
+       "sequence": "additional",
+       "affiliation": [],
+       "role": [
+        {
+         "role": "author",
+         "vocabulary": "crossref"
+        }
+       ]
+      },
+      {
+       "given": "U.",
+       "family": "Nürnberger",
+       "sequence": "additional",
+       "affiliation": [],
+       "role": [
+        {
+         "role": "author",
+         "vocabulary": "crossref"
+        }
+       ]
+      }
+     ],
+     "container-title": [
+      "Materials and Corrosion"
+     ],
+     "issued": {
+      "date-parts": [
+       [
+        2006,
+        12
+       ]
+      ]
+     },
+     "URL": "https://doi.org/10.1002/maco.200604019"
+    }
+   ],
+   "items-per-page": 8,
+   "query": {
+    "start-index": 0,
+    "search-terms": null
+   }
+  }
+ }
+}

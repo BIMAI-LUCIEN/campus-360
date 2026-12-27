@@ -2,7 +2,9 @@
 // document generation: retrieval split by source role, then the prompt blocks
 // and citations built in source-grounding.ts.
 
+import { databasePool } from './database';
 import { listDocumentFiles, searchChunks } from './document-files-db';
+import { writingWorks } from './references';
 import { buildGroundedContext, type Citation } from './source-grounding';
 
 export {
@@ -30,7 +32,8 @@ export const retrieveSourcesContext = async (input: {
   const selected = input.sourceIds
     ? Array.from(new Set(input.sourceIds.map((id) => id.toLowerCase()))).map((id) => byId.get(id)).filter((f): f is NonNullable<typeof f> => Boolean(f))
     : [...ready].reverse();
-  if (selected.length === 0) return null;
+  const works = await writingWorks(databasePool, input);
+  if (selected.length === 0 && !works.some((w) => !w.file_id)) return null;
 
   const personalIds = selected.filter((f) => f.source_role !== 'reference').map((f) => f.id);
   const referenceIds = selected.filter((f) => f.source_role === 'reference').map((f) => f.id);
@@ -41,5 +44,5 @@ export const retrieveSourcesContext = async (input: {
       : searchChunks({ documentId: input.documentId, userId: input.userId, fileIds, question: input.question, limit: perGroup });
   const [personalChunks, referenceChunks] = await Promise.all([search(personalIds), search(referenceIds)]);
 
-  return buildGroundedContext({ personalIds, personalChunks, referenceIds, referenceChunks });
+  return buildGroundedContext({ personalIds, personalChunks, referenceIds, referenceChunks, works });
 };

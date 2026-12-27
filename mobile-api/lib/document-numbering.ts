@@ -157,7 +157,7 @@ type FoundMarker = TodoMarker & { chars: Span[] };
 export const TODO = /\[([^[\]\n]{2,1000})\]|\(([^()\n]*(?:à|À|a|A)\s+v[ée]rifier[^()\n]*)\)/gi;
 export const CHECK_START = /^\s*(?:à|a)\s+v[ée]rifier/i;
 export const NOT_GAPS = [
-  /^\s*\d+(\s*[,;\-–]\s*\d+)*\s*$/,
+  /^\s*\d+(\s*[,;\-–]\s*\d+)*\s*(,\s*p\.\s*\d+\s*)?$/,
   /^\s*(\.{2,}|…)\s*$/,
   /^\s*(réf\.?|ref\.?|sic)(?![a-zà-ÿ])/i,
 ];
@@ -175,7 +175,8 @@ const decodeEntity = (entity: string): string => {
 const INLINE_TAG = /^<\/?(a|abbr|b|code|em|font|i|mark|s|small|span|strike|strong|sub|sup|u)\b/i;
 
 // The text the student sees, each character with its place in the HTML. Inline
-// tags add nothing, <br> is a space, any other tag ends the line.
+// tags add nothing, <br> is a space, any other tag ends the line. A citation and the
+// automatic bibliography are written from the works: their gaps are filled there.
 const visibleText = (html: string): { text: string; spans: Span[] } => {
   let text = '';
   const spans: Span[] = [];
@@ -185,12 +186,12 @@ const visibleText = (html: string): { text: string; spans: Span[] } => {
       spans.push({ start, end });
     }
   };
-  const token = /<aside\b[^>]*\bdoc-ai-suggestion\b[^>]*>[\s\S]*?<\/aside>|<!--[\s\S]*?-->|<[^>]+>|&#?[a-z0-9]+;|[\s\S]/gi;
+  const token = /<aside\b[^>]*\bdoc-ai-suggestion\b[^>]*>[\s\S]*?<\/aside>|<cite\b[^>]*\bdoc-cite\b[^>]*>[\s\S]*?<\/cite>|<div\b[^>]*\bdoc-bibliography\b[^>]*>[\s\S]*?<\/div>|<!--[\s\S]*?-->|<[^>]+>|&#?[a-z0-9]+;|[\s\S]/gi;
   for (const m of html.matchAll(token)) {
     const start = m.index ?? 0;
     const end = start + m[0].length;
     if (m[0].length > 1 && m[0][0] === '<') {
-      if (/^<br\b/i.test(m[0])) push(' ', start, end);
+      if (/^<(br|cite)\b/i.test(m[0])) push(' ', start, end);
       else if (!INLINE_TAG.test(m[0]) && !m[0].startsWith('<!--')) push('\n', start, end);
     } else if (m[0].length > 1) push(decodeEntity(m[0]), start, end);
     else push(m[0] === '\n' ? ' ' : m[0], start, end);

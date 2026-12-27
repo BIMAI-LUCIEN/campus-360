@@ -10,12 +10,15 @@ const PAIRS = [
   ['lib/document-cover.ts', '../src/features/documents/documentCover.ts'],
   ['lib/source-citations.ts', '../src/features/documents/sourceCitations.ts'],
   ['lib/document-numbering.ts', '../src/features/documents/documentNumbering.ts'],
+  ['lib/citation-style.ts', '../src/features/documents/citationStyle.ts'],
+  ['lib/writing-length.ts', '../src/features/documents/writingLength.ts'],
 ];
 
 const IMPORTS = [
   ["'./documentStyle'", "'./document-style'"],
   ["'./documentCover'", "'./document-cover'"],
   ["'./documentRender'", "'./document-render'"],
+  ["'./citationStyle'", "'./citation-style'"],
 ];
 
 const read = (file) => fs.readFileSync(path.resolve(file), 'utf8').replace(/\r\n/g, '\n');

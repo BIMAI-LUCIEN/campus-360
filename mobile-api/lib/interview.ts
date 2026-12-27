@@ -5,8 +5,8 @@
 
 import { z } from 'zod';
 
-import type { StudyField } from './document-outlines';
-import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, studentVoiceRules, voiceFor } from './writing-rules';
+import type { DocumentField } from './document-outlines';
+import { ACADEMIC_VISUALS_RULE, fieldRule, HTML_FORMAT_RULE, studentVoiceRules, voiceFor } from './writing-rules';
 
 export type InterviewQuestion = { id: string; question: string; hint: string };
 export type InterviewAnswers = Record<string, string>;
@@ -26,7 +26,7 @@ const q = (id: string, question: string, hint: string): InterviewQuestion => ({ 
 type Theme =
   | 'dedication' | 'acknowledgements' | 'foreword' | 'abstract' | 'introduction' | 'company'
   | 'internship' | 'analysis' | 'realisation' | 'review' | 'methodology' | 'theory' | 'results'
-  | 'discussion' | 'conclusion' | 'generic';
+  | 'discussion' | 'conclusion' | 'case' | 'generic';
 
 // Most specific patterns first.
 const THEMES: [RegExp, Theme][] = [
@@ -36,12 +36,13 @@ const THEMES: [RegExp, Theme][] = [
   [/(^resume|abstract)/, 'abstract'],
   [/^introduction/, 'introduction'],
   [/^conclusion/, 'conclusion'],
-  [/(structure d accueil|entreprise|presentation du terrain|marche|projet et problematique)/, 'company'],
+  [/(structure d accueil|etablissement d accueil|entreprise|presentation du terrain|marche|projet et problematique)/, 'company'],
   [/(deroulement|missions|organisation du (service|chantier)|organisation commerciale|activites)/, 'internship'],
-  [/(methodolog)/, 'methodology'],
+  [/(methodolog|materiel et methodes)/, 'methodology'],
   [/(cadre (theorique|juridique)|revue|etat de l art|etat de la question|normes)/, 'theory'],
   [/(analyse du besoin|conception|etudes techniques|problematique|analyse d un dossier)/, 'analysis'],
-  [/(realisation|travaux|actions menees|resultats obtenus|procedures)/, 'realisation'],
+  [/(etude d un cas|probleme de sante)/, 'case'],
+  [/(realisation|travaux|actions menees|resultats obtenus|procedures|lecons)/, 'realisation'],
   [/(resultats|evaluation|tests)/, 'results'],
   [/(discussion|propositions)/, 'discussion'],
   [/(bilan|recommandation|critique|difficultes)/, 'review'],
@@ -53,15 +54,24 @@ export const themeOf = (sectionTitle: string): Theme => {
 };
 
 // What "tools" means in each field, used in the internship / realisation questions.
-const FIELD_TOOLS: Record<StudyField, string> = {
+const FIELD_TOOLS: Record<DocumentField, string> = {
   informatique: 'langages, frameworks, logiciels, serveurs',
   gestion: 'logiciels comptables ou de gestion, tableaux Excel, procédures internes',
   marketing: 'outils de prospection, réseaux sociais, CRM, études de marché',
   btp: 'logiciels de calcul ou de dessin, matériel de chantier, normes appliquées',
   droit: 'textes de loi, codes, jurisprudence, dossiers consultés',
+  sante: 'matériel de soins ou de laboratoire, protocoles, fiches de surveillance',
+  agronomie: 'matériel agricole, semences, intrants, instruments de mesure, fiches de suivi',
+  education: 'programmes officiels, manuels, fiches de préparation, matériel didactique',
+  genie_electrique: 'appareils de mesure, logiciels de schéma ou de simulation, normes appliquées',
+  autre: 'logiciels, matériel, documents de travail',
 };
 
-const bank = (theme: Theme, field: StudyField, memoir: boolean): InterviewQuestion[] => {
+/** Health: nothing in the answers nor in the text may identify a patient. */
+const PATIENT_THEMES: Theme[] = ['internship', 'case', 'analysis', 'realisation', 'results', 'methodology', 'review'];
+const PATIENT_HINT = 'Ne donne ni nom ni détail qui permette de reconnaître un patient.';
+
+const bank = (theme: Theme, field: DocumentField, memoir: boolean): InterviewQuestion[] => {
   const tools = FIELD_TOOLS[field];
   switch (theme) {
     case 'dedication':
@@ -135,6 +145,14 @@ const bank = (theme: Theme, field: StudyField, memoir: boolean): InterviewQuesti
         q('result', 'Quel est le résultat concret ?', 'Ce qui existe maintenant et n’existait pas avant ; chiffres si possible.'),
         q('feedback', 'Qu’en ont dit ton encadreur ou les utilisateurs ?', ''),
       ];
+    case 'case':
+      return [
+        q('situation', 'Quel cas ou quel problème as-tu choisi d’étudier, et pourquoi ?', 'La situation de départ, sans rien qui identifie la personne.'),
+        q('observations', 'Qu’as-tu observé ou mesuré ?', 'Signes, chiffres, évolution dans le temps.'),
+        q('actions', 'Qu’a fait l’équipe, et quelle a été ta part ?', 'Étape par étape.'),
+        q('references', 'Quel protocole ou quelle référence s’applique ?', 'Protocole du service, recommandation, cours.'),
+        q('result', 'Quel a été le résultat, et qu’en retires-tu ?', ''),
+      ];
     case 'methodology':
       return [
         q('approach', 'Quelle approche as-tu choisie (qualitative, quantitative, mixte, étude de cas) ?', 'Et pourquoi.'),
@@ -187,8 +205,12 @@ const bank = (theme: Theme, field: StudyField, memoir: boolean): InterviewQuesti
   }
 };
 
-export const interviewQuestionsFor = (sectionTitle: string, kind: string, field: StudyField): InterviewQuestion[] =>
-  bank(themeOf(sectionTitle), field, kind === 'memoire');
+export const interviewQuestionsFor = (sectionTitle: string, kind: string, field: DocumentField): InterviewQuestion[] => {
+  const theme = themeOf(sectionTitle);
+  const questions = bank(theme, field, kind === 'memoire');
+  if (field !== 'sante' || !PATIENT_THEMES.includes(theme)) return questions;
+  return questions.map((item) => ({ ...item, hint: `${item.hint} ${PATIENT_HINT}`.trim() }));
+};
 
 // Keeps the answers matching the questions, trimmed; empty answers are dropped.
 export const cleanAnswers = (questions: InterviewQuestion[], answers: InterviewAnswers): InterviewAnswers => {
@@ -205,7 +227,7 @@ export type DraftPromptInput = {
   sectionTitle: string;
   documentTitle: string;
   kind: string;
-  field: StudyField;
+  field: DocumentField;
   questions: InterviewQuestion[];
   answers: InterviewAnswers;
   sourcesContext?: string;
@@ -225,6 +247,7 @@ export const buildDraftMessages = (input: DraftPromptInput): { role: 'system' | 
     isDedication ? 'Une dédicace tient en une à trois lignes courtes, sans titre.' : '',
     '',
     studentVoiceRules(voiceFor(input.kind)),
+    fieldRule(input.field),
     input.sourcesContext
       ? `- Tu peux aussi t'appuyer sur les extraits de ses sources ci-dessous ; cite chaque fait tiré d'un extrait avec son étiquette, par exemple [Source 2, p.3].
 - Ses propres documents (rapports journaliers, notes) donnent les faits vécus ; les références donnent l'appui théorique et méthodologique, jamais ses faits.`

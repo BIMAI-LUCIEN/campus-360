@@ -2,7 +2,7 @@ import { enforceAiQuota } from '@/lib/ai-quota';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
-import { DEFAULT_FIELD, fieldFromProfile, isStudyField, type StudyField } from '@/lib/document-outlines';
+import { fieldFromProfile, isDocumentField, OTHER_FIELD, type DocumentField } from '@/lib/document-outlines';
 import { normalizeHeadings } from '@/lib/document-render';
 import { getDocumentById, getSectionForInterview, saveSectionInterview } from '@/lib/documents-db';
 import {
@@ -59,9 +59,9 @@ const load = async (context: RouteContext, user: MobileUser) => {
   if (!document) return null;
   const section = await getSectionForInterview(id, sectionId);
   if (!section) return null;
-  const field: StudyField = isStudyField(document.field)
+  const field: DocumentField = isDocumentField(document.field)
     ? document.field
-    : fieldFromProfile(user.faculty, user.level) ?? DEFAULT_FIELD;
+    : fieldFromProfile(user.faculty, user.level) ?? OTHER_FIELD;
   const kind = document.template_type || 'stage';
   const questions = interviewQuestionsFor(section.title, kind, field);
   return { document, section, field, kind, questions, answers: storedAnswers(section.interview_answers) };

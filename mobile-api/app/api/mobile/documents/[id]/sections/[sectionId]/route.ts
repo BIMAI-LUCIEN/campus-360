@@ -6,6 +6,8 @@ import { getDocumentById, updateDocumentSection, deleteDocumentSection, replaceS
 import { VERSION_REASONS } from '@/lib/section-versions-core';
 import { sanitizeHtml } from '@/lib/sanitize-html';
 
+import { publicSubparts } from '@/lib/guided-writing';
+
 export const runtime = 'nodejs';
 
 export async function OPTIONS(request: NextRequest) {
@@ -52,7 +54,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         ? await replaceSectionText(documentId, sectionId, html, snapshot)
         : await updateDocumentSection(documentId, sectionId, payload);
     if (snapshot && Object.keys(rest).length > 0) await updateDocumentSection(documentId, sectionId, rest);
-    return withCors(NextResponse.json({ section }), request);
+    return withCors(NextResponse.json({ section: { ...section, subparts: publicSubparts(section.subparts) } }), request);
   } catch (error) {
     return withCors(mobileErrorResponse(error, request), request);
   }

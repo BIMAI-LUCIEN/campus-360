@@ -18,7 +18,7 @@ const WRITTEN = (title) => !/^(page de garde|sommaire|liste des|bibliographie|an
 
 test('chaque section rédigée de chaque plan reçoit 1 à 6 questions ciblées', () => {
   for (const kind of ['stage', 'memoire']) {
-    for (const field of STUDY_FIELDS) {
+    for (const field of [...STUDY_FIELDS, 'autre']) {
       for (const title of outlineFor(kind, field).filter(WRITTEN)) {
         const questions = interviewQuestionsFor(title, kind, field);
         assert.ok(questions.length >= 1 && questions.length <= 6, `${kind}/${field}/${title}`);
@@ -38,6 +38,15 @@ test('les questions s’adaptent à la filière et au type', () => {
   assert.ok(intro('memoire').includes('hypotheses'));
   assert.ok(!intro('stage').includes('hypotheses'));
   assert.equal(themeOf('Dédicaces et Remerciements'), 'acknowledgements');
+});
+
+test('santé : les questions protègent le patient et l’IA emploie des initiales fictives', () => {
+  const cas = interviewQuestionsFor('Chapitre 3 : Étude d’un cas ou d’un problème de santé observé', 'stage', 'sante');
+  assert.ok(cas.length >= 4 && cas.every((x) => /reconnaître un patient/.test(x.hint)));
+  assert.ok(interviewQuestionsFor('Remerciements', 'stage', 'sante').every((x) => !/patient/.test(x.hint)));
+  const prompt = (field) => buildDraftMessages({ sectionTitle: 'Chapitre 3', documentTitle: 'R', kind: 'stage', field, questions: cas, answers: { situation: 'x' } })[0].content;
+  assert.match(prompt('sante'), /initiales fictives/);
+  assert.doesNotMatch(prompt('gestion'), /patient/);
 });
 
 test('cleanAnswers ne garde que les réponses aux questions posées, sans vide', () => {

@@ -33,9 +33,28 @@ const chatSchema = z
     profileContext: z.record(z.string(), z.string()).optional().default({}),
     // CV and letter only: the offer aimed at, and an old CV just imported.
     offer: careerOfferSchema.nullish(),
+    // Report or thesis (module 46): the plan comes on its own screen, the cover is asked here.
+    guided: z.boolean().optional(),
     background: cvBackgroundSchema.nullish(),
   })
   .passthrough();
+
+// What the plan and the cover need. The plan itself is proposed on the next screen.
+const guidedDirectives = (documentType: 'stage' | 'memoire'): string[] => [
+  ...(documentType === 'stage'
+    ? [
+        `Commence par le travail : missions, tâches réalisées, outils, résultats, difficultés. C'est la matière du rapport.`,
+        `Puis demande ce qui manque pour la page de garde, une question à la fois : les dates de début et de fin du stage, l'entreprise et sa ville, l'encadreur dans l'entreprise, l'encadreur académique.`,
+      ]
+    : [
+        `Commence par le travail : sujet, problématique, objectifs, terrain, méthode, données et résultats déjà obtenus. C'est la matière du mémoire.`,
+        `Puis demande ce qui manque pour la page de garde, une question à la fois : le directeur ou l'encadreur académique ; s'il y a eu un stage ou un terrain, la structure, l'encadreur sur place et les dates.`,
+      ]),
+  `Demande aussi si l'école impose un nombre de pages, un plan ou des parties obligatoires.`,
+  `Si l'étudiant répond qu'il ne sait pas, note-le et passe à la question suivante : ne repose pas la même. L'information restera à compléter dans le document.`,
+  `Ne propose pas de plan ni de chapitres : l'application le fait à l'écran suivant, et l'étudiant pourra le modifier.`,
+  `Quand tu as de quoi faire un plan, dis-le en une phrase et invite à toucher « Voir mon plan ».`,
+];
 
 export async function POST(request: NextRequest) {
   try {
@@ -46,9 +65,9 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json().catch(() => ({}));
     const parsed = chatSchema.safeParse(body);
-    const { messages, documentType, profileContext, offer, background } = parsed.success
+    const { messages, documentType, profileContext, offer, background, guided } = parsed.success
       ? parsed.data
-      : { messages: [], documentType: 'stage' as const, profileContext: {}, offer: null, background: null };
+      : { messages: [], documentType: 'stage' as const, profileContext: {}, offer: null, background: null, guided: false };
 
     // A CV or a letter starts from what the student already has: the old CV just
     // imported, else the background saved on the account, and the offer aimed at.
@@ -83,6 +102,10 @@ export async function POST(request: NextRequest) {
       stage: [`Collecte l'établissement, l'entreprise, la période, les missions, outils et apprentissages du stage.`],
       blank: [`Collecte le sujet, le public cible, l'objectif et la structure attendue du document.`],
     };
+
+    if (guided && (documentType === 'stage' || documentType === 'memoire')) {
+      scenarioDirectives[documentType] = guidedDirectives(documentType);
+    }
 
     const systemPrompt = [
       `Tu prépares la rédaction du document (${documentType}) d'un étudiant en lui posant des questions courtes.`,

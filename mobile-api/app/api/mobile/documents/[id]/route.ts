@@ -14,6 +14,7 @@ import {
 } from '@/lib/document-style';
 import { documentStylePatchSchema } from '@/lib/document-style-schema';
 import { canStoreFiles, deleteStoredFile } from '@/lib/file-storage';
+import { publicSubparts } from '@/lib/guided-writing';
 import { isWritingUnlocked } from '@/lib/writing-access';
 
 export const runtime = 'nodejs';
@@ -70,8 +71,8 @@ export async function GET(request: NextRequest, context: RouteContext) {
     const [sections, writingUnlocked] = await Promise.all([getDocumentSections(id), isWritingUnlocked(userId, document)]);
     return withCors(
       NextResponse.json({
-        document: { ...document, writing_job: undefined, document_style: resolveStyle(document.document_style), writing_unlocked: writingUnlocked },
-        sections,
+        document: { ...document, writing_job: undefined, writing_plan: undefined, document_style: resolveStyle(document.document_style), writing_unlocked: writingUnlocked },
+        sections: sections.map((s) => ({ ...s, subparts: publicSubparts(s.subparts) })),
       }),
       request,
     );
@@ -125,7 +126,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     const document = await updateDocumentSettings(id, userId, { ...settings, ...styleUpdate });
     return withCors(
-      NextResponse.json({ document: { ...document, writing_job: undefined, document_style: resolveStyle(document.document_style) } }),
+      NextResponse.json({ document: { ...document, writing_job: undefined, writing_plan: undefined, document_style: resolveStyle(document.document_style) } }),
       request,
     );
   } catch (error) {

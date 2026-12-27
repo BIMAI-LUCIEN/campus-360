@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { buildDocumentDocx } from '@/lib/document-docx';
+import { databasePool } from '@/lib/database';
 import { getDocumentExportPolicy } from '@/lib/document-export-policy';
 import { loadDocumentImages, readImageSize } from '@/lib/document-images';
 import { resolveStyle } from '@/lib/document-style';
@@ -9,6 +10,7 @@ import { isEmptyEditorHtml, stripEditorPlaceholder } from '@/lib/editor-html';
 import { attachmentDisposition, documentDownloadName } from '@/lib/document-filename';
 import type { DocxImage } from '@/lib/html-to-docx';
 import { mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
+import { withCitations } from '@/lib/references';
 
 export const runtime = 'nodejs';
 
@@ -38,7 +40,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
 
     const style = resolveStyle(document.document_style);
-    const storedSections = await getDocumentSections(id);
+    const storedSections = await withCitations(databasePool, id, document.citation_style, await getDocumentSections(id));
     const logoIds = [style.cover.schoolLogoFileId, style.cover.companyLogoFileId, style.cover.departmentLogoFileId].filter((v): v is string => Boolean(v));
     const loaded = await loadDocumentImages(
       [...storedSections.map((s) => s.content_html || ''), ...logoIds.map((logoId) => `<img data-file-id="${logoId}">`)].join('\n'),

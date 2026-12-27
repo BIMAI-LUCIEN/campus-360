@@ -371,6 +371,10 @@ const blocksOf = (nodes: HtmlNode[], ctx: Context, inheritedFormat: RunFormat = 
           }));
           break;
         }
+        if ((node.attrs.class || '').includes('doc-reference')) {
+          out.push(new Paragraph({ children: toRuns(trimRuns(node.children), inheritedFormat), alignment: AlignmentType.LEFT, spacing: { after: 120 }, indent: { left: 709, hanging: 709 } }));
+          break;
+        }
         out.push(new Paragraph({
           children: toRuns(trimRuns(node.children), inheritedFormat),
           alignment,

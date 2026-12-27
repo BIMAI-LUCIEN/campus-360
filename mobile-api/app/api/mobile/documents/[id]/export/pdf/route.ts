@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { databasePool } from '@/lib/database';
 import { getDocumentExportPolicy } from '@/lib/document-export-policy';
 import { inlineDocumentImages, loadDocumentImages } from '@/lib/document-images';
 import { renderDocumentPdf, type LoadedLogo } from '@/lib/document-pdf';
 import { escapeHtml, FONT_STACKS } from '@/lib/document-render';
+import { planHtml, type WritingPlan } from '@/lib/document-plan';
 import { resolveStyle } from '@/lib/document-style';
 import { getDocumentById, getDocumentSections } from '@/lib/documents-db';
 import { isEmptyEditorHtml, stripEditorPlaceholder } from '@/lib/editor-html';
 import { attachmentDisposition, documentDownloadName } from '@/lib/document-filename';
 import { mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-access';
+import { withCitations } from '@/lib/references';
 import { renderHtmlToPdf } from '@/lib/pdf-render';
 import { enforceRateLimit, rateLimitFailedResponse } from '@/lib/route-rate-limit';
 
@@ -65,7 +68,18 @@ export async function GET(request: NextRequest, context: RouteContext) {
     }
 
     const style = resolveStyle(document.document_style);
-    const storedSections = await getDocumentSections(id);
+    // ?content=plan: the cover and the plan only, to show the supervisor before the writing.
+    const plan = request.nextUrl.searchParams.get('content') === 'plan' ? ((document.writing_plan as WritingPlan | null)?.parts ?? null) : undefined;
+    if (plan === null) {
+      return withCors(NextResponse.json({ error: 'Ce document n’a pas encore de plan.' }, { status: 409 }), request);
+    }
+    const allSections = await getDocumentSections(id);
+    const storedSections = plan
+      ? [
+          ...allSections.filter((s) => /^page de garde/i.test(s.title.trim())),
+          { id: 'plan', title: 'Plan détaillé', content_html: planHtml(plan) },
+        ]
+      : await withCitations(databasePool, id, document.citation_style, allSections);
 
     // Uploaded images (and cover logos) are embedded as data URIs.
     const logoIds = [style.cover.schoolLogoFileId, style.cover.companyLogoFileId, style.cover.departmentLogoFileId].filter((v): v is string => Boolean(v));

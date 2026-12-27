@@ -9,6 +9,7 @@ import {
   type SourceRole,
 } from './document-files-db';
 import { htmlToText } from './html-text';
+import { readReferencesQuietly } from './reference-reader';
 import { safeFetch, SafeFetchError } from './safe-fetch';
 import { decodeText, ExtractionError, extractPlainText, extractSource, type ExtractedSource } from './source-extraction';
 
@@ -27,7 +28,9 @@ const indexExtracted = async (file: DocumentFileRow, extracted: ExtractedSource)
   const chunks = chunkPages(extracted.pages);
   if (chunks.length === 0) throw new ExtractionError('Cette source ne contient aucun texte exploitable.');
   await replaceChunks(file, chunks);
-  return (await setFileReady(file.id, file.user_id, extracted.pageCount)) ?? file;
+  const ready = (await setFileReady(file.id, file.user_id, extracted.pageCount)) ?? file;
+  if (ready.source_role === 'reference') void readReferencesQuietly({ documentId: ready.document_id, userId: ready.user_id });
+  return ready;
 };
 
 // Indexes an already-stored upload. Never throws: failures are recorded on the row.

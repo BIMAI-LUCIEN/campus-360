@@ -14,6 +14,8 @@ export const AI_ROUTE_LIMITS = {
   generate: { max: 10, windowMs: 600_000 },
   'generate-full': { max: 5, windowMs: 600_000 },
   'onboard-chat': { max: 30, windowMs: 600_000 },
+  'document-plan': { max: 10, windowMs: 600_000 },
+  'document-references': { max: 10, windowMs: 600_000 },
   'defense-coach': { max: 20, windowMs: 600_000 },
   diagram: { max: 20, windowMs: 600_000 },
   'ai-editor': { max: 60, windowMs: 60_000 },

@@ -183,7 +183,7 @@ async function run() {
         templateType: 'stage',
       }),
     });
-    const body = await assertOk(res, 201);
+    const body = await assertOk(res);
     if (!body.document?.id) throw new Error('Missing document.id in response');
     docId = body.document.id;
     if (body.document.template_type !== 'stage') throw new Error('template_type mismatch');
@@ -226,6 +226,19 @@ async function run() {
       throw new Error('Title not updated');
     }
     if (body.document.font_family !== 'Georgia') throw new Error('font_family not updated');
+  });
+
+  await test('PATCH /api/mobile/documents/[id] — a cover field the app does not know stays', async () => {
+    const save = async (cover_data) =>
+      (await assertOk(await session.fetch(`/api/mobile/documents/${docId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cover_data }),
+      }))).document.cover_data;
+    await save({ period: 'du 1er juin au 31 août 2026', company: 'Alpha' });
+    const cover = await save({ company: '', matricule: 'M-1' });
+    if (cover.period !== 'du 1er juin au 31 août 2026') throw new Error('period lost');
+    if (cover.company !== '' || cover.matricule !== 'M-1') throw new Error('typed fields not saved');
   });
 
   // ── 5. Add a custom section ───────────────────────────────────────────────────

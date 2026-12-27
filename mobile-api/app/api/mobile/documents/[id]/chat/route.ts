@@ -8,11 +8,12 @@ import { llmRewriteFor, openRouterFetch, outputTokensFor, modelRequestOptions, w
 import { enforceRateLimit } from '@/lib/route-rate-limit';
 import { markCited, retrieveSourcesContext, stripHtml, type Citation } from '@/lib/source-context';
 import { isSummary, summaryRules } from '@/lib/full-writing';
+import { relinkCitations } from '@/lib/citation-style';
 import { citeSources } from '@/lib/source-citations';
 import { sanitizeHtml, stripCodeFence } from '@/lib/sanitize-html';
 import { isWritingUnlocked, withSectionDraft } from '@/lib/writing-access';
 import { careerOnlyRule } from '@/lib/writing-access-core';
-import { ACADEMIC_VISUALS_RULE, HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules, voiceFor } from '@/lib/writing-rules';
+import { ACADEMIC_VISUALS_RULE, fieldRule, HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules, voiceFor } from '@/lib/writing-rules';
 
 export const runtime = 'nodejs';
 
@@ -80,11 +81,13 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
     const answer = async (premium = false) => {
       let outline = '';
       let openText = '';
+      let openHtml = '';
       let sectionCut = false;
       try {
         const sections = await getDocumentSections(id);
         const open = sections.find((s) => (currentSectionId ? s.id === currentSectionId : s.title === currentSectionTitle));
         const readable = (html: string) => stripHtml(html.replace(/<\/(p|h[1-6]|li|tr|blockquote)>/gi, ' ¶ ')).replace(/( ¶ ?)+/g, '\n');
+        openHtml = open?.content_html || '';
         openText = open ? readable(open.content_html || '') : '';
         sectionCut = openText.length > MAX_SECTION_CHARS;
         openText = openText.slice(0, MAX_SECTION_CHARS);
@@ -148,6 +151,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         citationRules,
         '',
         studentVoiceRules(voiceFor(document.template_type)),
+        fieldRule(document.field),
         '',
         action === 'draft_section'
           ? `L'étudiant te demande le contenu complet de la section « ${currentSectionTitle} », à partir des sources et de vos échanges.
@@ -206,7 +210,7 @@ ${HTML_FORMAT_RULE}`
           const polished = await polishAiTics(reply, llmRewriteFor(userId));
           // Inserted as HTML in the editor: sanitized here, not only when the section is saved.
           const draft = sanitizeHtml(
-            stripCodeFence(stripRepeatedTitle(citeSources(polished.html, citations ?? []), currentSectionTitle || '')),
+            relinkCitations(stripCodeFence(stripRepeatedTitle(citeSources(polished.html, citations ?? []), currentSectionTitle || '')), openHtml),
           );
           if (!draft) continue;
           return respond(draft, citations ? markCited(polished.html, citations) : undefined);

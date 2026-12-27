@@ -12,7 +12,7 @@ import { llmRewriteFor, openRouterFetch, outputTokensFor, modelRequestOptions, w
 import { EDIT_ACTIONS, editProblem, editRules, MAX_EDIT_CHARS } from '@/lib/text-edit';
 import { withSectionDraft } from '@/lib/writing-access';
 import { careerOnlyRule } from '@/lib/writing-access-core';
-import { HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules, voiceFor } from '@/lib/writing-rules';
+import { fieldRule, HTML_FORMAT_RULE, polishAiTics, stripRepeatedTitle, studentVoiceRules, voiceFor } from '@/lib/writing-rules';
 
 export const runtime = 'nodejs';
 
@@ -197,6 +197,7 @@ export async function POST(request: NextRequest) {
         `Tu pars uniquement de sa consigne et de son texte : le résultat doit pouvoir passer pour le sien.`,
         '',
         studentVoiceRules(voiceFor(document.template_type)),
+        fieldRule(document.field),
         '',
         HTML_FORMAT_RULE,
         `- Pas de balise <head>, <script>, ni de bloc de code markdown. Renvoie directement le fragment HTML.`,

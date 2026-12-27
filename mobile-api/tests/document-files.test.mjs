@@ -60,7 +60,7 @@ const makePng = () => {
 const signIn = async ({ email, password }) => {
   const res = await fetch(`${BASE_URL}/api/auth/sign-in/email`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Expo-Origin': 'campus360://' },
     body: JSON.stringify({ email, password }),
   });
   assert.equal(res.status, 200, `connexion refusée pour le compte de test (${res.status})`);

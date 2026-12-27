@@ -4,8 +4,9 @@ import { databasePool } from './database';
 import type { LlmMessage } from './llm';
 import { MobileApiError } from './mobile-access';
 import { EXTERNAL_CV_PRICE, REPORT_PRICE, THESIS_CHAPTER_PRICE, THESIS_FLAT_PRICE } from './pricing';
+import { isDocumentPaidOn } from './writing-access-core';
 import { HTML_FORMAT_RULE, studentVoiceRules, voiceFor } from './writing-rules';
-import { chargeWorkshopOn, refundWorkshopOn, WorkshopFirstPartUsedError, WorkshopFundsError, type WorkshopClient } from './workshop-charge-core';
+import { chargeWorkshopOn, refundWorkshopOn, WorkshopFirstPartUsedError, WorkshopFundsError, type WorkshopClient, type WorkshopStep } from './workshop-charge-core';
 
 // AI writing workshop (Ressources > Atelier IA / "Utiliser ce plan"): the plan
 // is free; then a report or CV is written in one go and a thesis chapter by
@@ -132,6 +133,12 @@ export const chargeWorkshop = async (userId: string, input: WorkshopRequest) => 
   }
 };
 
+/** One chapter written along the plan: nothing to pay when it, or the whole thesis, already is. */
+export const chargeThesisChapterOn = async (client: WorkshopClient, userId: string, documentId: string, chapter: WorkshopStep) =>
+  (await isDocumentPaidOn(client, userId, documentId))
+    ? { charged: 0, reference: null }
+    : chargeWorkshopOn(client, userId, chapter, WORKSHOP_STEP_PRICES);
+
 /** Gives the coins back when the AI could not write the document. */
-export const refundWorkshop = async (userId: string, input: WorkshopRequest, reference: string) =>
+export const refundWorkshop = async (userId: string, input: WorkshopStep, reference: string) =>
   inTransaction((client) => refundWorkshopOn(client, userId, input, reference));

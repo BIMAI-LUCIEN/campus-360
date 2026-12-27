@@ -8,6 +8,7 @@ import { mobileErrorResponse, requireMobileUser, withCors } from '@/lib/mobile-a
 import { requireAskedPdf, textOfPdf } from '@/lib/pdf-access';
 import { addPdfSource } from '@/lib/pdf-source';
 import { unreadableMessage } from '@/lib/pdf-text';
+import { readReferencesQuietly } from '@/lib/reference-reader';
 import { enforceRateLimit } from '@/lib/route-rate-limit';
 import { parsePublicUrl, SafeFetchError } from '@/lib/safe-fetch';
 import { ingestTextSource, ingestUrlSource } from '@/lib/source-ingest';
@@ -87,6 +88,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       if (problem) return json(request, { error: problem.message }, problem.status);
       const added = await addPdfSource(databasePool, { documentId, userId }, pdf, text);
       if (!added) return json(request, { error: 'Ce PDF ne contient aucun texte exploitable.' }, 422);
+      if (added.created) void readReferencesQuietly({ documentId, userId });
       return json(request, { source: toPublicFile(added.file), alreadyAdded: !added.created });
     }
 

@@ -41,6 +41,19 @@ export class WorkshopFirstPartUsedError extends Error {
   }
 }
 
+/**
+ * One chapter of a thesis whose plan is validated. The chapter is known by its section, so a
+ * plan changed later never moves a payment from one chapter to another.
+ */
+export const thesisChapterStep = (generationId: string, sectionId: string): WorkshopStep => ({
+  type: 'THESIS',
+  step: 'chapter',
+  thesisMode: 'chapitre',
+  generationId,
+  // Far above the numbers 1 to 12 of the purchases made before the plans.
+  chapterIndex: 1000 + parseInt(sectionId.replace(/-/g, '').slice(0, 7), 16),
+});
+
 export const workshopReference = (input: WorkshopStep): string => {
   const base = `workshop:${input.generationId}`;
   if (input.type !== 'THESIS' || input.step !== 'chapter') return base;

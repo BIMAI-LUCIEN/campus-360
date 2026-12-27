@@ -103,6 +103,12 @@ export const studentVoiceRules = (voice: WritingVoice = 'je'): string =>
     `- ${MISSING_INFO_RULE}`,
   ].join('\n');
 
+/** What a field adds to the writing rules. Health: no patient can be recognised. */
+export const fieldRule = (field: string | null | undefined): string =>
+  field === 'sante'
+    ? '- Secret médical : aucun nom, aucune adresse, aucun numéro de dossier ni détail qui permette de reconnaître un patient, même si l’étudiant l’a donné. Un patient est désigné par des initiales fictives (« Mme A. B. ») et un âge arrondi, avec la mention « initiales fictives » à la première fois.'
+    : '';
+
 // HTML format rule shared by the drafting routes: <h1> is the first heading level
 // inside a section (the section title itself is added by the document), and the
 // numbering is automatic.

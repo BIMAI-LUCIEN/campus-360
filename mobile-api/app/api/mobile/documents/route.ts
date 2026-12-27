@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { corsPreflight, requireMobileUser, mobileErrorResponse, withCors } from '@/lib/mobile-access';
-import { DEFAULT_FIELD, fieldFromProfile, STUDY_FIELDS } from '@/lib/document-outlines';
-import { listUserDocuments, createDocument } from '@/lib/documents-db';
+import { DEFAULT_FIELD, fieldFromProfile, OTHER_FIELD, STUDY_FIELDS } from '@/lib/document-outlines';
+import { CITATION_STYLES, listUserDocuments, createDocument } from '@/lib/documents-db';
 import { getPublishedTemplate } from '@/lib/templates-db';
+import { lengthError } from '@/lib/writing-length';
 
 export const runtime = 'nodejs';
 
@@ -19,6 +20,10 @@ const createDocumentSchema = z.object({
   type: z.enum(['stage', 'memoire', 'cv', 'lettre_motivation', 'blank']).optional(),
   // Field of study (reports and theses). Absent: guessed from the profile.
   field: z.enum(STUDY_FIELDS).optional(),
+  // Module 46: « Autre filière », written by the student; the length and the bibliography style.
+  customField: z.string().trim().min(2).max(80).optional(),
+  targetPages: z.number().int().optional(),
+  citationStyle: z.enum(CITATION_STYLES).optional(),
   // Module 24: start from a published report template.
   templateId: z.string().uuid().optional(),
   // Module 43: plan accepted in the workshop; the same key never creates a second document.
@@ -54,9 +59,17 @@ export async function POST(request: NextRequest) {
     const { title, description } = parsed.data;
     const templateType = parsed.data.templateType || parsed.data.type || 'stage';
     const academic = templateType === 'stage' || templateType === 'memoire';
-    const field = academic
-      ? parsed.data.field ?? fieldFromProfile(access.user.faculty, access.user.level) ?? DEFAULT_FIELD
-      : null;
+    const { customField, targetPages, citationStyle } = parsed.data;
+    const guessed = parsed.data.field ?? (customField ? OTHER_FIELD : fieldFromProfile(access.user.faculty, access.user.level));
+    if (academic && targetPages !== undefined) {
+      // An app that sends a length also asks for the field: never a plan at random.
+      if (!guessed) {
+        return withCors(NextResponse.json({ error: 'Choisis ta filière ou écris-la.', code: 'FIELD_REQUIRED' }, { status: 400 }), request);
+      }
+      const tooLong = lengthError(templateType, targetPages);
+      if (tooLong) return withCors(NextResponse.json({ error: tooLong, code: 'LENGTH_LIMIT' }, { status: 400 }), request);
+    }
+    const field = academic ? guessed ?? DEFAULT_FIELD : null;
     let template = null;
     if (parsed.data.templateId) {
       if (!academic) {
@@ -72,6 +85,7 @@ export async function POST(request: NextRequest) {
     const document = await createDocument(userId, title, description || '', templateType, field, template, {
       key: parsed.data.originKey,
       outline: academic ? parsed.data.outline : undefined,
+      ...(academic ? { customField: field === OTHER_FIELD ? customField : undefined, targetPages, citationStyle } : {}),
     });
 
     return withCors(NextResponse.json({ document, id: document.id }), request);

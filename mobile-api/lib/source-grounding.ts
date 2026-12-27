@@ -13,7 +13,12 @@ export type Citation = {
   sourceUrl: string | null;
   cited: boolean;
   role?: 'reference' | 'personal';
+  /** Its entry in the bibliography of the document (module 46). */
+  referenceId?: string;
 };
+
+/** A work of the bibliography, as the writing sees it. */
+export type KnownWork = { id: string; file_id: string | null; title: string; authors: string[]; year: string | null; doi: string | null; url: string | null; abstract: string | null };
 
 export const stripHtml = (html: string) =>
   html
@@ -74,6 +79,24 @@ export const REFERENCE_HEADING =
   "Sers-t'en pour les définitions, le cadre théorique, la méthode, la structure et le vocabulaire attendu ; " +
   "ne leur attribue jamais les faits vécus par l'étudiant.";
 
+export const WORKS_HEADING =
+  "OUVRAGES CHOISIS PAR L'ÉTUDIANT — tu n'en connais que le titre et le résumé donnés ici. " +
+  "Cite-les seulement pour ce que ce titre ou ce résumé dit ; n'attribue rien d'autre à leurs auteurs.";
+const MAX_WORKS = 12;
+const MAX_WORK_ABSTRACT = 1200;
+
+// Works without a file: found with Crossref or typed by the student.
+const buildWorksContext = (works: KnownWork[], labelOffset: number) => {
+  const citations: Citation[] = [];
+  const blocks = works.slice(0, MAX_WORKS).map((work, i) => {
+    const label = labelOffset + i + 1;
+    const abstract = (work.abstract ?? '').slice(0, MAX_WORK_ABSTRACT);
+    citations.push({ label, sourceId: work.id, title: work.title, page: null, excerpt: abstract.slice(0, 400), sourceUrl: work.doi ? `https://doi.org/${work.doi}` : work.url, cited: false, role: 'reference', referenceId: work.id });
+    return `[Source ${label}] « ${work.title} »${work.authors.length ? ` — ${work.authors.join(' ; ')}` : ''}${work.year ? ` (${work.year})` : ''}\n${abstract ? `Résumé : ${abstract}` : 'Pas de résumé : seul le titre est connu.'}`;
+  });
+  return { context: blocks.join('\n\n'), citations };
+};
+
 // Two labelled blocks, the student's own documents first, then the references.
 // Numbering is shared, so each « Source n » points at one source only.
 export const buildGroundedContext = (input: {
@@ -81,18 +104,26 @@ export const buildGroundedContext = (input: {
   personalChunks: RetrievedChunk[];
   referenceIds: string[];
   referenceChunks: RetrievedChunk[];
+  works?: KnownWork[];
 }): { context: string; citations: Citation[] } | null => {
   const personal = buildSourcesContext(input.personalIds, input.personalChunks);
   const reference = buildSourcesContext(input.referenceIds, input.referenceChunks, input.personalIds.length);
+  const byFile = new Map((input.works ?? []).filter((w) => w.file_id).map((w) => [w.file_id!.toLowerCase(), w.id]));
+  const works = buildWorksContext((input.works ?? []).filter((w) => !w.file_id), input.personalIds.length + input.referenceIds.length);
   const blocks: string[] = [];
   if (personal.context) blocks.push(`### ${PERSONAL_HEADING}\n\n${personal.context}`);
   if (reference.context) blocks.push(`### ${REFERENCE_HEADING}\n\n${reference.context}`);
+  if (works.context) blocks.push(`### ${WORKS_HEADING}\n\n${works.context}`);
   if (blocks.length === 0) return null;
   return {
     context: blocks.join('\n\n'),
     citations: [
       ...personal.citations.map((c) => ({ ...c, role: 'personal' as const })),
-      ...reference.citations.map((c) => ({ ...c, role: 'reference' as const })),
+      ...reference.citations.map((c) => {
+        const referenceId = byFile.get(c.sourceId.toLowerCase());
+        return { ...c, role: 'reference' as const, ...(referenceId ? { referenceId } : {}) };
+      }),
+      ...works.citations,
     ],
   };
 };

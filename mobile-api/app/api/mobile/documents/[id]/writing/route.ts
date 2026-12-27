@@ -21,6 +21,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     return withCors(
       NextResponse.json({
         writing: jobView(document.writing_job),
+        cover_data: document.cover_data ?? {},
         sections: sections.map(({ id: sectionId, title, content_html, sort_order, is_system }) => ({
           id: sectionId, title, content_html, sort_order, is_system,
         })),

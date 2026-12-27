@@ -3,7 +3,7 @@ import { MobileApiError } from './mobile-error';
 import { isLaterPart } from './document-unlock-core';
 import type { WritingJob } from './full-writing';
 import { keepVersionOn, listVersionsOn, type VersionReason } from './section-versions-core';
-import { DEFAULT_FIELD, outlineFor, type StudyField } from './document-outlines';
+import { DEFAULT_FIELD, outlineFor, type DocumentField } from './document-outlines';
 import { referenceReportStyle } from './reference-style';
 import { legacyColumnsFromStyle, type DocumentStyle } from './document-style';
 import { sectionsForNewDocument, styleFromTemplate } from './template-apply';
@@ -13,6 +13,9 @@ export class SectionNotFoundError extends MobileApiError {
     super('Section introuvable.', 404);
   }
 }
+
+export const CITATION_STYLES = ['apa', 'ieee'] as const;
+export type CitationStyle = (typeof CITATION_STYLES)[number];
 
 export type Document = {
   id: string;
@@ -37,6 +40,13 @@ export type Document = {
   template_id?: string | null;
   // Module 43: AI writing in progress (lib/full-writing.ts).
   writing_job?: WritingJob | null;
+  origin_key?: string | null;
+  // Module 46: all empty on older documents.
+  target_pages?: number | null;
+  custom_field?: string | null;
+  citation_style?: CitationStyle | null;
+  writing_plan?: unknown;
+  plan_validated_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -49,6 +59,9 @@ export type DocumentSection = {
   content_json?: any;
   sort_order: number;
   is_system: boolean;
+  // Module 46: sub-parts of the validated plan ({ id, title, pages }) and pages aimed at.
+  subparts?: unknown;
+  target_pages?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -163,7 +176,7 @@ export async function listUserDocuments(userId: string): Promise<Document[]> {
       'select * from public.app_documents where user_id = $1 order by updated_at desc',
       [targetId]
     );
-    return res.rows.map(({ writing_job: _job, ...row }) => ({
+    return res.rows.map(({ writing_job: _job, writing_plan: _plan, ...row }) => ({
       ...row,
       line_spacing: Number(row.line_spacing),
     }));
@@ -217,11 +230,12 @@ export async function createDocument(
   title: string,
   description: string,
   templateType: string,
-  field: StudyField | null = null,
+  field: DocumentField | null = null,
   // Module 24: a published report template (its sections and style).
   template: { id: string; outline: { title: string }[]; style: DocumentStyle } | null = null,
   // Module 43: a plan accepted in the workshop, and the key that makes its creation unique.
-  origin: { key?: string; outline?: string[] } = {},
+  // Module 46: the student's own field, the length and the bibliography style.
+  origin: { key?: string; outline?: string[]; customField?: string; targetPages?: number; citationStyle?: CitationStyle } = {},
 ): Promise<Document> {
   const targetUserId = await resolveDbUserId(userId);
   const client = await databasePool.connect();
@@ -230,11 +244,11 @@ export async function createDocument(
 
     // 1. Insert document
     const documentRes = await client.query(
-      `insert into public.app_documents (user_id, title, description, template_type, field, origin_key)
-       values ($1, $2, $3, $4, $5, $6)
+      `insert into public.app_documents (user_id, title, description, template_type, field, origin_key, custom_field, target_pages, citation_style)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        on conflict (user_id, origin_key) where origin_key is not null do nothing
        returning *`,
-      [targetUserId, title, description || null, templateType, field, origin.key ?? null]
+      [targetUserId, title, description || null, templateType, field, origin.key ?? null, origin.customField ?? null, origin.targetPages ?? null, origin.citationStyle ?? null]
     );
     if (!documentRes.rows[0]) {
       const existing = await client.query(
@@ -316,7 +330,9 @@ export async function updateDocumentSettings(
 
   for (const [key, value] of Object.entries(settings)) {
     if (value !== undefined) {
-      fields.push(`${key} = $${paramCount}`);
+      // A cover field the app did not send is one it does not know yet (the AI has just read it
+      // in the discussion): it stays. A field the student emptied is sent empty.
+      fields.push(key === 'cover_data' ? `cover_data = coalesce(cover_data, '{}'::jsonb) || $${paramCount}::jsonb` : `${key} = $${paramCount}`);
       params.push(value);
       paramCount++;
     }

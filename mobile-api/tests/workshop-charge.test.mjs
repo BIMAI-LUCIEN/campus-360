@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { loadTsWithPackages } from './helpers/load-ts.mjs';
 
-const { chargeWorkshopOn, refundWorkshopOn, WorkshopFundsError, WorkshopFirstPartUsedError } = await loadTsWithPackages(
+const { chargeWorkshopOn, refundWorkshopOn, thesisChapterStep, WorkshopFundsError, WorkshopFirstPartUsedError } = await loadTsWithPackages(
   'lib/workshop-charge-core.ts',
   ['lib/bonus-core.ts', 'lib/document-unlock-core.ts'],
 );
@@ -143,4 +143,27 @@ test('échec IA sur la première partie offerte : elle reste disponible', async 
   assert.deepEqual(db.state.thesis.chapters, []);
   assert.equal(db.state.balance, 0);
   assert.equal((await chargeWorkshopOn(db, 'u', input, PRICES)).charged, 0);
+});
+
+test('chapitre d’un plan validé : payé une fois, suivi par sa section, rendu si l’IA échoue', async () => {
+  const db = fakeDb(2500, { gift: true });
+  const [one, two] = ['0f3c1a2b-0000-4000-8000-000000000001', 'ffffffff-0000-4000-8000-000000000002'].map((id) => thesisChapterStep('doc-1', id));
+  assert.notEqual(one.chapterIndex, two.chapterIndex);
+  // Fits the integer column, and never one of the numbers of the older purchases (nor the free chapter 1).
+  for (const step of [one, two]) assert.ok(step.chapterIndex > 12 && step.chapterIndex < 2 ** 31);
+  const paid = await chargeWorkshopOn(db, 'u', one, PRICES);
+  assert.equal(paid.charged, 1000);
+  assert.deepEqual(await chargeWorkshopOn(db, 'u', one, PRICES), { charged: 0, reference: null });
+  await refundWorkshopOn(db, 'u', one, paid.reference);
+  assert.equal(db.state.balance, 2500);
+  assert.equal((await chargeWorkshopOn(db, 'u', one, PRICES)).charged, 1000);
+  assert.equal((await chargeWorkshopOn(db, 'u', two, PRICES)).charged, 1000);
+  await assert.rejects(chargeWorkshopOn(db, 'u', thesisChapterStep('doc-1', '12345678-0000-4000-8000-000000000003'), PRICES), WorkshopFundsError);
+});
+
+test('forfait déjà acheté : les chapitres du plan ne se paient pas', async () => {
+  const db = fakeDb(5000);
+  await chargeWorkshopOn(db, 'u', { ...thesisChapterStep('g-forfait', '0f3c1a2b-0000-4000-8000-000000000001'), thesisMode: 'forfait' }, PRICES);
+  assert.deepEqual(await chargeWorkshopOn(db, 'u', thesisChapterStep('g-forfait', 'ffffffff-0000-4000-8000-000000000002'), PRICES), { charged: 0, reference: null });
+  assert.equal(db.state.balance, 1000);
 });
