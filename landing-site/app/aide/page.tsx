@@ -32,7 +32,7 @@ const categories = [
       },
       {
         q: "Y a-t-il une version iPhone ?",
-        a: "Pas encore. La version iOS n'est pas disponible pour le moment.",
+        a: "Oui, dans le navigateur : ouvre app.campus360b.site avec Safari. Pour l'avoir sur ton écran d'accueil, touche Partager, puis « Sur l'écran d'accueil ». Il n'y a pas encore d'app iOS à télécharger.",
       },
     ],
   },

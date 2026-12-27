@@ -1,0 +1,87 @@
+name: Deploy web app (app.campus360b.site)
+
+# Exports the Expo app for browsers and copies the static files to the VPS.
+# The server only receives files: nothing is built or restarted there.
+# First install (DNS, certificate, nginx): docs/deploy/WEB_APP.md.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "App.tsx"
+      - "index.ts"
+      - "assets/**"
+      - "public/**"
+      - "app.json"
+      - "package-lock.json"
+      - ".github/workflows/deploy-web-app.yml"
+
+concurrency:
+  group: deploy-web-app
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Export and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+
+      # Same public settings as the phone app: eas.json is the single source.
+      - name: Load EXPO_PUBLIC env from eas.json (production profile)
+        run: |
+          node -e "const e=require('./eas.json').build.production.env||{};require('fs').appendFileSync(process.env.GITHUB_ENV,Object.entries(e).filter(([k])=>k.startsWith('EXPO_PUBLIC_')).map(([k,v])=>k+'='+v+'\n').join(''))"
+
+      - name: Export
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: |
+          npx expo export --platform web --output-dir dist
+          # Not used by the app: old exam papers and CV samples kept in public/.
+          rm -rf dist/annales dist/cv
+          test -s dist/index.html
+          test -s dist/pdf-viewer.html
+          find dist -type f \( -name '*.js' -o -name '*.html' -o -name '*.json' -o -name '*.svg' -o -name '*.ttf' \) -size +1k -exec gzip -9 -k {} +
+          mkdir -p out && mv dist "out/$GITHUB_SHA"
+
+      - name: Copy to the VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "out/*"
+          target: /var/www/campus360-app/releases
+          strip_components: 1
+
+      - name: Switch to the new version
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true
+          script: |
+            set -eu
+            cd /var/www/campus360-app
+            test -s "releases/${{ github.sha }}/index.html"
+            chmod -R a+rX "releases/${{ github.sha }}"
+            touch "releases/${{ github.sha }}"
+            ln -sfn "releases/${{ github.sha }}" next && mv -Tf next current
+            # Five versions kept for a rollback.
+            cd releases && ls -1t | tail -n +6 | xargs -r rm -rf --
+
+      - name: Check the site
+        run: curl -fsS --retry 5 --retry-delay 5 --retry-all-errors https://app.campus360b.site/ | grep -q 'id="root"'

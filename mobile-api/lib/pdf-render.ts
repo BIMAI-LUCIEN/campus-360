@@ -47,8 +47,9 @@ const launchBrowser = async () => {
 type Browser = Awaited<ReturnType<typeof launchBrowser>>;
 
 // A page with the HTML loaded and every network request blocked (the page is self-contained).
-const offlinePage = async (browser: Browser, html: string) => {
+const offlinePage = async (browser: Browser, html: string, { scripts = true } = {}) => {
   const page = await browser.newPage();
+  if (!scripts) await page.setJavaScriptEnabled(false);
   await page.setRequestInterception(true);
   page.on('request', (request) => {
     const url = request.url();
@@ -108,6 +109,20 @@ export const renderHtmlToJpeg = async (html: string, width: number, height: numb
     await page.setViewport({ width, height, deviceScaleFactor: 1 });
     const image = await page.screenshot({ type: 'jpeg', quality, clip: { x: 0, y: 0, width, height } });
     return Buffer.from(image);
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+};
+
+// HTML written by the client (web app CV): scripts off, network blocked, and never the CLI
+// fallback, which opens the page as file:// and could read files of the server.
+export const renderClientHtmlToPdf = async (html: string): Promise<Buffer> => {
+  const browser = await launchBrowser();
+  try {
+    const page = await offlinePage(browser, html, { scripts: false });
+    await page.emulateMediaType('print');
+    const pdf = await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true, timeout: RENDER_TIMEOUT_MS });
+    return Buffer.from(pdf);
   } finally {
     await browser.close().catch(() => undefined);
   }

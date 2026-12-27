@@ -6,12 +6,13 @@ import {
   Smartphone,
   Wifi,
   CheckCircle2,
-  Apple,
+  Globe,
   AlertTriangle,
   History,
   Bug,
   Sparkles,
 } from "lucide-react";
+import { webAppUrl } from "@/lib/site";
 import { SiteShell } from "@/components/site-shell";
 import { PageHero } from "@/components/landing/page-hero";
 import { Button } from "@/components/ui/button";
@@ -60,10 +61,16 @@ export default function TelechargerPage() {
               campus-360.apk (72 Mo)
             </Button>
           </a>
-          <Link href="/contact">
-            <Button variant="outline" size="lg" className="w-full sm:w-auto">
-              Problème d&apos;installation ?
+          <a href={webAppUrl}>
+            <Button variant="outline" size="lg" className="gap-2 w-full sm:w-auto">
+              <Globe className="w-5 h-5" />
+              Ouvrir dans le navigateur
             </Button>
+          </a>
+        </div>
+        <div className="mb-6 text-sm">
+          <Link href="/contact" className="text-[var(--color-ink-muted)] underline underline-offset-4 hover:text-[var(--color-ink)]">
+            Problème d&apos;installation ?
           </Link>
         </div>
         <div className="flex items-center justify-center gap-6 text-sm text-[var(--color-ink-muted)]">
@@ -181,16 +188,16 @@ export default function TelechargerPage() {
 
       <section className="py-16 bg-[var(--color-paper-deep)] border-t border-[var(--color-ink-faint)]">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <Apple className="w-10 h-10 text-[var(--color-ink-subtle)] mx-auto mb-4" strokeWidth={1.5} />
+          <Globe className="w-10 h-10 text-[var(--color-ink-subtle)] mx-auto mb-4" strokeWidth={1.5} />
           <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em] mb-3">
-            iOS arrive bientôt
+            iPhone, iPad ou ordinateur ?
           </h2>
           <p className="text-[var(--color-ink-muted)] mb-6">
-            On prépare la version iPhone / iPad. Inscris-toi pour être prévenu.
+            Ouvre Campus 360 dans ton navigateur : rien à installer, et le même compte que sur Android.
           </p>
-          <Link href="/inscription">
-            <Button variant="primary">Être notifié à la sortie iOS</Button>
-          </Link>
+          <a href={webAppUrl}>
+            <Button variant="primary">Ouvrir Campus 360</Button>
+          </a>
         </div>
       </section>
     </SiteShell>

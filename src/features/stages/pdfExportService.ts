@@ -5,6 +5,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import type { OfficialCvData } from '../../types';
 import { buildApplicationHtml, generateOfficialCvHtml, type CvStyle, type CvTemplateId, type DocumentExportData } from './cvHtml';
 import { AppAlert } from '../../ui/AppAlert';
+import { authFetch } from '../auth/betterAuth';
 import { documentDownloadName } from '../documents/documentFileName';
 
 export type { DocumentExportData } from './cvHtml';
@@ -15,6 +16,32 @@ const copyPdfUnderName = async (printedUri: string, fileName: string): Promise<s
   await FileSystem.deleteAsync(target, { idempotent: true });
   await FileSystem.copyAsync({ from: printedUri, to: target });
   return target;
+};
+
+// A browser cannot turn HTML into a PDF file: the API does it for the web app.
+const renderPdfOnServer = async (html: string): Promise<string> => {
+  const response = await authFetch('/api/mobile/stages/cv-pdf', { method: 'POST', body: JSON.stringify({ html }) });
+  const { pdfBase64 } = (await response.json()) as { pdfBase64: string };
+  return pdfBase64;
+};
+
+// Real PDF file first; the print window only when the server cannot make it.
+const downloadPdfOnWeb = async (html: string, fileName: string): Promise<boolean> => {
+  try {
+    const bytes = Uint8Array.from(atob(await renderPdfOnServer(html)), (char) => char.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return true;
+  } catch (error) {
+    console.warn('[pdfExportService] PDF serveur indisponible, impression du navigateur :', error);
+    return printHtmlOnWeb(html, fileName.replace(/\.pdf$/, '.html'));
+  }
 };
 
 // A popup opened after an await (AI generation, upload...) is blocked by the
@@ -65,11 +92,10 @@ const printHtmlOnWeb = (htmlContent: string, downloadName: string): boolean => {
  */
 export async function exportOfficialCvPdf(cv: OfficialCvData, template: CvTemplateId = 'classic', style?: CvStyle | null): Promise<boolean> {
   const htmlContent = generateOfficialCvHtml(cv, template, style);
-  const fullName = `${cv.detailsPersonnels.nom}_${cv.detailsPersonnels.prenom}`.replace(/\s+/g, '_');
   const filename = documentDownloadName(`CV ${cv.detailsPersonnels.nom} ${cv.detailsPersonnels.prenom}`, 'pdf', 'CV');
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return printHtmlOnWeb(htmlContent, `CV_${fullName}.html`);
+    return downloadPdfOnWeb(htmlContent, filename);
   }
 
   // Native mobile iOS / Android via expo-print + expo-sharing
@@ -103,15 +129,16 @@ export async function exportApplicationPdf(data: DocumentExportData): Promise<bo
   }
 
   const htmlContent = buildApplicationHtml(data);
+  const filename = documentDownloadName(`Candidature ${data.studentName} ${data.jobTitle}`, 'pdf', 'Candidature');
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    return printHtmlOnWeb(htmlContent, `Candidature_${data.studentName.replace(/\s+/g, '_')}_${data.jobTitle.replace(/\s+/g, '_')}.html`);
+    return downloadPdfOnWeb(htmlContent, filename);
   }
 
   // Native mobile iOS / Android via expo-print + expo-sharing
   try {
     const { uri } = await Print.printToFileAsync({ html: htmlContent });
-    const namedUri = await copyPdfUnderName(uri, documentDownloadName(`Candidature ${data.studentName} ${data.jobTitle}`, 'pdf', 'Candidature'));
+    const namedUri = await copyPdfUnderName(uri, filename);
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(namedUri, {
         UTI: '.pdf',
@@ -182,7 +209,7 @@ export async function generateCvPdfBase64(
         return result.base64;
       }
     }
-    // On the web there is no PDF engine: the CV is not attached (never an empty placeholder PDF).
+    return await renderPdfOnServer(htmlContent);
   } catch (err) {
     console.warn('[pdfExportService] Erreur lors de la génération du PDF Base64:', err);
   }

@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
@@ -104,7 +105,8 @@ const SERIF = fontFamilies.serif;
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', web: 'monospace' }) as string;
 const SANS = fontFamilies.display;
 
-import { TopBar, BottomNav } from './ui/GlassComponents';
+import { TopBar, BottomNav, SideNav } from './ui/GlassComponents';
+import { sectionFromAddress, useWebHistory } from './web/useWebHistory';
 import { HomeScreen } from './ui/screens/HomeScreen';
 import { ExploreScreen } from './ui/screens/ExploreScreen';
 import { LibraryScreen } from './ui/screens/LibraryScreen';
@@ -332,6 +334,7 @@ function AppShellInner() {
   });
 
   const keyboardOpen = useKeyboardOpen();
+  const { width: windowWidth } = useWindowDimensions();
 
   // ── State (copied verbatim from App.tsx) ────────────────────────────────
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
@@ -442,7 +445,7 @@ function AppShellInner() {
   }, [studentProfile?.name, studentProfile?.email]);
   const [syncingAccount, setSyncingAccount] = React.useState(false);
   const [clientTab, setClientTab] = React.useState<ClientCatalogTab>('packs');
-  const [activeSection, setActiveSection] = React.useState<AppSection>('home');
+  const [activeSection, setActiveSection] = React.useState<AppSection>(sectionFromAddress);
   const [readingDocument, setReadingDocument] = React.useState<CampusDocument | null>(null);
   const [isSessionRestoring, setIsSessionRestoring] = React.useState(true);
   const [rechargePhone, setRechargePhone] = React.useState('');
@@ -1067,7 +1070,7 @@ function AppShellInner() {
     setAuthOtp('');
     setAuthNotice('');
     setAuthVisible(false);
-    setActiveSection('home');
+    setActiveSection(sectionFromAddress());
     if (!synced) {
       AppAlert.alert('Connecté', "Ton solde n'a pas pu être chargé. Touche « Synchroniser le compte » dans ton profil.");
     } else if (!isNewAccount) {
@@ -1301,6 +1304,7 @@ function AppShellInner() {
   };
   // Stable handlers for memoized screens (must stay above the early returns below).
   const openSectionStable = useLatestCallback(openSection);
+  useWebHistory(activeSection, openSectionStable);
   const openNavSectionStable = React.useCallback((key: string) => openSectionStable(key as AppSection), [openSectionStable]);
   const goStages = React.useCallback(() => openSectionStable('stages'), [openSectionStable]);
   const goApplications = React.useCallback(() => openSectionStable('applications'), [openSectionStable]);
@@ -1372,7 +1376,7 @@ function AppShellInner() {
   const shownSection = React.useDeferredValue(activeSection);
 
   // Main tabs stay mounted once opened; the others mount on demand.
-  const [visitedSections, setVisitedSections] = React.useState<AppSection[]>(['home']);
+  const [visitedSections, setVisitedSections] = React.useState<AppSection[]>(() => [sectionFromAddress()]);
   React.useEffect(() => {
     if (!KEEP_ALIVE_SECTIONS.includes(shownSection)) return;
     setVisitedSections((prev) => (prev.includes(shownSection) ? prev : [...prev, shownSection]));
@@ -1442,6 +1446,8 @@ function AppShellInner() {
     );
   }
 
+  // Computer screen: the menu sits on the left, like any website.
+  const wideWeb = Platform.OS === 'web' && windowWidth >= 1024;
   const showAuthGate = !studentSession;
   // Real initials only; while the profile loads the avatar stays empty instead of fake letters.
   const initials = studentProfile?.name?.trim()
@@ -1547,7 +1553,9 @@ function AppShellInner() {
             }}
           />
         ) : (
-          <View style={styles.appShell}>
+          <View style={[styles.appShell, wideWeb && styles.appShellWide]}>
+            {wideWeb && <SideNav activeSection={activeSection} onPress={openNavSectionStable} />}
+            <View style={styles.appShellMain}>
             {/* TopBar (masqué sur l'écran profil qui possède déjà son propre en-tête dédié) */}
             {shownSection !== 'account' && (
               <TopBar
@@ -1767,12 +1775,13 @@ function AppShellInner() {
             ) : null}
 
             {/* BottomNav */}
-            {!keyboardOpen && (
+            {!keyboardOpen && !wideWeb && (
               <BottomNav
                 activeSection={activeSection}
                 onPress={openNavSectionStable}
               />
             )}
+            </View>
           </View>
         )}
 
@@ -2238,6 +2247,8 @@ const styles = StyleSheet.create({
   rootFull: { flex: 1, backgroundColor: stitchColors.paper },
   safeArea: { flex: 1, backgroundColor: stitchColors.surface },
   appShell: { flex: 1, backgroundColor: stitchColors.background },
+  appShellWide: { flexDirection: 'row' },
+  appShellMain: { flex: 1, minWidth: 0, minHeight: 0 },
   bootFallback: { flex: 1, backgroundColor: stitchColors.paper },
   stageContainer: { flex: 1, minHeight: 0, position: 'relative' },
   tabPaneWeb: { flex: 1, minHeight: 0, width: '100%' },

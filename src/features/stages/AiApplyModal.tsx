@@ -527,7 +527,8 @@ export function AiApplyModal({
       });
 
       if (!pdfBase64 && Platform.OS === 'web') {
-        AppAlert.alert('CV non joint', "Sur le web, ton CV n'est pas joint automatiquement. Utilise l'app mobile pour l'envoyer avec ta candidature.");
+        AppAlert.alert('Envoi impossible', "Ton CV n'a pas pu être mis en PDF : ta candidature n'est pas partie. Réessaie dans un instant.");
+        return;
       }
 
       const pitch = buildWhatsAppPitch({

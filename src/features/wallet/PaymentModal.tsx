@@ -165,11 +165,8 @@ export function PaymentModal({
       setWaitingUssd(true);
 
       if (response.paymentUrl) {
-        try {
-          void WebBrowser.openBrowserAsync(response.paymentUrl);
-        } catch {
-          Linking.openURL(response.paymentUrl).catch(() => {});
-        }
+        // Blocked by some browsers after a network call: the button below opens the same page.
+        WebBrowser.openBrowserAsync(response.paymentUrl).catch(() => {});
       }
 
       let attempts = 0;

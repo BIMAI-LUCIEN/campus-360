@@ -10,6 +10,8 @@ export const PRODUCTION_WEB_ORIGINS = [
   'https://www.campus360b.site',
   'https://admin.campus360b.site',
   'https://api.campus360b.site',
+  // The student app in a browser (Expo web export, static files on the VPS).
+  'https://app.campus360b.site',
 ];
 
 // Native app deep-link schemes (becomes campus360:// with task 23.17).

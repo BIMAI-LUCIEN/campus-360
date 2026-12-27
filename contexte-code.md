@@ -132,6 +132,8 @@
 
 
 
+> **Site web de l'app (2026-12-27, `feat/site-web`, en ligne) :** `app.campus360b.site` = export Expo web de `src/`. Adresses et bouton Retour : `src/web/webRoutes.ts`, `src/web/useWebHistory.ts` ; fenêtres centrées sur ordinateur : `src/web/centerSheets.ts` + `public/index.html` ; menu latéral dès 1024 px : `SideNav` (`GlassComponents.tsx`). En web, connexion et données passent toutes les deux par l'API. CV en PDF : `POST /api/mobile/stages/cv-pdf` (`renderClientHtmlToPdf`, scripts et réseau coupés). Mise en ligne : `docs/deploy/WEB_APP.md`, `.github/workflows/deploy-web-app.yml`.
+
 ## 2. Commandes vérifiées
 
 

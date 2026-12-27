@@ -7,11 +7,13 @@ import {
   Clock,
   Download as DownloadIcon,
   FileText,
+  Globe,
   GraduationCap,
   Play,
   Sparkles,
   Wallet,
 } from "lucide-react";
+import { webAppUrl } from "@/lib/site";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { Download } from "@/components/download";
@@ -77,15 +79,21 @@ export default function HomePage() {
                 candidatures et un coach IA pour réussir ta soutenance. Tout ton parcours, à 360°.
               </p>
 
-              <div className="mb-8 flex flex-col gap-3 sm:flex-row">
+              <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <a href={APK_URL} download="campus-360.apk">
                   <Button size="lg" variant="primary" className="w-full gap-2 font-bold sm:w-auto">
                     <DownloadIcon className="h-4 w-4" />
                     Télécharger l&apos;APK gratuit
                   </Button>
                 </a>
-                <a href="#demo">
+                <a href={webAppUrl}>
                   <Button size="lg" variant="secondary" className="w-full gap-2 sm:w-auto">
+                    <Globe className="h-4 w-4" />
+                    Ouvrir dans le navigateur
+                  </Button>
+                </a>
+                <a href="#demo">
+                  <Button size="lg" variant="ghost" className="w-full gap-2 sm:w-auto">
                     <Play className="h-4 w-4" />
                     Voir la présentation · 1 min
                   </Button>
@@ -255,15 +263,23 @@ export default function HomePage() {
               Ton <span className="text-gradient-brand">parcours</span>, à 360°.
             </h2>
             <p className="mx-auto mb-10 max-w-lg text-[var(--color-ink-muted)]">
-              Application Android gratuite, sans publicité. 1 000 coins offerts à l&apos;inscription pendant le lancement.
+              Gratuit et sans publicité, sur Android et dans ton navigateur. 1 000 coins offerts à l&apos;inscription pendant le lancement.
             </p>
-            <a href={APK_URL} download="campus-360.apk">
-              <Button size="lg" variant="primary" className="gap-2 px-8 font-bold">
-                <DownloadIcon className="h-5 w-5" />
-                Télécharger l&apos;APK gratuit
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            </a>
+            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <a href={APK_URL} download="campus-360.apk">
+                <Button size="lg" variant="primary" className="gap-2 px-8 font-bold">
+                  <DownloadIcon className="h-5 w-5" />
+                  Télécharger l&apos;APK gratuit
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </a>
+              <a href={webAppUrl}>
+                <Button size="lg" variant="secondary" className="gap-2 px-8">
+                  <Globe className="h-5 w-5" />
+                  Ouvrir dans le navigateur
+                </Button>
+              </a>
+            </div>
           </div>
         </section>
 

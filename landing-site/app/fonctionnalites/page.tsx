@@ -88,7 +88,7 @@ const features = [
   {
     icon: Smartphone,
     title: "Application Android",
-    desc: "Installe l'APK gratuit en quelques étapes. La version iOS n'est pas encore disponible.",
+    desc: "Installe l'APK gratuit en quelques étapes. Sur iPhone ou ordinateur, ouvre app.campus360b.site dans ton navigateur.",
   },
 ];
 

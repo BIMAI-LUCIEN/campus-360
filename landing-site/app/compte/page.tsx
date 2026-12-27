@@ -4,7 +4,8 @@ import Link from "next/link";
 import { SiteShell } from "@/components/site-shell";
 import { getServerSession } from "@/lib/session";
 import { signOutAction } from "@/lib/actions";
-import { User, Mail, Calendar, ShieldCheck, Download, ArrowRight } from "lucide-react";
+import { webAppUrl } from "@/lib/site";
+import { User, Mail, Calendar, ShieldCheck, Globe, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
@@ -66,16 +67,16 @@ export default async function ComptePage() {
 
           {/* Quick actions */}
           <div className="grid sm:grid-cols-2 gap-4 mb-10">
-            <Link
-              href="/telecharger"
+            <a
+              href={webAppUrl}
               className="p-6 bg-[var(--color-paper)] rounded-2xl border border-[var(--color-border)] hover:shadow-lg hover:-translate-y-0.5 transition-all"
             >
-              <Download className="w-8 h-8 text-[var(--color-sienna)] mb-3" />
-              <h3 className="font-bold font-display mb-1">Télécharger l&apos;app</h3>
+              <Globe className="w-8 h-8 text-[var(--color-sienna)] mb-3" />
+              <h3 className="font-bold font-display mb-1">Ouvrir Campus 360</h3>
               <p className="text-sm text-[var(--color-ink-light)]">
-                Installe Campus 360 sur ton téléphone pour retrouver tes achats.
+                Stages, CV et cours dans ton navigateur, avec le même compte.
               </p>
-            </Link>
+            </a>
             <Link
               href="/tarifs"
               className="p-6 text-white rounded-2xl hover:shadow-lg hover:-translate-y-0.5 transition-all"

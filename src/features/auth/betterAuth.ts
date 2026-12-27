@@ -137,7 +137,8 @@ const getAuthBaseUrl = () => {
       
       const baseUrlString = (isLocalhost || isLocalLan)
         ? `http://${current.hostname}:3001`
-        : (publicEnv.authWebUrl || publicEnv.authUrl);
+        // Production: the API signs the student in and serves the data, so its session cookie covers both.
+        : (publicEnv.authUrl || publicEnv.authWebUrl);
 
       const base = new URL(baseUrlString);
 
@@ -157,7 +158,7 @@ const getAuthBaseUrl = () => {
       // Fall through to the static env value.
     }
   }
-  return (Platform.OS === 'web' ? publicEnv.authWebUrl : publicEnv.authUrl).replace(/\/$/, '');
+  return publicEnv.authUrl.replace(/\/$/, '');
 };
 
 export const authBaseUrl = getAuthBaseUrl();
@@ -178,13 +179,7 @@ const getAuthWebBaseUrl = () => {
     }
   }
 
-  // On web, the existing base-url logic already resolves to the admin-app
-  // origin (authWebUrl / localhost:3001), so reuse it verbatim.
-  if (Platform.OS === 'web') {
-    return authBaseUrl;
-  }
-
-  // Native production: always point at the admin-app web origin.
+  // Production: always the admin-app web origin (the web app itself uses its own copy of the viewer).
   return (publicEnv.authWebUrl || publicEnv.authUrl).replace(/\/$/, '');
 };
 
@@ -444,7 +439,7 @@ export const signInStudent = async (email: string, password: string) => {
 export const signInWithGoogle = async () => {
   const result = await authClient.signIn.social({
     provider: 'google',
-    callbackURL: 'campus360://',
+    callbackURL: Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'campus360://',
   });
   if (result?.error) throw new Error(errorMessage(result.error));
   return loadSession();
@@ -581,9 +576,8 @@ const buildAuthHeaders = async (base?: HeadersInit, json = true): Promise<Header
       headers.set('Cookie', `better-auth.session_token=${token}; __Secure-better-auth.session_token=${token}`);
     }
     headers.set('Expo-Origin', 'campus360://');
-  } else if (token) {
-    headers.set('Cookie', `better-auth.session_token=${token}; __Secure-better-auth.session_token=${token}`);
   }
+  // On the web the browser sends the session cookie itself (credentials: 'include').
   return headers;
 };
 

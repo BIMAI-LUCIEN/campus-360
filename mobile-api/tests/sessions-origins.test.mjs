@@ -20,6 +20,7 @@ test('origines : liste exacte, aucun domaine tiers', () => {
   assert.equal(origins.isTrustedOrigin('https://evil.vercel.app', PROD), false);
   assert.equal(origins.isTrustedOrigin('https://x.expo.dev', PROD), false);
   assert.equal(origins.isTrustedOrigin('https://admin.campus360b.site', PROD), true);
+  assert.equal(origins.isTrustedOrigin('https://app.campus360b.site', PROD), true);
   assert.equal(origins.isTrustedOrigin('https://admin.campus360b.site.evil.com', PROD), false);
   assert.equal(origins.isTrustedOrigin('exp://192.168.1.5:8081', PROD), false);
   assert.equal(origins.isTrustedOrigin('exp://192.168.1.5:8081', DEV), true);
