@@ -64,8 +64,8 @@ const TYPE_TILES = [
 const DESKTOP_TILE_TEXT: Record<(typeof TYPE_TILES)[number]['key'], { use: string; price: string }> = {
   cv: { use: 'Adapté à l’offre que tu vises.', price: '2 crédits IA' },
   lettre_motivation: { use: 'Écrite pour l’entreprise.', price: '2 crédits IA' },
-  stage: { use: 'De 25 à 45 pages, chapitre par chapitre.', price: 'Plan gratuit, puis 2 000 FCFA' },
-  memoire: { use: 'De 50 à 100 pages, chapitre par chapitre.', price: 'Plan gratuit, dès 1 000 FCFA' },
+  stage: { use: 'De 10 à 50 pages, chapitre par chapitre.', price: 'Plan gratuit, puis 2 000 FCFA' },
+  memoire: { use: 'De 20 à 100 pages, chapitre par chapitre.', price: 'Plan gratuit, dès 1 000 FCFA' },
 };
 
 const shortDate = (value: string) => new Date(value).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });

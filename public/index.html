@@ -54,6 +54,8 @@
           overflow: hidden;
           box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22) !important;
         }
+        /* A full-screen window keeps the height of its content once centred: past the screen, it must scroll. */
+        [aria-modal][data-web-sheet] { max-height: calc(100vh - 48px) !important; }
         [aria-modal][data-web-sheet] { box-shadow: 0 24px 64px rgba(15, 23, 42, 0.22), 0 0 0 100vmax rgba(15, 23, 42, 0.45) !important; }
       }
     </style>
