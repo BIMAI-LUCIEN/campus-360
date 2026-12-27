@@ -19,8 +19,6 @@ import {
   KeyboardAvoidingView,
   Switch,
 } from 'react-native';
-import * as Sharing from 'expo-sharing';
-import * as FileSystem from 'expo-file-system/legacy';
 import { mobileApiFetch as authFetch } from '../auth/betterAuth';
 import { EditorAiChat } from './EditorAiChat';
 import type { CampusDocument } from '../../types';
@@ -32,7 +30,13 @@ import { buildPreviewHtml, buildWysiwygHtml } from './editorTemplate';
 import { applyStylePatch, resolveStyle, type DocumentStylePatch } from './documentStyle';
 import { classifySection } from './documentRender';
 import { insertableHtml } from './aiHtml';
-import { documentDownloadName } from './documentFileName';
+import { shareDocument, type ExportFormat } from './shareExport';
+import { PlanEditorScreen, type WritingScope } from './PlanEditorScreen';
+import type { ChapterOffer } from './planOutline';
+import { fetchPlan } from './planApi';
+import { applyCitations, citeTag, isBibliography, relinkCitations } from './citationStyle';
+import { BibliographyScreen } from './BibliographyScreen';
+import { citationLabels, fetchReferences, type DocumentReference, type ReferencesView } from './referencesApi';
 import { DocumentStylePanel } from './DocumentStylePanel';
 import { EditorSurface, type EditorSurfaceHandle } from './EditorSurface';
 import { confirmTodoMarker, fillAllTodoMarkers, fillTodoMarker, findTodoMarkers, numberDocument } from './documentNumbering';
@@ -45,17 +49,15 @@ import { SectionManagerModal } from './SectionManagerModal';
 import { DocumentOutlineView } from './DocumentOutlineView';
 import { DefenseCoachModal } from '../../ui/screens/DefenseCoachModal';
 import {
-  Sparkles, Send, ArrowLeft, Plus, Trash2, FileText, Image as ImageIcon, BookOpen, Eye, ClipboardList, AlertCircle, School, GraduationCap, History, ListOrdered, PenLine,
+  Sparkles, Send, ArrowLeft, Plus, Trash2, FileText, Image as ImageIcon, BookOpen, Eye, ClipboardList, AlertCircle, School, GraduationCap, History, ListOrdered, PenLine, Quote,
 } from 'lucide-react-native';
 import { stitchColors } from '../../theme/stitch';
 import { AppAlert } from '../../ui/AppAlert';
-import { PRICE_REPORT, PRICE_THESIS } from '../../types';
+import { PRICE_REPORT, PRICE_THESIS, PRICE_THESIS_CHAPTER } from '../../types';
 import { assistantFetch, fetchWriting, writeDocument, WritingLockedError, type WritingProgress, type WrittenSection } from './fullWritingApi';
 import { fetchBonusState } from '../wallet/bonusApi';
 import { IdentityWatermark } from '../security/IdentityWatermark';
 
-// PDF rendering (Puppeteer) of a long report can take well over the 20 s read timeout.
-const EXPORT_TIMEOUT_MS = 120_000;
 const WRITING_POLL_MS = 4_000;
 // The cover is saved like a section, under this id.
 const COVER = '@cover';
@@ -111,22 +113,14 @@ type DocumentEditorScreenProps = {
   catalogueDocuments?: CampusDocument[];
 };
 
+/** What has just been written: only the whole document is « Document rédigé ». */
+const writtenTitle = (scope: 'first_part' | 'full' | 'chapter') =>
+  scope === 'first_part' ? 'Première partie rédigée' : scope === 'chapter' ? 'Chapitre rédigé' : 'Document rédigé';
+
 const hasText = (html?: string) => !!html?.replace(/<[^>]*>|&nbsp;/g, '').trim();
 // Pages that say nothing about how far the writing went.
 const isSidePage = (title: string) =>
   /^(page de garde|sommaire|table des mati|liste des|annexe|bibliographie|webographie|r[ée]f[ée]rences|d[ée]dicace|remerciement|r[ée]sum[ée]|abstract|fiche d)/i.test(title.trim());
-
-const downloadBlobOnWeb = (blob: Blob, filename: string) => {
-  const url = URL.createObjectURL(blob);
-  const anchor = window.document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.style.display = 'none';
-  window.document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
-};
 
 export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalogueDocuments }: DocumentEditorScreenProps) {
   const [loading, setLoading] = useState(true);
@@ -150,6 +144,14 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
     sectionsRef.current = next;
     setSections(next);
   }, []);
+  // Works of the document. The text keeps which work is cited; how it reads is computed here.
+  const refsRef = useRef<ReferencesView | null>(null);
+  const [refs, setRefs] = useState<ReferencesView | null>(null);
+  const [bibliography, setBibliography] = useState<{ focusId: string | null } | null>(null);
+  const withCitations = useCallback(
+    (list: DocumentSection[]) => (refsRef.current ? applyCitations(list, refsRef.current.references, refsRef.current.style) : list),
+    [],
+  );
   const [saver] = useState(() =>
     createSectionSaver({
       onState: setSaveState,
@@ -174,12 +176,17 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
   }, [saver]);
   // Set just before the page applies an AI edit: the change it sends back keeps the old text.
   const nextReason = useRef<SaveReason | undefined>(undefined);
+  // Set just before a citation is inserted: the numbers after it may change.
+  const citationAdded = useRef(false);
   // Gap to show once the section that holds it is open.
   const pendingFocus = useRef<{ raw: string; occurrence: number } | null>(null);
   const [todoFocus, setTodoFocus] = useState<{ sectionId: string; raw: string; occurrence: number } | null>(null);
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [historyVisible, setHistoryVisible] = useState(false);
   const [managerVisible, setManagerVisible] = useState(false);
+  const [planVisible, setPlanVisible] = useState(false);
+  // A plan was proposed and never validated: the document opens on it.
+  const [planWaiting, setPlanWaiting] = useState(false);
   const [writing, setWriting] = useState<WritingProgress | null>(null);
   const followed = useRef<string | null>(null);
 
@@ -239,6 +246,25 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
     }
   }, []);
 
+  // The works changed (corrected, other style, cited elsewhere): the citations follow, on screen only.
+  const applyReferences = useCallback((view: ReferencesView) => {
+    refsRef.current = view;
+    setRefs(view);
+    const next = withCitations(sectionsRef.current);
+    if (next.every((s, i) => s === sectionsRef.current[i])) return;
+    putSections(next);
+    setCurrentSectionId((open) => {
+      const shown = next.find((s) => s.id === open);
+      if (shown && isBibliography(shown.title)) setEditorSeed(shown.content_html);
+      else if (shown) editorSurfaceRef.current?.injectJavaScript(`setCitationLabels(${JSON.stringify(citationLabels(shown.content_html))}); true;`);
+      return open;
+    });
+  }, [putSections, withCitations]);
+  const loadReferences = useCallback(
+    () => fetchReferences(documentId).then(applyReferences).catch(() => undefined),
+    [applyReferences, documentId],
+  );
+
   // Load report data
   const loadReport = useCallback(async () => {
     try {
@@ -250,7 +276,8 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
       const waiting = saver.pending(COVER);
       setReport({ ...rest, cover_data: waiting ? JSON.parse(waiting) : savedCover });
       // Text not saved yet is newer than the server's.
-      const fetched: DocumentSection[] = (data.sections || []).map((s: DocumentSection) => ({ ...s, content_html: saver.pending(s.id) ?? s.content_html ?? '' }));
+      const fetched = withCitations((data.sections || []).map((s: DocumentSection) => ({ ...s, content_html: saver.pending(s.id) ?? s.content_html ?? '' })));
+      if (data.document.template_type === 'stage' || data.document.template_type === 'memoire') void loadReferences();
       putSections(fetched);
       // Stay on the open section when the document is loaded again.
       setCurrentSectionId((open) => {
@@ -264,7 +291,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
     } finally {
       setLoading(false);
     }
-  }, [documentId, loadCounts, putSections, saver]);
+  }, [documentId, loadCounts, loadReferences, putSections, saver, withCitations]);
 
   useEffect(() => {
     loadReport();
@@ -275,38 +302,48 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
   // Sections the AI has just written: they fill the empty ones, never the student's text.
   const receiveSections = useCallback((written: WrittenSection[]) => {
     const local = new Map(sectionsRef.current.map((s) => [s.id, s]));
-    const next = written.map((s) => {
+    const next = withCitations(written.map((s) => {
       const mine = local.get(s.id);
       const typed = saver.pending(s.id);
       return { ...s, content_html: typed ?? (hasText(mine?.content_html) ? mine!.content_html : s.content_html ?? '') };
-    });
+    }));
     setCurrentSectionId((open) => {
       const shown = next.find((s) => s.id === open) ?? next[0];
       if (shown && shown.content_html !== (local.get(shown.id)?.content_html ?? '')) setEditorSeed(shown.content_html);
       return shown?.id ?? null;
     });
     putSections(next);
-  }, [putSections, saver]);
+  }, [putSections, saver, withCitations]);
 
-  const checkWriting = useCallback(async () => {
+  // What the AI read in the discussion fills the empty cover fields, never what is typed.
+  const receiveCover = useCallback((found: Record<string, string | boolean>) => {
+    setReport((prev) => {
+      if (!prev) return prev;
+      const missing = Object.entries(found).filter(([key]) => prev.cover_data?.[key] === undefined);
+      return missing.length > 0 ? { ...prev, cover_data: { ...(prev.cover_data ?? {}), ...Object.fromEntries(missing) } } : prev;
+    });
+  }, []);
+
+  // `asked`: the student has just started it. It may already be over: its end is told all the same.
+  const checkWriting = useCallback(async (asked = false) => {
     const data = await fetchWriting(documentId);
     receiveSections(data.sections);
+    receiveCover(data.cover_data ?? {});
     setWriting(data.writing);
     const job = data.writing;
     if (!job) return;
-    if (job.state === 'running') {
-      followed.current = job.id;
-      return;
-    }
+    if (asked || job.state === 'running') followed.current = job.id;
+    if (job.state === 'running') return;
     if (followed.current !== job.id) return;
     followed.current = null;
+    void loadReferences();
     if (job.state !== 'failed' && job.scope === 'full') setReport((prev) => (prev ? { ...prev, writing_unlocked: true } : prev));
-    if (job.state === 'done') AppAlert.alert('Document rédigé', 'Relis chaque section et complète les passages entre crochets.');
+    if (job.state === 'done') AppAlert.alert(writtenTitle(job.scope), 'Relis chaque section et complète les passages entre crochets.');
     if (job.state === 'failed') {
       setReport((prev) => (prev && job.scope === 'full' ? { ...prev, writing_unlocked: false } : prev));
       AppAlert.alert('Rédaction impossible', 'L’IA n’a rien pu écrire. Ce que tu avais utilisé t’a été rendu : réessaie dans un instant.');
     }
-  }, [documentId, receiveSections]);
+  }, [documentId, loadReferences, receiveCover, receiveSections]);
 
   // Once at opening (a writing may be running), then until it ends.
   const running = writing?.state === 'running';
@@ -328,6 +365,17 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
     bodySections.some((s) => hasText(s.content_html)) &&
     bodySections.some((s) => !hasText(s.content_html));
   const alreadyPaid = report?.writing_unlocked === true;
+  const hasPlan = report?.template_type === 'stage' || report?.template_type === 'memoire';
+  useEffect(() => {
+    if (!hasPlan) return;
+    fetchPlan(documentId)
+      .then((view) => {
+        const waiting = Boolean(view.plan) && !view.validatedAt;
+        setPlanWaiting(waiting);
+        if (waiting) setPlanVisible(true);
+      })
+      .catch(() => undefined);
+  }, [documentId, hasPlan]);
   const restPrice = report?.template_type === 'memoire' ? PRICE_THESIS : PRICE_REPORT;
 
   const [reportCredits, setReportCredits] = useState(0);
@@ -337,23 +385,23 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
     fetchBonusState().then((state) => setReportCredits(state.reportCredits)).catch(() => undefined);
   }, [report?.template_type, alreadyPaid]);
 
-  const writeRest = async (scope: 'first_part' | 'full' = 'full') => {
+  const writeRest = async (scope: WritingScope = 'full', sectionId?: string) => {
     if (!report || writingRest) return;
     setWritingRest(true);
     try {
       if (!(await saver.flush())) throw new Error('Ton texte n’est pas encore enregistré. Vérifie ta connexion, puis réessaie.');
-      const result = await writeDocument({ documentId, documentType: report.template_type, scope, background: true });
+      const result = await writeDocument({ documentId, documentType: report.template_type, scope, sectionId, background: true });
       if (result.ok && result.running) {
-        await checkWriting();
+        await checkWriting(true);
       } else if (result.ok) {
         await loadReport();
         if (result.unlockedOnly) {
           AppAlert.alert('Document débloqué', 'L’IA peut maintenant rédiger chaque section avec toi, sans nouveau paiement.');
         } else {
-          AppAlert.alert('Document rédigé', 'Relis chaque section et complète les passages entre crochets.');
+          AppAlert.alert(writtenTitle(scope), 'Relis chaque section et complète les passages entre crochets.');
         }
       } else if (result.code === 'WRITING_RUNNING') {
-        await checkWriting();
+        await checkWriting(true);
       } else if (result.code === 'INSUFFICIENT_COINS' && onOpenWallet) {
         AppAlert.alert('Solde insuffisant', result.message, [
           { text: 'Annuler', style: 'cancel' },
@@ -379,9 +427,25 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
         : `L'IA rédige toutes les sections encore vides pour ${restPrice.toLocaleString('fr-FR')} FCFA, débités une seule fois de ton solde. Ton texte actuel n'est pas modifié.`,
       [
         { text: 'Annuler', style: 'cancel' },
+        ...(report?.template_type === 'memoire' && !alreadyPaid ? [{ text: 'Payer par chapitre', onPress: () => { setTimeout(() => setPlanVisible(true), 350); } }] : []),
         { text: alreadyPaid || inPack ? 'Rédiger' : 'Payer', onPress: () => void writeRest() },
       ],
     );
+  const confirmChapter = (chapter: ChapterOffer) =>
+    AppAlert.alert(
+      'Rédiger un chapitre',
+      `L'IA rédige « ${chapter.title} »${chapter.extra ? ` avec ${chapter.extra}` : ''} pour ${PRICE_THESIS_CHAPTER.toLocaleString('fr-FR')} FCFA, débités une seule fois de ton solde et rendus si l'IA échoue.`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Payer', onPress: () => void writeRest('chapter', chapter.sectionId) },
+      ],
+    );
+
+  // Asked from the plan, once it is closed: an alert under a modal would not show.
+  const writeFromPlan = (scope: WritingScope, chapter?: ChapterOffer) => {
+    setPlanVisible(false);
+    setTimeout(() => (chapter ? confirmChapter(chapter) : scope === 'first_part' ? void writeRest('first_part') : confirmWriteRest()), 350);
+  };
 
   // The server refused to write this section: offer to pay the document, once.
   const showLocked = (message: string) =>
@@ -409,6 +473,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
   const handleSelectSection = (sectionId: string) => {
     if (currentSectionId === sectionId) return;
     void saver.flush();
+    putSections(withCitations(sectionsRef.current));
     setCurrentSectionId(sectionId);
     setEditorSeed(sectionsRef.current.find((s) => s.id === sectionId)?.content_html || '');
     setEditorTab('document');
@@ -484,6 +549,10 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
         const reason = nextReason.current;
         nextReason.current = undefined;
         editSection(currentSectionId, data.html || '', reason);
+        if (citationAdded.current) {
+          citationAdded.current = false;
+          void saver.flush().then(loadReferences);
+        }
       }
     } catch (e) {
       // Ignored
@@ -652,94 +721,13 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
     );
   };
 
-  // Exports render a whole document server-side (Puppeteer for PDF), often past the
-  // 20 s read timeout of authFetch: give them their own, longer limit.
-  const fetchExport = async (format: 'pdf' | 'docx') => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), EXPORT_TIMEOUT_MS);
-    try {
-      return await authFetch(`/api/mobile/documents/${documentId}/export/${format}`, { signal: controller.signal });
-    } catch (error) {
-      if (controller.signal.aborted) throw new Error('L’export prend trop de temps. Réessaie dans un instant.');
-      throw error;
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
-  // Export PDF
-  const handleExportPdf = async () => {
+  const exportDocument = async (format: ExportFormat) => {
     if (!report || sections.length === 0) return;
-
     setExporting(true);
     try {
-      const response = await fetchExport('pdf');
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        throw new Error(payload.error || 'Erreur lors de la génération du PDF.');
-      }
-      const blob = await response.blob();
-      const safeName = documentDownloadName(report.title, 'pdf');
-      if (Platform.OS === 'web') {
-        downloadBlobOnWeb(blob, safeName);
-        return;
-      }
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-        reader.onerror = () => reject(new Error('read-failed'));
-        reader.readAsDataURL(blob);
-      });
-      const fileUri = `${FileSystem.cacheDirectory}${safeName}`;
-      await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType: 'application/pdf',
-          dialogTitle: 'Exporter le PDF',
-          UTI: 'com.adobe.pdf',
-        });
-      }
-    } catch (error: any) {
-      AppAlert.alert('Erreur', error.message || 'Impossible de générer le PDF.');
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  // Export Word
-  const handleExportDocx = async () => {
-    if (!report) return;
-
-    setExporting(true);
-    try {
-      const response = await fetchExport('docx');
-      if (!response.ok) {
-        const payload = await response.json().catch(() => ({}));
-        throw new Error(payload.error || "Erreur lors de l'export Word.");
-      }
-      const blob = await response.blob();
-      const safeName = documentDownloadName(report.title, 'docx');
-      if (Platform.OS === 'web') {
-        downloadBlobOnWeb(blob, safeName);
-        return;
-      }
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-        reader.onerror = () => reject(new Error('read-failed'));
-        reader.readAsDataURL(blob);
-      });
-      const fileUri = `${FileSystem.cacheDirectory}${safeName}`;
-      await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
-      if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(fileUri, {
-          mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          dialogTitle: 'Exporter le document Word',
-          UTI: 'org.openxmlformats.wordprocessingml.document',
-        });
-      }
-    } catch (error: any) {
-      AppAlert.alert('Erreur', error.message || 'Impossible de générer le document Word.');
+      await shareDocument(documentId, report.title, format);
+    } catch (error) {
+      AppAlert.alert('Export', error instanceof Error ? error.message : 'Export impossible. Réessaie dans un instant.');
     } finally {
       setExporting(false);
     }
@@ -776,11 +764,11 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
     if (!previewVisible || !report) return '';
     return buildPreviewHtml(
       { title: report.title, template_type: report.template_type, cover_data: report.cover_data || {} },
-      sections.map((s) => ({ title: s.title, html: s.content_html || '' })),
+      (refs ? applyCitations(sections, refs.references, refs.style, true) : sections).map((s) => ({ title: s.title, html: s.content_html || '' })),
       style,
       coverLogoUrls,
     );
-  }, [previewVisible, report, sections, style, coverLogoUrls]);
+  }, [previewVisible, report, sections, refs, style, coverLogoUrls]);
 
   // Document style: applied at once (optimistic), saved in the background.
   const updateStyle = async (patch: DocumentStylePatch) => {
@@ -822,6 +810,23 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
 
   const insertAtCursor = (html: string) => runInEditor(`insertAiContent(${JSON.stringify(html)}); true;`);
 
+  // The list says which works are cited: what was just typed must be saved first.
+  const openBibliography = async (focusId: string | null = null) => {
+    await saver.flush();
+    setBibliography({ focusId });
+  };
+  const insertCitation = (reference: DocumentReference, page: number | null) => {
+    setBibliography(null);
+    if (!refs) return;
+    const mark = { title: '', content_html: citeTag([{ id: reference.id, page }], '') };
+    const cited = applyCitations([...sectionsRef.current, mark], refs.references, refs.style);
+    // Once the screen is closed: a page under a modal cannot take the focus.
+    setTimeout(() => {
+      citationAdded.current = true;
+      runInEditor(`insertCitation(${JSON.stringify(cited[cited.length - 1].content_html)}); true;`);
+    }, 350);
+  };
+
   const liveSections = sections;
   // What the defense coach needs, read from the cover and the sections as they stand now.
   const coachInput = useMemo(() => {
@@ -850,7 +855,8 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
       .filter((g) => g.todos.length > 0),
     [liveSections],
   );
-  const todoTotal = todoGroups.reduce((n, g) => n + g.todos.length, 0);
+  const incomplete = useMemo(() => (refs?.references ?? []).filter((r) => r.cited && r.missing.length > 0), [refs]);
+  const todoTotal = todoGroups.reduce((n, g) => n + g.todos.length, 0) + incomplete.length;
   const todoCountBySection = useMemo(() => new Map(todoGroups.map((g) => [g.sectionId, g.todos.length])), [todoGroups]);
 
   const applyTodo = (sectionId: string, change: (html: string) => string): boolean => {
@@ -1062,6 +1068,13 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
             {writingRest ? <ActivityIndicator size="small" color={stitchColors.white} /> : <Text style={styles.restBtnText}>Relancer</Text>}
           </Pressable>
         </View>
+      ) : planWaiting ? (
+        <View style={styles.restBar} testID="plan-waiting">
+          <Text style={styles.restText}>Ton plan attend ta validation avant la rédaction.</Text>
+          <Pressable style={styles.restBtn} onPress={() => setPlanVisible(true)} accessibilityRole="button" testID="btn-open-plan">
+            <Text style={styles.restBtnText}>Voir le plan</Text>
+          </Pressable>
+        </View>
       ) : canWriteRest && editorTab === 'document' ? (
         <View style={styles.restBar}>
           <Text style={styles.restText}>Il reste des sections à rédiger.</Text>
@@ -1186,6 +1199,12 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
                 <ImageIcon size={14} color={stitchColors.primary} />
                 <Text style={styles.docActionText}>Image{imagesCount > 0 ? ` (${imagesCount})` : ''}</Text>
               </Pressable>
+              {hasPlan ? (
+                <Pressable style={styles.docActionBtn} onPress={() => void openBibliography()} accessibilityRole="button" testID="btn-bibliography">
+                  <Quote size={14} color={stitchColors.primary} />
+                  <Text style={styles.docActionText}>Citer</Text>
+                </Pressable>
+              ) : null}
               <Pressable
                 style={[styles.docActionBtn, todoTotal > 0 && styles.docActionWarn]}
                 onPress={() => { setTodoFocus(null); setTodoVisible(true); }}
@@ -1339,7 +1358,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
               >
                 <ClipboardList size={16} color={stitchColors.warningDeep} />
                 <Text style={styles.exportWarnText}>
-                  {todoTotal} info{todoTotal > 1 ? 's' : ''} encore entre crochets. Touchez pour les compléter avant d’exporter.
+                  {todoTotal} info{todoTotal > 1 ? 's' : ''} encore à compléter. Touche ici pour les compléter avant d’exporter.
                 </Text>
               </Pressable>
             ) : null}
@@ -1347,7 +1366,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
               style={styles.layoutDone}
               onPress={() => {
                 setExportVisible(false);
-                flushPendingSave().then(handleExportPdf);
+                void flushPendingSave().then(() => exportDocument('pdf'));
               }}
             >
               <Text style={styles.layoutDoneText}>PDF — pour imprimer ou envoyer</Text>
@@ -1356,7 +1375,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
               style={[styles.layoutDone, styles.exportSecondary]}
               onPress={() => {
                 setExportVisible(false);
-                flushPendingSave().then(handleExportDocx);
+                void flushPendingSave().then(() => exportDocument('docx'));
               }}
             >
               <Text style={[styles.layoutDoneText, styles.exportSecondaryText]}>Word (.docx) — pour continuer à modifier</Text>
@@ -1441,6 +1460,22 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
         onFill={fillTodo}
         onConfirm={confirmTodo}
         onOpenSection={showTodo}
+        references={incomplete}
+        onOpenReference={(id) => { setTodoVisible(false); setTimeout(() => void openBibliography(id), 350); }}
+      />
+
+      <BibliographyScreen
+        visible={bibliography !== null}
+        documentId={documentId}
+        focusId={bibliography?.focusId}
+        onChange={applyReferences}
+        onSection={({ sectionId, html }) => {
+          saver.forget(sectionId);
+          putSections(sectionsRef.current.map((s) => (s.id === sectionId ? { ...s, content_html: html } : s)));
+          if (sectionId === currentSectionId) setEditorSeed(html);
+        }}
+        onCite={!isCoverSection && !isTocSection && !isListsSection && currentSectionId && !isBibliography(currentTitle) ? insertCitation : undefined}
+        onClose={() => setBibliography(null)}
       />
 
       <AiEditSheet
@@ -1452,7 +1487,7 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
         onAccept={(html) => {
           nextReason.current = 'ai_edit';
           setEditTarget(null);
-          runInEditor(`applyEdit(${JSON.stringify(insertableHtml(html))}); true;`);
+          runInEditor(`applyEdit(${JSON.stringify(relinkCitations(insertableHtml(html), editTarget?.html ?? ''))}); true;`);
         }}
         onClose={() => setEditTarget(null)}
         onLocked={showLocked}
@@ -1470,8 +1505,24 @@ export function DocumentEditorScreen({ documentId, onClose, onOpenWallet, catalo
         onClose={() => setHistoryVisible(false)}
       />
 
+      <PlanEditorScreen
+        visible={planVisible}
+        documentId={documentId}
+        title={report?.title || 'Document'}
+        onBeforeValidate={async () => {
+          if (!(await saver.flush())) throw new Error('Ton texte n’est pas encore enregistré. Vérifie ta connexion, puis réessaie.');
+        }}
+        onValidated={() => {
+          setPlanWaiting(false);
+          void loadReport();
+        }}
+        onWrite={writeFromPlan}
+        onClose={() => setPlanVisible(false)}
+      />
+
       <SectionManagerModal
         visible={managerVisible}
+        onOpenPlan={hasPlan ? () => { setManagerVisible(false); setTimeout(() => setPlanVisible(true), 350); } : undefined}
         sections={sections}
         currentId={currentSectionId}
         onOpen={(id) => { setManagerVisible(false); handleSelectSection(id); }}
@@ -2002,13 +2053,15 @@ const styles = StyleSheet.create({
     backgroundColor: stitchColors.background,
   },
   docActionBtn: {
-    flex: 1,
+    // The row scrolls: a button never shrinks under its text.
+    flexGrow: 1,
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     minHeight: 44,
-    paddingHorizontal: 6,
+    paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: stitchColors.siennaSoft,

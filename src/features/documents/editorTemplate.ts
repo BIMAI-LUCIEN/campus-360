@@ -629,6 +629,24 @@ ${styleToCss(style, { cssNumbering: true })}
       if (editor.lastElementChild) editor.lastElementChild.scrollIntoView({ block: 'end' });
     }
 
+    // A citation stays inside a sentence: at the caret, else at the end of the last paragraph.
+    function insertCitation(html) {
+      if (hasCaret()) return insertHtmlAtCaret(' ' + html + ' ');
+      if (isEmptyContent()) editor.innerHTML = '<p></p>';
+      const blocks = editor.querySelectorAll('p, li');
+      const last = blocks[blocks.length - 1] || editor.appendChild(document.createElement('p'));
+      last.insertAdjacentHTML('beforeend', ' ' + html);
+      notifyChange();
+      last.scrollIntoView({ block: 'center' });
+    }
+    // Same citations, other style or other numbers: only their text changes.
+    function setCitationLabels(labels) {
+      editor.querySelectorAll('cite.doc-cite').forEach(function (cite) {
+        const label = labels[cite.getAttribute('class')];
+        if (label !== undefined && cite.innerHTML !== label) cite.innerHTML = label;
+      });
+    }
+
     // « Modifier avec l'IA » works on whole blocks: those touched by the selection, or
     // the whole section. The blocks are remembered, so the answer never lands elsewhere.
     let editBlocks = null;

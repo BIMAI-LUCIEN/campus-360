@@ -21,6 +21,9 @@ type DocumentTodoPanelProps = {
   /** « C'est exact »: only the mention is removed. */
   onConfirm: (sectionId: string, todo: TodoItem) => boolean;
   onOpenSection: (sectionId: string, todo?: TodoItem) => void;
+  /** Cited works whose author, year or publisher is not known. */
+  references?: { id: string; title: string; missing: string[] }[];
+  onOpenReference?: (id: string) => void;
 };
 
 const NOT_FOUND = 'Repère introuvable : le texte a changé entre-temps. Ta saisie est gardée ici.';
@@ -80,9 +83,9 @@ function TodoRow({ todo, autoFocus, onSubmit, onConfirm, onShow }: {
   );
 }
 
-export function DocumentTodoPanel({ visible, groups: found, cover, focus, onClose, onFill, onConfirm, onOpenSection }: DocumentTodoPanelProps) {
+export function DocumentTodoPanel({ visible, groups: found, cover, focus, onClose, onFill, onConfirm, onOpenSection, references = [], onOpenReference }: DocumentTodoPanelProps) {
   const items = todoItems(found, cover);
-  const total = items.reduce((n, g) => n + g.items.length, 0);
+  const total = items.reduce((n, g) => n + g.items.length, 0) + references.length;
   const focused = focus ? items.find((g) => g.sectionId === focus.sectionId)?.items.find((t) => t.raw === focus.raw && t.occurrence === focus.occurrence) : undefined;
   // The gap tapped in the text comes first, alone in its section.
   const groups = focused
@@ -141,6 +144,20 @@ export function DocumentTodoPanel({ visible, groups: found, cover, focus, onClos
                 </View>
               ))
             )}
+            {references.length > 0 ? (
+              <View style={styles.group}>
+                <View style={styles.groupHeader}>
+                  <Text style={styles.groupTitle}>Ouvrages cités</Text>
+                  <Text style={styles.groupCount}>{references.length}</Text>
+                </View>
+                {references.map((reference) => (
+                  <Pressable key={reference.id} style={styles.row} onPress={() => onOpenReference?.(reference.id)} accessibilityRole="button" accessibilityLabel={`Compléter l’ouvrage ${reference.title}`}>
+                    <Text style={styles.rowLabel} numberOfLines={2}>{reference.title}</Text>
+                    <Text style={styles.notFound}>Manque : {reference.missing.join(', ')}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
           </ScrollView>
         </View>
       </KeyboardSafeView>

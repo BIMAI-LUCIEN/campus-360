@@ -2,6 +2,7 @@
 export const PRICE_STAGE_APPLY = 300; // Candidature à une offre non rémunérée, CV adapté compris (500 si rémunérée, voir features/stages/stagePricing.ts)
 export const PRICE_REPORT = 2000;      // Rapport de stage IA (plan gratuit)
 export const PRICE_THESIS = 4000;      // Mémoire IA au forfait (ou 1 000 par chapitre ; plan gratuit)
+export const PRICE_THESIS_CHAPTER = 1000;
 export const PRICE_PDF = 0;            // Lecture de tous les PDF gratuite (l'IA : 5 demandes/jour, puis Pass Révision)
 export const MIN_WALLET_RECHARGE = 500;// Seuil de recharge minimum Mobile Money
 

@@ -65,7 +65,7 @@ const SUGGESTIONS: Record<string, string[]> = {
     'Je souhaite envoyer une candidature spontanée',
   ],
   stage: [
-    "J'ai fait un stage en développement web",
+    "J'ai fait un stage en entreprise ou dans une structure",
     "Je n'ai pas fait de stage, c'est un rapport théorique",
   ],
   memoire: [
@@ -200,7 +200,7 @@ export function DocGenChat({
         const res = await authFetch('/api/mobile/documents/onboard-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: history, documentType, profileContext, ...(isCareer ? context : {}) }),
+          body: JSON.stringify({ messages: history, documentType, profileContext, ...(isCareer ? context : {}), ...(acceptsSources ? { guided: true } : {}) }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Erreur IA.');
@@ -221,7 +221,7 @@ export function DocGenChat({
         scrollToEnd();
       }
     },
-    [documentType, profileContext, isCareer],
+    [documentType, profileContext, isCareer, acceptsSources],
   );
 
   const send = React.useCallback(
@@ -307,15 +307,17 @@ export function DocGenChat({
         <View style={styles.genBackdrop}>
           <View style={styles.genCard}>
             <ActivityIndicator size="large" color={stitchColors.sienna} />
-            <Text style={styles.genTitle}>Rédaction en cours…</Text>
+            <Text style={styles.genTitle}>{acceptsSources ? 'Préparation de ton plan…' : 'Rédaction en cours…'}</Text>
             <Text style={styles.genBody}>
-              {attachments.length > 0
-                ? `L'IA lit tes ${attachments.length} document${attachments.length > 1 ? 's' : ''}, puis rédige chaque section de ton ${label} à partir de leur contenu. Cela prend une à deux minutes.`
+              {acceptsSources
+                ? `${attachments.length > 0 ? `L'IA lit ${attachments.length > 1 ? `tes ${attachments.length} documents` : 'ton document'}, puis propose` : 'L’IA propose'} les chapitres de ton ${label}. Tu pourras tout changer avant la rédaction.`
                 : `L'IA rédige chaque section de ton ${label}. Cela prend environ une minute.`}
             </Text>
-            <Text style={styles.genHint}>
-              Tu peux quitter l&apos;app : une notification te préviendra dès que c&apos;est prêt.
-            </Text>
+            {acceptsSources ? null : (
+              <Text style={styles.genHint}>
+                Tu peux quitter l&apos;app : une notification te préviendra dès que c&apos;est prêt.
+              </Text>
+            )}
           </View>
         </View>
       </Modal>
@@ -333,7 +335,7 @@ export function DocGenChat({
               <Sparkles size={18} color={stitchColors.sienna} strokeWidth={2.2} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle}>Générer mon {label}</Text>
+              <Text style={styles.headerTitle}>{acceptsSources ? 'Préparer' : 'Générer'} mon {label}</Text>
               <Text style={styles.headerSub}>Réponds à quelques questions</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
@@ -354,7 +356,7 @@ export function DocGenChat({
                 <Text style={styles.emptyBody}>
                   {isCareer
                     ? `Pour bien démarrer, importe ton ancien CV et joins l’offre visée (en bas) : je pars de ce que tu as déjà, de ton profil${hasSavedBackground ? ' et de « Mon parcours »' : ''}, puis je te pose seulement les questions qui manquent.`
-                    : 'Je connais déjà les informations disponibles dans ton profil. Confirme-les et réponds à quelques questions ciblées avant la rédaction complète.'}
+                    : 'Je connais déjà les informations disponibles dans ton profil. Confirme-les et réponds à quelques questions ciblées : je te propose ensuite un plan que tu peux changer.'}
                 </Text>
                 <View style={styles.suggestions}>
                   {(SUGGESTIONS[documentType] ?? SUGGESTIONS.blank).map((s) => (
@@ -557,14 +559,14 @@ export function DocGenChat({
             >
               <Wand2 size={17} color={stitchColors.white} strokeWidth={2.2} />
               <Text style={styles.ctaText}>
-                {documentType === 'memoire' ? 'Valider le plan et rédiger' : `Générer mon ${label}`}
+                {acceptsSources ? 'Voir mon plan (gratuit)' : `Générer mon ${label}`}
               </Text>
             </Pressable>
             {!canGenerate && userTurns < requiredTurns ? (
               <Text style={styles.ctaHint}>
                 {documentType === 'memoire'
-                  ? `Complète encore ${requiredTurns - userTurns} étape${requiredTurns - userTurns > 1 ? 's' : ''} avant de valider le plan.`
-                  : `Réponds à au moins ${requiredTurns} questions pour lancer la rédaction.`}
+                  ? `Complète encore ${requiredTurns - userTurns} étape${requiredTurns - userTurns > 1 ? 's' : ''} avant de voir ton plan.`
+                  : `Réponds à au moins ${requiredTurns} questions pour ${acceptsSources ? 'voir ton plan' : 'lancer la rédaction'}.`}
               </Text>
             ) : null}
           </View>
@@ -582,6 +584,8 @@ export function DocGenChat({
             <Pressable
               style={[styles.sendBtn, (!input.trim() || loading) && styles.sendBtnDisabled]}
               onPress={() => send(input)}
+              accessibilityRole="button"
+              accessibilityLabel="Envoyer ma réponse"
               disabled={!input.trim() || loading}
             >
               <Send size={18} color={stitchColors.white} />

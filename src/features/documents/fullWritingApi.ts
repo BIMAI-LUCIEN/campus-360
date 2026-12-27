@@ -21,7 +21,7 @@ export const assistantFetch = async <T,>(path: string, init: RequestInit = {}): 
 export type WritingProgress = {
   id: string;
   state: 'running' | 'done' | 'partial' | 'failed' | 'interrupted';
-  scope: 'first_part' | 'full';
+  scope: 'first_part' | 'full' | 'chapter';
   total: number;
   done: number;
   /** Paid or offered sections the AI still has to write, without a new payment. */
@@ -30,13 +30,15 @@ export type WritingProgress = {
 export type WrittenSection = { id: string; title: string; content_html: string; sort_order: number; is_system: boolean };
 
 export const fetchWriting = (documentId: string) =>
-  assistantFetch<{ writing: WritingProgress | null; sections: WrittenSection[] }>(`/api/mobile/documents/${documentId}/writing`);
+  assistantFetch<{ writing: WritingProgress | null; sections: WrittenSection[]; cover_data?: Record<string, string | boolean> }>(`/api/mobile/documents/${documentId}/writing`);
 
 /** Asks for the writing; the server answers at once and goes on by itself (`running`). */
 export const writeDocument = async (input: {
   documentId: string;
   documentType: string;
-  scope: 'first_part' | 'full';
+  scope: 'first_part' | 'full' | 'chapter';
+  /** Chapter to write, for a thesis paid chapter by chapter; absent for a relaunch. */
+  sectionId?: string;
   messages?: Array<{ role: 'user' | 'assistant'; content: string }>;
   background?: boolean;
 }): Promise<WritingResult> => {

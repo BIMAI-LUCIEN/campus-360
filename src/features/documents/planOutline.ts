@@ -1,18 +1,32 @@
-// Section titles of a plan written by the AI: its main level only, without the
-// plan's own title, the sub-headings or the research question.
-export const planOutline = (markdown: string): string[] => {
-  const lines = markdown
-    .split('\n')
-    .map((line) => line.trim().replace(/\*\*/g, ''))
-    .map((line) => {
-      const [, marks, heading] = /^(#{1,4})\s+(.+)$/.exec(line) ?? [];
-      if (heading) return { level: marks.length, title: heading };
-      if (/^(\d+[.)]\s+|chapitre\s+\d+)/i.test(line)) return { level: 9, title: line };
-      return null;
-    })
-    .filter((line): line is { level: number; title: string } => line !== null)
-    .map(({ level, title }) => ({ level, title: title.replace(/^\d+[.)]\s+/, '').trim() }))
-    .filter(({ title }) => title.length > 2 && !/^(probl[ée]matique|plan\b)/i.test(title));
-  const level = [1, 2, 3, 4, 9].find((l) => lines.filter((line) => line.level === l).length > 1) ?? 0;
-  return lines.filter((line) => line.level === level).map((line) => line.title.slice(0, 200)).slice(0, 12);
+import type { PlanPart } from './planApi';
+
+// A thesis paid chapter by chapter: what each payment writes, along the validated plan.
+// Same rule as `sectionsForChapter` on the server (document-plan.ts).
+
+export type ChapterOffer = {
+  sectionId: string;
+  title: string;
+  pages: number;
+  /** Written with the chapter, for the same price. */
+  extra: string | null;
+};
+
+export const chapterOffers = (parts: PlanPart[]): ChapterOffer[] => {
+  const chapters = parts.filter((p) => p.kind === 'chapter');
+  const waiting = (kind: PlanPart['kind']) => parts.some((p) => p.kind === kind && !p.written);
+  const left = chapters.filter((p) => !p.written);
+  return left
+    .filter((p): p is PlanPart & { sectionId: string } => Boolean(p.sectionId))
+    .map((p) => {
+      const extra = [
+        p === chapters[0] && waiting('introduction') ? 'l’introduction' : '',
+        left.length === 1 && waiting('conclusion') ? 'la conclusion' : '',
+      ].filter(Boolean).join(' et ');
+      return {
+        sectionId: p.sectionId,
+        title: p.title,
+        pages: p.subparts.length > 0 ? p.subparts.reduce((sum, s) => sum + s.pages, 0) : p.pages,
+        extra: extra || null,
+      };
+    });
 };

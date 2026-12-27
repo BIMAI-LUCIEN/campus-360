@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { DEFAULT_FIELD, fieldFromProfile, STUDY_FIELDS, STUDY_FIELD_LABELS, type StudyField } from './documentOutlines';
+import { fieldFromProfile, OTHER_FIELD, STUDY_FIELD_LABELS, type DocumentField } from './documentOutlines';
+import { FieldPicker, fieldProblem } from './FieldPicker';
+import { LengthPicker } from './LengthPicker';
+import { proposePlan } from './planApi';
+import { lengthError, lengthLimits } from './writingLength';
 import {
   StyleSheet,
   View,
@@ -37,8 +41,6 @@ import { findCvTemplate, missingCvFields, type CvStyle, type CvTemplateId } from
 import { deleteCvPhoto, fetchCvPhoto, pickCvPhoto, saveCvPhoto } from '../stages/cvPhoto';
 import type { OfficialCvData } from '../../types';
 import { isFreeLaunch } from '../../config/launch';
-import { PRICE_REPORT, PRICE_THESIS } from '../../types';
-import { writeDocument } from './fullWritingApi';
 import { AppAlert } from '../../ui/AppAlert';
 
 // One colour per document type, shared by the creation tiles and the cards below.
@@ -127,7 +129,7 @@ const DOCUMENT_TYPES = [
   {
     key: 'stage',
     label: 'Rapport de stage',
-    kicker: 'Atelier complet 25-45 pages',
+    kicker: 'De 10 à 50 pages',
     desc: 'Rédaction assistée, plan académique structuré, remerciements et annexes.',
     voice: 'mono' as const,
     voiceStyle: { fontFamily: MONO, fontWeight: '500' as const, letterSpacing: 0.5 },
@@ -137,7 +139,7 @@ const DOCUMENT_TYPES = [
   {
     key: 'memoire',
     label: 'Mémoire',
-    kicker: 'Thèse académique 50-100 pages',
+    kicker: 'De 20 à 100 pages',
     desc: 'Problématique, cadre théorique, méthodologie et bibliographie aux normes.',
     voice: 'display' as const,
     voiceStyle: { fontFamily: SERIF, fontWeight: '900' as const, letterSpacing: -1.5 },
@@ -248,7 +250,9 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
   // Form state — shared
   const [newTitle, setNewTitle] = useState('');
   const [newDesc, setNewDesc] = useState('');
-  const [studyField, setStudyField] = useState<StudyField | null>(null);
+  const [studyField, setStudyField] = useState<DocumentField | null>(null);
+  const [customField, setCustomField] = useState('');
+  const [pages, setPages] = useState('');
   // Module 24: report template of the student's school (optional).
   const [pickedTemplate, setPickedTemplate] = useState<TemplateCard | null>(null);
   const [galleryVisible, setGalleryVisible] = useState(false);
@@ -392,7 +396,8 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
     () => fieldFromProfile(studentProfile?.faculty, studentProfile?.level, studentProfile?.university),
     [studentProfile],
   );
-  const effectiveField: StudyField = studyField ?? guessedField ?? DEFAULT_FIELD;
+  // Never a field at random: without a known one, the student is asked.
+  const chosenField: DocumentField | null = studyField ?? guessedField;
   const isAcademicType = selectedType === 'stage' || selectedType === 'memoire';
 
   // ─── Fetch ────────────────────────────────────────────────────────────────────
@@ -455,6 +460,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
       return;
     }
     setSelectedType(key);
+    setPages(String(lengthLimits(key).suggested));
     setCreateStep('form');
   };
 
@@ -468,46 +474,47 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
     setLettreMotivation('');
     setSelectedType(null);
     setStudyField(null);
+    setCustomField('');
     setPickedTemplate(null);
     setCreateStep(null);
   };
 
   // ─── Create + generate the WHOLE document from the onboarding chat ──────────
-  const openGenChat = () => {
+  /** What is still missing in the form, told to the student. */
+  const formReady = (): boolean => {
     if (!newTitle.trim()) {
       AppAlert.alert('Titre requis', 'Donne un titre à ton document.');
-      return;
+      return false;
     }
-    setGenChatVisible(true);
+    if (!isAcademicType) return true;
+    const unknown = fieldProblem(chosenField, customField);
+    if (unknown) {
+      AppAlert.alert(unknown.title, unknown.message);
+      return false;
+    }
+    const refused = lengthError(selectedType, Number(pages));
+    if (refused) {
+      AppAlert.alert('Longueur', refused);
+      return false;
+    }
+    return true;
   };
 
-  // First part free once per account; when it is used, the student chooses to pay
-  // for the whole document or keeps the empty outline.
-  const writeFirstPart = async (
-    documentId: string,
-    documentType: string,
-    messages: Array<{ role: 'user' | 'assistant'; content: string }>,
-  ) => {
-    let result = await writeDocument({ documentId, documentType, scope: 'first_part', messages, background: true });
-    if (!result.ok && result.code === 'FIRST_PART_USED') {
-      const accepted = await new Promise<boolean>((resolve) => {
-        AppAlert.alert(
-          'Première partie déjà utilisée',
-          `La rédaction complète de ce document coûte ${(result as { price?: number }).price?.toLocaleString('fr-FR') ?? ''} FCFA, débités de ton solde.`,
-          [
-            { text: 'Plus tard', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Payer', onPress: () => resolve(true) },
-          ],
-          { onDismiss: () => resolve(false) },
-        );
-      });
-      if (!accepted) return;
-      result = await writeDocument({ documentId, documentType, scope: 'full', messages, background: true });
-    }
-    if (!result.ok) {
-      AppAlert.alert('Rédaction impossible', `${result.message}\n\nTon document est créé avec son plan.`);
-    }
+  const openGenChat = () => {
+    if (formReady()) setGenChatVisible(true);
   };
+
+  const academicChoices = () =>
+    isAcademicType && chosenField
+      ? {
+          field: chosenField,
+          customField: chosenField === OTHER_FIELD ? customField.trim() : undefined,
+          targetPages: Number(pages),
+          citationStyle: 'apa',
+          templateId: pickedTemplate?.id,
+        }
+      : {};
+
 
   const handleGenerateFull = async (
     messages: Array<{ role: 'user' | 'assistant'; content: string }>,
@@ -525,8 +532,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
           title: newTitle.trim(),
           description: newDesc.trim(),
           templateType: selectedType,
-          field: isAcademicType ? effectiveField : undefined,
-          templateId: isAcademicType && pickedTemplate ? pickedTemplate.id : undefined,
+          ...academicChoices(),
         }),
       });
       if (!createRes.ok) {
@@ -552,13 +558,19 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
       if (unreadable.length > 0) {
         AppAlert.alert(
           'Documents non pris en compte',
-          `${unreadable.join('\n')}\n\nLa rédaction continue sans eux. Tu pourras les rajouter dans l’onglet Sources du document.`,
+          `${unreadable.join('\n')}\n\nLe plan se prépare sans eux. Tu pourras les rajouter dans l’onglet Sources du document.`,
         );
       }
 
       const isCareerDocument = selectedType === 'cv' || selectedType === 'lettre_motivation';
       if (!isCareerDocument) {
-        await writeFirstPart(doc.id, selectedType, messages);
+        // The editor opens on this plan, waiting to be validated.
+        await proposePlan(doc.id, { messages })
+          .then((view) => view.notice && AppAlert.alert('Plan habituel', view.notice))
+          .catch((error) => AppAlert.alert(
+            'Plan pas encore prêt',
+            `${error instanceof Error ? error.message : 'La demande a échoué.'}\n\nTon document est créé. Relance la proposition dans « Plan détaillé ».`,
+          ));
         return;
       }
       const generationId = `${selectedType}-${doc.id}-${Date.now()}`;
@@ -610,10 +622,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
 
   // ─── Create without AI ──────────────────────────────────────────────────────
   const handleCreate = async () => {
-    if (!selectedType || !newTitle.trim()) {
-      AppAlert.alert('Titre requis', 'Donne un titre à ton document.');
-      return;
-    }
+    if (!selectedType || !formReady()) return;
 
     setCreating(true);
     try {
@@ -623,8 +632,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
           title: newTitle.trim(),
           description: newDesc.trim(),
           templateType: selectedType,
-          field: isAcademicType ? effectiveField : undefined,
-          templateId: isAcademicType && pickedTemplate ? pickedTemplate.id : undefined,
+          ...academicChoices(),
         }),
       });
 
@@ -1160,29 +1168,16 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
                     />
 
                     <Text style={styles.fieldLabel}>TA FILIÈRE</Text>
-                    <View style={styles.fieldChips}>
-                      {STUDY_FIELDS.map((key) => {
-                        const active = effectiveField === key;
-                        return (
-                          <Pressable
-                            key={key}
-                            style={[styles.fieldChip, active && styles.fieldChipActive]}
-                            onPress={() => setStudyField(key)}
-                            accessibilityRole="radio"
-                            accessibilityState={{ selected: active }}
-                          >
-                            <Text style={[styles.fieldChipText, active && styles.fieldChipTextActive]}>
-                              {STUDY_FIELD_LABELS[key]}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                    <Text style={styles.fieldHelp}>
-                      {studyField === null && guessedField
-                        ? 'Proposée d’après ton profil. Le plan des chapitres et les questions de rédaction suivent ta filière.'
-                        : 'Le plan des chapitres et les questions de rédaction suivent ta filière.'}
-                    </Text>
+                    <FieldPicker
+                      value={chosenField}
+                      guessed={studyField === null}
+                      custom={customField}
+                      onChange={setStudyField}
+                      onCustomChange={setCustomField}
+                    />
+
+                    <Text style={styles.fieldLabel}>LONGUEUR</Text>
+                    <LengthPicker documentType={selectedType ?? 'stage'} value={pages} onChange={setPages} />
                   </>
                 )}
 
@@ -1198,8 +1193,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
                 {selectedType !== 'cv' && selectedType !== 'lettre_motivation' && (
                   <View style={styles.creditsInfo}>
                     <Text style={styles.creditsInfoText}>
-                      Ta toute première partie est gratuite, jusqu’au chapitre 1. La suite coûte{' '}
-                      {(selectedType === 'memoire' ? PRICE_THESIS : PRICE_REPORT).toLocaleString('fr-FR')} FCFA.
+                      Le plan est gratuit et tu le valides avant toute rédaction. Ta toute première partie est offerte, jusqu’au chapitre 1.
                     </Text>
                   </View>
                 )}
@@ -1284,7 +1278,7 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
             email: studentProfile.email ?? '',
             phone: studentProfile.phone ?? '',
             university: studentProfile.university ?? '',
-            faculty: studentProfile.faculty ?? '',
+            faculty: (isAcademicType && (chosenField === OTHER_FIELD ? customField.trim() : chosenField && STUDY_FIELD_LABELS[chosenField])) || (studentProfile.faculty ?? ''),
             level: studentProfile.level ?? '',
           } : undefined}
         />
@@ -1769,18 +1763,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
 
   tagGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
-  fieldChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
-  fieldChip: {
-    borderWidth: 1,
-    borderColor: stitchColors.glassBorder,
-    backgroundColor: stitchColors.surface,
-    borderRadius: 999,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  fieldChipActive: { backgroundColor: stitchColors.siennaBg, borderColor: stitchColors.sienna },
-  fieldChipText: { fontSize: 13, color: stitchColors.inkSoft, fontWeight: '600' },
-  fieldChipTextActive: { color: stitchColors.siennaDeep },
   fieldHelp: { fontSize: 12, color: stitchColors.inkMuted, lineHeight: 17, marginBottom: 12 },
   templatePick: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderWidth: 1, borderColor: stitchColors.glassBorder, borderRadius: stitchRadius.DEFAULT, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: stitchColors.surface, marginBottom: 6 },
   templatePickText: { flex: 1, fontSize: 14, color: stitchColors.ink },

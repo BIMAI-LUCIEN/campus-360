@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ArrowDown, ArrowUp, Check, PenLine, Trash2, X } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, Check, ChevronRight, PenLine, Trash2, X } from 'lucide-react-native';
 
 import { stitchColors, stitchRadius } from '../../theme/stitch';
 import { KeyboardSafeView } from '../../ui/KeyboardSafeView';
@@ -18,10 +18,12 @@ type SectionManagerModalProps = {
   onMove: (id: string, step: -1 | 1) => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
+  /** Report or thesis: chapters, sub-parts and pages (PlanEditorScreen). */
+  onOpenPlan?: () => void;
   onClose: () => void;
 };
 
-export function SectionManagerModal({ visible, sections, currentId, onOpen, onRename, onMove, onDelete, onAdd, onClose }: SectionManagerModalProps) {
+export function SectionManagerModal({ visible, sections, currentId, onOpen, onRename, onMove, onDelete, onAdd, onOpenPlan, onClose }: SectionManagerModalProps) {
   const [editing, setEditing] = React.useState<{ id: string; title: string } | null>(null);
   React.useEffect(() => { if (!visible) setEditing(null); }, [visible]);
   const save = () => {
@@ -40,6 +42,15 @@ export function SectionManagerModal({ visible, sections, currentId, onOpen, onRe
             </Pressable>
           </View>
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            {onOpenPlan ? (
+              <Pressable style={styles.plan} onPress={onOpenPlan} accessibilityRole="button" testID="btn-detailed-plan">
+                <View style={styles.name}>
+                  <Text style={styles.addText}>Plan détaillé</Text>
+                  <Text style={styles.planHint}>Chapitres, sous-parties et nombre de pages</Text>
+                </View>
+                <ChevronRight size={18} color={stitchColors.primary} />
+              </Pressable>
+            ) : null}
             {sections.map((section, index) => {
               const renaming = editing?.id === section.id;
               const first = index === 0 || (index === 1 && sections[0].is_system);
@@ -109,6 +120,8 @@ const styles = StyleSheet.create({
   icon: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.25 },
   input: { flex: 1, minHeight: 44, borderWidth: 1, borderColor: stitchColors.outline, borderRadius: 10, paddingHorizontal: 10, fontSize: 15, color: stitchColors.ink, backgroundColor: stitchColors.white },
+  plan: { flexDirection: 'row', alignItems: 'center', minHeight: 60, borderRadius: stitchRadius.DEFAULT, paddingHorizontal: 12, marginBottom: 6, backgroundColor: stitchColors.siennaBg },
+  planHint: { fontSize: 12, color: stitchColors.inkSoft },
   add: { minHeight: 48, borderRadius: stitchRadius.DEFAULT, borderWidth: 1, borderColor: stitchColors.primary, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
   addText: { fontSize: 15, fontWeight: '700', color: stitchColors.primary },
 });
