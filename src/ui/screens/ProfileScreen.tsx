@@ -49,6 +49,7 @@ import {
 } from '../../theme/stitch';
 import { legalLinks } from '../../config/legalLinks';
 import { publicEnv } from '../../config/env';
+import { WebProfileSettings } from '../../web/WebProfileSettings';
 
 const formatCoins = (value: number) =>
   new Intl.NumberFormat('fr-CM', { maximumFractionDigits: 0 }).format(value);
@@ -165,8 +166,10 @@ function ProfileScreenBase({
   onSignOut,
   onDeleteAccount,
 }: ProfileScreenProps) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
+  // Next to the menu, two columns need a wide window; below that the cards go above the settings.
+  const isStacked = isDesktopWeb && width < 1240;
   const handle = studentProfile?.email
     ? `@${studentProfile.email.split('@')[0]}`
     : '@campus360';
@@ -382,10 +385,10 @@ function ProfileScreenBase({
           </View>
         )}
 
-        <View style={isDesktopWeb ? styles.desktopSplit : undefined}>
-          <View style={isDesktopWeb ? styles.desktopLeftCol : undefined}>
+        <View style={isDesktopWeb ? [styles.desktopSplit, isStacked && styles.desktopSplitStacked] : undefined}>
+          <View style={isDesktopWeb ? (isStacked ? styles.desktopTopCards : [styles.desktopLeftCol, height >= 880 && styles.desktopSticky]) : undefined}>
         {/* ── 2. Carte d'Identité Étudiant Clean White ─────────────────── */}
-        <View style={styles.profileCard}>
+        <View style={[styles.profileCard, isStacked && styles.desktopTopCard]}>
           <View style={styles.profileHeaderRow}>
             {(studentProfile as any)?.avatarUrl ? (
               <Image
@@ -449,7 +452,7 @@ function ProfileScreenBase({
         </View>
 
         {/* ── 3. Carte Portefeuille Néobanque Dégradé Violet Royal ──────── */}
-        <View style={styles.neobankSection}>
+        <View style={[styles.neobankSection, isStacked && styles.desktopTopCard]}>
           <LinearGradient
             colors={brandGradient.colors}
             start={brandGradient.horizontal.start}
@@ -488,19 +491,38 @@ function ProfileScreenBase({
           </LinearGradient>
         </View>
 
-        {studentProfile?.id ? <DailyRewardsCard balance={balance} onEarned={onSync} /> : null}
+        {studentProfile?.id ? <View style={isStacked && styles.desktopFullCol}><DailyRewardsCard balance={balance} onEarned={onSync} /></View> : null}
           </View>
 
-          <View style={isDesktopWeb ? styles.desktopRightCol : undefined}>
+          <View style={isDesktopWeb ? (isStacked ? styles.desktopFullCol : styles.desktopRightCol) : undefined}>
         {/* ── 4. Groupes de Menu Structurés Clean White ────────────────── */}
-        <MenuCardGroup title="ACTIVITÉ & OUTILS" rows={activityRows} />
-        <MenuCardGroup title="PARAMÈTRES & SÉCURITÉ" rows={settingsRows} />
-        <MenuCardGroup title="COMPTE & ASSISTANCE" rows={accountRows} />
-        <MenuCardGroup title="INFORMATIONS LÉGALES" rows={legalRows} />
+        {isDesktopWeb ? (
+          <WebProfileSettings
+            profile={studentProfile}
+            syncing={syncingAccount}
+            onEditProfile={onEditProfile}
+            onManageSkills={onManageSkills || onEditProfile}
+            onBackground={() => setBackgroundOpen(true)}
+            onSecurity={onOpenSecuritySettings}
+            onOffers={() => setOffersOpen(true)}
+            onSupport={onOpenSupport}
+            onSync={onSync}
+            onSignIn={onSignInPress}
+            onSignOut={onSignOut}
+            onDeleteAccount={onDeleteAccount}
+          />
+        ) : (
+          <>
+            <MenuCardGroup title="ACTIVITÉ & OUTILS" rows={activityRows} />
+            <MenuCardGroup title="PARAMÈTRES & SÉCURITÉ" rows={settingsRows} />
+            <MenuCardGroup title="COMPTE & ASSISTANCE" rows={accountRows} />
+            <MenuCardGroup title="INFORMATIONS LÉGALES" rows={legalRows} />
+          </>
+        )}
 
         {/* ── 5. Transactions Récentes ─────────────────────────────────── */}
         {transactions.length > 0 && (
-          <View style={styles.txSection}>
+          <View style={[styles.txSection, isDesktopWeb && styles.desktopTx]}>
             <Text style={styles.menuGroupTitle}>TRANSACTIONS RÉCENTES</Text>
             <View style={styles.txCard}>
               {transactions.slice(0, 3).map((tx) => (
@@ -544,8 +566,15 @@ const styles = StyleSheet.create({
   },
   desktopPage: { backgroundColor: stitchColors.paper },
   desktopScrollContent: { maxWidth: '100%', paddingHorizontal: 40, paddingTop: 6 },
-  desktopSplit: { flexDirection: 'row', alignItems: 'flex-start', gap: 48, maxWidth: 1180 },
+  desktopSplit: { flexDirection: 'row', alignItems: 'flex-start', gap: 32, maxWidth: 1180 },
+  desktopSplitStacked: { flexDirection: 'column', gap: 8 },
+  desktopTopCards: { width: '100%', flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
+  desktopTopCard: { flexGrow: 1, flexBasis: 320, minWidth: 0 },
+  desktopFullCol: { width: '100%' },
+  desktopTx: { marginTop: 28 },
   desktopLeftCol: { width: 380, flexShrink: 0 },
+  // Browser-only value, unknown to React Native's types: the cards stay in view next to the settings.
+  desktopSticky: { position: 'sticky' as 'relative', top: 6 },
   desktopRightCol: { flex: 1, minWidth: 0 },
 
   // 1. Header

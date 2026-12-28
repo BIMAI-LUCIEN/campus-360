@@ -1134,13 +1134,13 @@ function AppShellInner() {
   };
 
   const handleUpdatePassword = async () => {
-    if (!currentPassword || !newPassword || !confirmPassword) { AppAlert.alert('Changement de mot de passe', 'Veuillez remplir tous les champs.'); return; }
+    if (!currentPassword || !newPassword || !confirmPassword) { AppAlert.alert('Changement de mot de passe', 'Remplis les trois champs.'); return; }
     if (newPassword.length < 8) { AppAlert.alert('Changement de mot de passe', 'Le nouveau mot de passe doit faire au moins 8 caractères.'); return; }
     if (newPassword !== confirmPassword) { AppAlert.alert('Changement de mot de passe', 'Les nouveaux mots de passe ne correspondent pas.'); return; }
     setUpdatingPassword(true);
     try {
       await changeStudentPassword(currentPassword, newPassword);
-      AppAlert.alert('Succès', 'Votre mot de passe a été mis à jour.');
+      AppAlert.alert('Succès', 'Ton mot de passe est à jour.');
       setSecuritySettingsVisible(false);
       setCurrentPassword(''); setNewPassword(''); setConfirmPassword('');
     } catch (error) { AppAlert.alert('Erreur', error instanceof Error ? error.message : 'Impossible de changer le mot de passe.'); }
@@ -2125,16 +2125,21 @@ function AppShellInner() {
                     onPress={() => { if (!pushBusy) void registerForPush(true); }}
                   />
                 )}
-                <PrimaryButtonLocal
-                  label={pushBusy ? 'Envoi en cours…' : 'Envoyer une alerte test'}
-                  variant={pushRegistered ? 'primary' : 'secondary'}
-                  onPress={() => { if (!pushBusy) void handleTestPush(); }}
-                />
-                <PrimaryButtonLocal
-                  label="Ouvrir les réglages"
-                  variant="secondary"
-                  onPress={() => { Linking.openSettings().catch(() => {}); }}
-                />
+                {/* Phone app only: a browser has no push device, and Linking.openSettings does not exist there. */}
+                {Platform.OS !== 'web' && (
+                  <>
+                    <PrimaryButtonLocal
+                      label={pushBusy ? 'Envoi en cours…' : 'Envoyer une alerte test'}
+                      variant={pushRegistered ? 'primary' : 'secondary'}
+                      onPress={() => { if (!pushBusy) void handleTestPush(); }}
+                    />
+                    <PrimaryButtonLocal
+                      label="Ouvrir les réglages"
+                      variant="secondary"
+                      onPress={() => { Linking.openSettings().catch(() => {}); }}
+                    />
+                  </>
+                )}
               </ScrollView>
             </Pressable>
           </Pressable>
@@ -2144,8 +2149,8 @@ function AppShellInner() {
         {/* Security Settings */}
         {securitySettingsVisible && (
           <Modal transparent animationType="slide" visible onRequestClose={() => setSecuritySettingsVisible(false)}>
-          <Pressable style={styles.modalBackdrop} onPress={() => setSecuritySettingsVisible(false)}>
-            <Pressable style={[styles.dropdownModalCard, { height: '85%', padding: 0 }]} onPress={() => {}}>
+          <Pressable style={[styles.modalBackdrop, wideWeb && styles.modalBackdropWide]} onPress={() => setSecuritySettingsVisible(false)}>
+            <Pressable style={[styles.dropdownModalCard, { height: wideWeb ? 420 : '85%', padding: 0 }]} onPress={() => {}}>
               <View style={{ padding: 20, borderBottomWidth: 1, borderBottomColor: stitchColors.inkFaint, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontSize: 20, fontWeight: '800', color: stitchColors.inkSoft }}>Sécurité</Text>
                 <Pressable onPress={() => setSecuritySettingsVisible(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fermer">
@@ -2175,7 +2180,7 @@ function AppShellInner() {
         {/* Support Modal */}
         {supportModalVisible && (
           <Modal transparent animationType="slide" visible onRequestClose={() => setSupportModalVisible(false)}>
-          <Pressable style={styles.modalBackdrop} onPress={() => setSupportModalVisible(false)}>
+          <Pressable style={[styles.modalBackdrop, wideWeb && styles.modalBackdropWide]} onPress={() => setSupportModalVisible(false)}>
             <Pressable style={[styles.dropdownModalCard, { padding: 0 }]} onPress={() => {}}>
               <View style={{ padding: 20, borderBottomWidth: 1, borderBottomColor: stitchColors.inkFaint, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontSize: 20, fontWeight: '800', color: stitchColors.inkSoft }}>Support Client</Text>
@@ -2316,6 +2321,7 @@ const styles = StyleSheet.create({
   providerButtonText: { ...stitchTypography.labelMd, color: stitchColors.onSurfaceVariant, fontWeight: '600' },
   providerButtonActiveText: { color: stitchColors.primary, fontWeight: '700' },
 
+  modalBackdropWide: { justifyContent: 'center' },
   dropdownModalCard: { backgroundColor: stitchColors.surfaceContainerLowest, borderTopLeftRadius: stitchRadius.xl, borderTopRightRadius: stitchRadius.xl, padding: 20, shadowColor: stitchColors.ink, shadowOffset: { width: 0, height: -8 }, shadowOpacity: 0.15, shadowRadius: 24, elevation: 16 },
 
   dropdownItem: { paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: stitchColors.outlineVariant },
