@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Mail, MessageCircle, Phone, Clock } from "lucide-react";
 import { SiteShell } from "@/components/site-shell";
@@ -104,7 +105,7 @@ export default function ContactPage() {
                 <h4 className="font-bold text-sm mb-1">💡 Avant de nous écrire</h4>
                 <p className="text-xs text-[var(--color-ink-light)]">
                   Beaucoup de réponses sont déjà dans notre{" "}
-                  <a href="/aide" className="text-[var(--color-sienna)] hover:underline">centre d&apos;aide</a>.
+                  <Link href="/aide" className="text-[var(--color-sienna)] hover:underline">centre d&apos;aide</Link>.
                   Gain de temps garanti.
                 </p>
               </div>

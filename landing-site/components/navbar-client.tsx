@@ -100,7 +100,13 @@ export function NavbarClient() {
           {/* Mobile hamburger */}
           <button
             className="md:hidden p-3 -mr-1 rounded-[8px] hover:bg-[var(--color-ink)]/[0.06] transition-colors cursor-pointer"
-            onClick={() => setOpen(!open)}
+            // Opens when the finger lands; the click is only kept for the keyboard and screen readers.
+            onPointerDown={(event) => {
+              if (event.button === 0) setOpen(!open);
+            }}
+            onClick={(event) => {
+              if (event.detail === 0) setOpen(!open);
+            }}
             aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
             aria-expanded={open}
           >

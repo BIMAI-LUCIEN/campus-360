@@ -59,6 +59,7 @@ export function HeroPhone() {
               alt="Écran d'accueil de l'application Campus 360"
               fill
               priority
+              placeholder="blur"
               sizes="(max-width: 640px) 260px, 320px"
               className="object-cover object-top"
             />

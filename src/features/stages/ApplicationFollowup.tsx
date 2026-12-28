@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Text, View }
 
 import type { AppStatus, StageApplication } from '../../types';
 import { stitchColors } from '../../theme/stitch';
+import { AppAlert } from '../../ui/AppAlert';
 import { isLinkApply } from './applyTarget';
 import { sendApplicationReminder, updateApplicationStatus } from './stagesApi';
 
@@ -56,15 +57,14 @@ export function ApplicationFollowup({ application, onChanged, onOpenOffers }: Pr
   if (state !== 'due' && state !== 'ask' && state !== 'exhausted') return null;
 
   const reportOutcome = async (status: AppStatus) => {
-    setBusy(true);
     setError(null);
-    const result = await updateApplicationStatus(application.id, status);
-    setBusy(false);
-    if (!result.success) {
-      setError(result.error || 'Statut non enregistré. Réessaie.');
-      return;
-    }
+    // Shown at once; put back if the server refuses. This block then closes: the error needs its own window.
     onChanged({ status, followup: { state: 'none', reminderCount: followup?.reminderCount ?? 0 } });
+    const result = await updateApplicationStatus(application.id, status);
+    if (!result.success) {
+      onChanged({ status: application.status, followup });
+      AppAlert.alert('Statut non enregistré', result.error || 'Réessaie.');
+    }
   };
 
   const sendReminder = async () => {

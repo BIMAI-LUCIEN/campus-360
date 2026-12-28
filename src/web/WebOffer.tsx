@@ -8,6 +8,7 @@ import { APPLY_LINK_LABEL, formatKitButtonLabel, isLinkApply, isOfferExpired } f
 import { fontFamilies, stitchColors, stitchRadius } from '../theme/stitch';
 import type { StageJob } from '../types';
 import { hasCustomFlyer } from '../ui/AdaptiveOfferImage';
+import { ProgressiveImage } from '../ui/ProgressiveImage';
 import { initialsOf, pickAccent } from '../ui/GlassComponents';
 import { ScoreRing } from './OrbitProgress';
 import { webCard } from './webCard';
@@ -43,7 +44,7 @@ export function OfferVisual({ job, photo, height, large = false, onZoom, testID 
     return (
       <View style={[styles.visual, { height }]}>
         {waiting}
-        <Image source={{ uri: large ? photo : photo.replace('w=900', 'w=640') }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="" />
+        <ProgressiveImage uri={photo} width={large ? 800 : 400} />
       </View>
     );
   }

@@ -151,12 +151,16 @@ export const stitchRadius = {
 // single accent word. These are the names registered by `useFonts` in AppShell,
 // so they work the same on Android, iOS and web (system fonts were used on
 // native before, the brand fonts only reached the web build).
-const displayFamily = 'Sora_700Bold';
-const displaySemiFamily = 'Sora_600SemiBold';
-const interFamily = 'Inter_400Regular';
-const interMediumFamily = 'Inter_500Medium';
-const interSemiFamily = 'Inter_600SemiBold';
-const accentFamily = 'InstrumentSerif_400Regular_Italic';
+// Browser: while the font loads, a system font stretched to the same size (public/index.html)
+// takes its place, so the text does not move when the real one arrives.
+const withFallback = (family: string, fallback: string) =>
+  Platform.OS === 'web' ? `${family}, "${fallback}", sans-serif` : family;
+const displayFamily = withFallback('Sora_700Bold', 'Sora Fallback');
+const displaySemiFamily = withFallback('Sora_600SemiBold', 'Sora Fallback');
+const interFamily = withFallback('Inter_400Regular', 'Inter Fallback');
+const interMediumFamily = withFallback('Inter_500Medium', 'Inter Fallback');
+const interSemiFamily = withFallback('Inter_600SemiBold', 'Inter Fallback');
+const accentFamily = withFallback('InstrumentSerif_400Regular_Italic', 'Georgia');
 
 const serifFamily = displaySemiFamily;
 const serifItalicFamily = accentFamily;
@@ -176,7 +180,7 @@ export const fontFamilies = {
   // all change at once: it now points to Sora.
   outfit: displayFamily,
   display: displayFamily,
-  displayRegular: 'Sora_400Regular',
+  displayRegular: withFallback('Sora_400Regular', 'Sora Fallback'),
   displaySemi: displaySemiFamily,
   accent: accentFamily,
   inter: interFamily,

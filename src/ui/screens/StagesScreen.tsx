@@ -8,7 +8,6 @@ import {
   Pressable,
   TextInput,
   RefreshControl,
-  ActivityIndicator,
   Image,
   Modal,
   Platform,
@@ -58,6 +57,8 @@ import {
 } from '../../features/stages/aiMatchApi';
 import { cleanPhoneNumber } from '../../features/whatsapp/whatsappService';
 import { SearchFilterBar } from '../GlassComponents';
+import { ProgressiveImage } from '../ProgressiveImage';
+import { CardsSkeleton } from '../Skeleton';
 import { AdaptiveOfferImage, hasCustomFlyer } from '../AdaptiveOfferImage';
 import {
   fontFamilies,
@@ -199,7 +200,7 @@ const StageJobCard = React.memo(function StageJobCard({
         </>
       ) : (
         <View style={styles.cardHeroImageContainer}>
-          <Image source={{ uri: cardBannerUri }} style={styles.cardHeroImage} resizeMode="cover" />
+          <ProgressiveImage uri={cardBannerUri} width={cardWidth} />
           <LinearGradient
             colors={['rgba(15, 23, 42, 0.45)', 'rgba(15, 23, 42, 0.05)', 'rgba(15, 23, 42, 0.20)']}
             style={styles.cardHeroOverlay}
@@ -435,6 +436,8 @@ function StagesScreenBase({
       userSkills: studentProfile.skills,
       studentProfile: matchProfile,
     };
+    // Taken before anything else: an older answer still on its way never replaces these offers.
+    const current = ++requestId.current;
     const cached = peekStageJobs(params);
     if (cached) {
       setJobs(cached);
@@ -445,7 +448,6 @@ function StagesScreenBase({
         return;
       }
     }
-    const current = ++requestId.current;
     setLoadError(null);
     try {
       const data = await fetchStageJobs({ ...params, force });
@@ -697,10 +699,13 @@ function StagesScreenBase({
   const renderFeedEmpty = useCallback(() => {
     if (loading) {
       return (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator size="large" color={stitchColors.sienna} />
-          <Text style={styles.loadingText}>Calcul des meilleures affinités de stage...</Text>
-        </View>
+        <CardsSkeleton
+          label="Chargement des offres"
+          count={isDesktopWeb ? webGrid.columns * 2 : 3}
+          itemWidth={isDesktopWeb ? webGrid.itemWidth : undefined}
+          gap={isDesktopWeb ? WEB_GRID_GAP : 16}
+          coverHeight={isDesktopWeb ? 176 : 155}
+        />
       );
     }
     if (loadError) {
@@ -751,7 +756,7 @@ function StagesScreenBase({
         )}
       </View>
     );
-  }, [loading, loadError, searchQuery, activeSector, activeKind, showTopThreeOnly]);
+  }, [loading, loadError, searchQuery, activeSector, activeKind, showTopThreeOnly, isDesktopWeb, webGrid.columns, webGrid.itemWidth]);
 
   const renderJobItem = useCallback(
     ({ item, index }: { item: StageJob; index: number }) => isDesktopWeb ? (
@@ -869,11 +874,7 @@ function StagesScreenBase({
             </View>
           ) : (
             <View style={[styles.detailHeroContainer, { height: heroHeight }]}>
-              <Image
-                source={{ uri: detailBannerUri }}
-                style={styles.detailHeroImage}
-                resizeMode="cover"
-              />
+              <ProgressiveImage uri={detailBannerUri} width={cardWidth} />
               <LinearGradient
                 colors={['rgba(15, 23, 42, 0.50)', 'rgba(15, 23, 42, 0.05)', 'rgba(15, 23, 42, 0.40)']}
                 style={styles.detailHeroOverlay}
@@ -1611,7 +1612,7 @@ function StagesScreenBase({
           ListHeaderComponent={
             <View style={styles.desktopListCountBar}>
               <Text style={styles.resultsCountText}>
-                {displayedJobs.length} offre{displayedJobs.length > 1 ? 's' : ''}
+                {loading ? 'Chargement des offres…' : `${displayedJobs.length} offre${displayedJobs.length > 1 ? 's' : ''}`}
               </Text>
               <Text style={styles.desktopSortText}>Les plus proches d’abord</Text>
             </View>

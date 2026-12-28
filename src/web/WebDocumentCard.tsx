@@ -1,9 +1,10 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Check } from 'lucide-react-native';
 
 import { fontFamilies, stitchColors, stitchRadius } from '../theme/stitch';
 import type { CampusDocument } from '../types';
+import { ProgressiveImage } from '../ui/ProgressiveImage';
 import { pickAccent } from '../ui/GlassComponents';
 import { webCard } from './webCard';
 
@@ -42,7 +43,7 @@ export const DocumentCard = React.memo(function DocumentCard({ document, owned, 
             <View style={[styles.line, styles.lineTop]} />
             {[0, 1, 2, 3, 4, 5].map((line) => <View key={line} style={[styles.line, line % 3 === 2 && styles.lineShort]} />)}
           </View>
-          {page && <Image source={{ uri: page }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="" />}
+          {page && <ProgressiveImage uri={page} width={240} />}
         </View>
         {document.level ? (
           <View style={styles.level}><Text style={styles.levelText} numberOfLines={1}>{document.level}</Text></View>

@@ -106,7 +106,7 @@ export function ScrollStory() {
             <p className="mt-3 text-[var(--color-ink-muted)]">{step.desc}</p>
             {/* Mobile: the real screen sits under its step, in a phone frame */}
             <PhoneFrame className="mx-auto mt-6 w-56 sm:w-64 lg:hidden">
-              <Image src={step.shot} alt={step.alt} fill sizes="256px" className="object-cover object-top" loading="lazy" />
+              <Image src={step.shot} alt={step.alt} fill sizes="256px" className="object-cover object-top" loading="lazy" placeholder="blur" />
             </PhoneFrame>
           </li>
         ))}
@@ -119,7 +119,7 @@ export function ScrollStory() {
             <div className="absolute inset-0 [transform-style:preserve-3d]">
               {steps.map((step, i) => (
                 <div key={step.n} className="story-shot absolute inset-0" data-active={active === i}>
-                  <Image src={step.shot} alt={step.alt} fill sizes="310px" className="object-cover object-top" loading="lazy" />
+                  <Image src={step.shot} alt={step.alt} fill sizes="310px" className="object-cover object-top" loading="lazy" placeholder="blur" />
                 </div>
               ))}
             </div>

@@ -1,11 +1,13 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { ArrowRight, Check } from 'lucide-react-native';
 
 import { fetchCvBackground } from '../features/profile/cvBackgroundApi';
 import { fontFamilies, stitchColors, stitchRadius } from '../theme/stitch';
 import type { StageApplication, StageJob } from '../types';
 import { APPLICATION_STATUS } from '../ui/screens/ApplicationsTimelineScreen';
+import { prefetchSection } from '../features/prefetch';
+import { CardsSkeleton } from '../ui/Skeleton';
 import { OrbitProgress } from './OrbitProgress';
 import { assignSectorPhotos } from '../features/stages/offerVisuals';
 import { OfferCard } from './WebOffer';
@@ -68,10 +70,10 @@ export function WebHome({
               : 'Les offres sont classées selon ton profil.'}
           </Text>
           <View style={styles.heroActions}>
-            <Pressable accessibilityRole="button" onPress={onStages} style={({ hovered }: HoverState) => [styles.primary, hovered && styles.primaryHovered]}>
+            <Pressable accessibilityRole="button" onHoverIn={() => prefetchSection('stages')} onPress={onStages} style={({ hovered }: HoverState) => [styles.primary, hovered && styles.primaryHovered]}>
               <Text style={styles.primaryText}>Voir les offres</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={onDocuments} style={({ hovered }: HoverState) => [styles.secondary, hovered && styles.hovered]}>
+            <Pressable accessibilityRole="button" onHoverIn={() => prefetchSection('documents')} onPress={onDocuments} style={({ hovered }: HoverState) => [styles.secondary, hovered && styles.hovered]}>
               <Text style={styles.secondaryText}>Créer mon CV</Text>
             </Pressable>
           </View>
@@ -108,7 +110,7 @@ export function WebHome({
             <Pressable accessibilityRole="link" onPress={onStages}><Text style={styles.link}>Toutes les offres</Text></Pressable>
           </View>
           {loading && offers.length === 0 ? (
-            <View style={styles.loading}><ActivityIndicator color={stitchColors.primary} /></View>
+            <CardsSkeleton count={2} coverHeight={176} itemWidth={320} label="Chargement des offres" />
           ) : offers.length === 0 ? (
             <Text style={styles.empty}>Aucune offre pour l’instant. Les nouvelles arrivent chaque jour.</Text>
           ) : (

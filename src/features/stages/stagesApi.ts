@@ -14,6 +14,8 @@ import * as SecureStore from 'expo-secure-store';
 import { analyzeJobMatch } from './aiMatchEngine';
 import { fitSecureStoreBudget, getUtf8ByteLength, pruneBulkyApplicationFields, purgeFakeApplications } from './applicationsCache';
 import { readJsonFile, writeJsonFile } from '../documents/localJsonStore';
+import { readScreenCache, writeScreenCache } from '../../lib/screenCache';
+import { prefetchOnce } from '../../lib/prefetchOnce';
 import { companyEmail, companyWhatsapp } from './contactTargets';
 import { fetchCvPhoto } from './cvPhoto';
 
@@ -135,6 +137,16 @@ const stageJobsSuffix = (params?: StageJobsParams) => {
 };
 
 const FULL_LIST_KEY = '';
+const STAGE_JOBS_DISK_KEY = 'campus360_offers';
+
+/** Puts the offers of the last visit in memory, marked as old: shown at once, refreshed behind. */
+export async function hydrateStageJobs(): Promise<void> {
+  if (stageJobsCache.has(FULL_LIST_KEY)) return;
+  const stored = await readScreenCache<StageJob[]>(STAGE_JOBS_DISK_KEY);
+  if (!Array.isArray(stored) || stageJobsCache.has(FULL_LIST_KEY)) return;
+  const open = stored.filter((job) => !job.expiresAt || new Date(job.expiresAt).getTime() > Date.now());
+  if (open.length > 0) stageJobsCache.set(FULL_LIST_KEY, { at: 0, jobs: open });
+}
 
 async function loadServerStageJobs(suffix: string, force: boolean): Promise<StageJob[]> {
   // When the unfiltered catalog is already cached and fresh, filter locally instead of
@@ -164,6 +176,7 @@ async function loadServerStageJobs(suffix: string, force: boolean): Promise<Stag
     }
     const jobs = Array.isArray(payload.jobs) ? payload.jobs : [];
     stageJobsCache.set(targetSuffix, { at: Date.now(), jobs });
+    if (targetSuffix === FULL_LIST_KEY) void writeScreenCache(STAGE_JOBS_DISK_KEY, jobs);
     return jobs;
   })();
   stageJobsInFlight.set(targetSuffix, request);
@@ -649,7 +662,30 @@ export function persistApplicationsLocally(apps: StageApplication[]): void {
   void writeJsonFile(APPLICATIONS_STORAGE_KEY, apps.map(pruneBulkyApplicationFields));
 }
 
-export async function fetchStudentApplications(): Promise<StageApplication[]> {
+// Changes at every sign-out: an answer asked by the previous student is then ignored.
+let applicationsOwner = 0;
+
+/** Sign-out: nothing of this student stays on the phone for the next one. */
+export function forgetStudentApplications(): void {
+  applicationsOwner += 1;
+  localApplications = [];
+  applicationsLoaded = false;
+  applicationsRequest.drop();
+  void writeJsonFile(APPLICATIONS_STORAGE_KEY, []);
+  if (Platform.OS !== 'web') void SecureStore.deleteItemAsync(APPLICATIONS_STORAGE_KEY).catch(() => undefined);
+}
+
+const applicationsRequest = prefetchOnce(loadStudentApplications);
+
+/** Asked when the finger or the mouse reaches the tab, before the screen opens. */
+export const prefetchStudentApplications = (): void => {
+  if (!applicationsLoaded) applicationsRequest.start();
+};
+
+export const fetchStudentApplications = (): Promise<StageApplication[]> => applicationsRequest.take();
+
+async function loadStudentApplications(): Promise<StageApplication[]> {
+  const owner = applicationsOwner;
   let response: Response;
   try {
     response = await authFetchRaw('/api/mobile/stages/applications');
@@ -660,6 +696,7 @@ export async function fetchStudentApplications(): Promise<StageApplication[]> {
   if (!response.ok || !Array.isArray(payload.applications)) {
     throw new Error(payload.error || 'Candidatures indisponibles pour le moment.');
   }
+  if (owner !== applicationsOwner) return [];
   // The server is the source of truth, including when the student has no application yet.
   localApplications = payload.applications;
   applicationsLoaded = true;

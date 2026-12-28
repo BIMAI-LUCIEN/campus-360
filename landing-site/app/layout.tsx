@@ -74,9 +74,9 @@ export const metadata: Metadata = {
       "L'IA qui trouve les stages adaptés à ta filière, génère ton CV officiel RH et t'aide à préparer ta soutenance.",
     images: [
       {
-        url: "/images/og-image.png",
-        width: 1200,
-        height: 630,
+        url: "/images/og-image.jpg",
+        width: 1024,
+        height: 1536,
         alt: "Campus 360 — Trouve ton stage avec l'IA",
       },
     ],
@@ -86,7 +86,7 @@ export const metadata: Metadata = {
     title: "Campus 360 — Trouve ton stage avec l'IA",
     description:
       "Trouve ton stage, génère ton CV officiel RH et révise tes examens avec l'IA.",
-    images: ["/images/og-image.png"],
+    images: ["/images/og-image.jpg"],
     creator: "@campus360",
   },
   robots: {

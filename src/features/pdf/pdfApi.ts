@@ -1,3 +1,4 @@
+import { readScreenCache, writeScreenCache } from '../../lib/screenCache';
 import type { CampusDocument, CampusPdfPack } from '../../types';
 import { isSupabaseConfigured, publicEnv } from '../../config/env';
 import { authFetch, getStudentAccount } from '../auth/betterAuth';
@@ -227,8 +228,15 @@ const CATALOGUE_COLUMNS = [
 ].join(',');
 
 const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+const CATALOG_DISK_KEY = 'campus360_pdf_catalog';
 let catalogCache: { at: number; documents: CampusDocument[]; packs: CampusPdfPack[] } | null = null;
 let catalogInFlight: Promise<{ documents: CampusDocument[]; packs: CampusPdfPack[] }> | null = null;
+
+/** Catalogue of the last visit, shown while the server answers. Null once the server has answered. */
+export const readStoredPdfCatalog = async (): Promise<{ documents: CampusDocument[]; packs: CampusPdfPack[] } | null> => {
+  const stored = await readScreenCache<{ documents: CampusDocument[]; packs: CampusPdfPack[] }>(CATALOG_DISK_KEY);
+  return !catalogCache && Array.isArray(stored?.documents) && Array.isArray(stored?.packs) ? stored : null;
+};
 
 /**
  * Fetches documents, packs and pack items in parallel (single round-trip instead of
@@ -278,6 +286,7 @@ export const listPublishedPdfCatalog = async (options?: {
     });
     const packs = remotePacks.length ? remotePacks : buildSuggestedPacks(documents);
     catalogCache = { at: Date.now(), documents, packs };
+    void writeScreenCache(CATALOG_DISK_KEY, { documents, packs });
     return { documents, packs };
   })();
 

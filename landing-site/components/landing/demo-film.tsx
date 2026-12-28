@@ -121,7 +121,7 @@ export function DemoFilm() {
         <video
           ref={videoRef}
           className="h-full w-full object-cover"
-          poster={near ? "/motion/presentation-poster.jpg" : undefined}
+          poster={near ? "/motion/presentation-poster.webp" : undefined}
           muted
           loop
           playsInline

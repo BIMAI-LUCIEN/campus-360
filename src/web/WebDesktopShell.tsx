@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Bell, BookOpen, Briefcase, FileText, Home, Plus, Send, User } from 'lucide-react-native';
 
+import { useInstantPress } from '../ui/useInstantPress';
 import { fontFamilies, stitchColors, stitchRadius } from '../theme/stitch';
 
 export const SIDEBAR_WIDTH = 248;
@@ -32,6 +33,8 @@ type HoverState = { pressed: boolean; hovered?: boolean };
 type SidebarProps = {
   activeSection: string;
   onSelectSection: (section: string) => void;
+  /** Mouse over an entry: its screen can start loading. */
+  onAimSection?: (section: string) => void;
   onOpenRecharge: () => void;
   onBellPress: () => void;
   balance: number;
@@ -44,6 +47,7 @@ type SidebarProps = {
 export function WebSidebar({
   activeSection,
   onSelectSection,
+  onAimSection,
   onOpenRecharge,
   onBellPress,
   balance,
@@ -52,6 +56,7 @@ export function WebSidebar({
   studentSubline,
   avatarInitials,
 }: SidebarProps) {
+  const instant = useInstantPress(onSelectSection);
   return (
     <View style={styles.sidebar} role="navigation" accessibilityLabel="Menu principal">
       <View style={styles.brandRow}>
@@ -78,7 +83,8 @@ export function WebSidebar({
               testID={`nav-${key}`}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              onPress={() => onSelectSection(key)}
+              {...instant(key)}
+              onHoverIn={() => onAimSection?.(key)}
               style={({ hovered }: HoverState) => [styles.navItem, hovered && styles.hovered, active && styles.navItemActive]}
             >
               <Icon size={19} color={active ? stitchColors.primary : stitchColors.inkMuted} strokeWidth={active ? 2.2 : 1.8} />

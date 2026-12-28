@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   RefreshControl,
@@ -27,9 +26,13 @@ import {
 } from 'lucide-react-native';
 
 import { type StudentProfile } from '../../features/auth/betterAuth';
+import { prefetchSection } from '../../features/prefetch';
+import { ProgressiveImage } from '../ProgressiveImage';
+import { CardsSkeleton, RowsSkeleton } from '../Skeleton';
 import {
   fetchStageJobs,
   fetchStudentApplications,
+  getStoredApplicationsAsync,
   isStageJobsCacheFresh,
   peekStageJobs,
   peekStudentApplications,
@@ -133,6 +136,8 @@ function HomeScreenBase({
         },
       }) ?? [],
   );
+  // List of the last visit, until the server answers (or when there is no network).
+  const [storedApps, setStoredApps] = useState<StageApplication[]>([]);
   const [_recentApp, setRecentApp] = useState<StageApplication | null>(() => peekStudentApplications()?.[0] ?? null);
   const [loading, setLoading] = useState(
     () =>
@@ -188,6 +193,7 @@ function HomeScreenBase({
     if (cached) setJobs(cached);
     if (cachedApps && cachedApps.length > 0) setRecentApp(cachedApps[0]);
     setLoading(!cached);
+    if (cachedApps === null) void getStoredApplicationsAsync().then(setStoredApps);
 
     if (!force && cached && isStageJobsCacheFresh(queryParams) && cachedApps !== null) {
       setRefreshing(false);
@@ -300,7 +306,7 @@ function HomeScreenBase({
         profileComplete={profileComplete}
         offersCount={jobs.length}
         offers={recommendedJobs}
-        applications={peekStudentApplications() ?? []}
+        applications={peekStudentApplications() ?? storedApps}
         loading={loading}
         onOpenOffer={(job) => onOpenOffer?.(job.id)}
         onStages={onStages}
@@ -376,6 +382,7 @@ function HomeScreenBase({
         <View style={[styles.quickToolsGrid, isCompact && { gap: 8 }]}>
           <Pressable
             style={({ pressed }) => [styles.quickToolCard, isCompact && styles.quickToolCardCompact, pressed && { opacity: 0.85 }]}
+            onPressIn={() => prefetchSection('documents')}
             onPress={onDocuments}
           >
             <View style={[styles.quickToolIcon, { backgroundColor: '#F5F3FF' }]}>
@@ -388,6 +395,7 @@ function HomeScreenBase({
 
           <Pressable
             style={({ pressed }) => [styles.quickToolCard, isCompact && styles.quickToolCardCompact, pressed && { opacity: 0.85 }]}
+            onPressIn={() => prefetchSection('resources')}
             onPress={onResources}
           >
             <View style={[styles.quickToolIcon, { backgroundColor: '#EFF6FF' }]}>
@@ -400,6 +408,7 @@ function HomeScreenBase({
 
           <Pressable
             style={({ pressed }) => [styles.quickToolCard, isCompact && styles.quickToolCardCompact, pressed && { opacity: 0.85 }]}
+            onPressIn={() => prefetchSection('applications')}
             onPress={onApplications}
           >
             <View style={[styles.quickToolIcon, { backgroundColor: '#ECFDF5' }]}>
@@ -412,7 +421,7 @@ function HomeScreenBase({
         </View>
 
         {/* ── 5. Carrousel « Recommandé pour toi » (score réel) ──────────── */}
-        {recommendedJobs.length > 0 && (
+        {(loading || recommendedJobs.length > 0) && (
           <View style={styles.carouselSection}>
             <View style={styles.recoHeader}>
               <View style={styles.recoTitleRow}>
@@ -425,7 +434,7 @@ function HomeScreenBase({
                   <Sparkles size={11} color={stitchColors.white} />
                   <Text style={styles.recoKickerText}>SÉLECTION IA</Text>
                 </LinearGradient>
-                <Pressable onPress={onStages} hitSlop={8} style={styles.recoSeeAll}>
+                <Pressable onPressIn={() => prefetchSection('stages')} onPress={onStages} hitSlop={8} style={styles.recoSeeAll}>
                   <Text style={styles.seeAllText}>Tout voir</Text>
                   <ChevronRight size={14} color={stitchColors.primary} />
                 </Pressable>
@@ -441,6 +450,16 @@ function HomeScreenBase({
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.carouselScroll}
             >
+              {recommendedJobs.length === 0 && (
+                <CardsSkeleton
+                  count={2}
+                  coverHeight={125}
+                  bodyHeight={159}
+                  itemWidth={carouselCardWidth}
+                  style={{ flexWrap: 'nowrap' }}
+                  label="Chargement des offres recommandées"
+                />
+              )}
               {recommendedJobs.map((job, index) => {
                 const customFlyer = hasCustomFlyer(job) && !failedFlyers[job.id];
                 const bannerUri = failedFlyers[job.id]
@@ -476,9 +495,9 @@ function HomeScreenBase({
                         </View>
                       </View>
                       <View style={styles.carouselFlyerWrap}>
-                        <Image
-                          source={{ uri: bannerUri }}
-                          style={styles.carouselImage}
+                        <ProgressiveImage
+                          uri={bannerUri}
+                          width={carouselCardWidth}
                           resizeMode="contain"
                           onError={() =>
                             setFailedFlyers((prev) => (prev[job.id] ? prev : { ...prev, [job.id]: true }))
@@ -488,11 +507,7 @@ function HomeScreenBase({
                     </>
                   ) : (
                     <View style={styles.carouselImageWrap}>
-                      <Image
-                        source={{ uri: bannerUri }}
-                        style={styles.carouselImage}
-                        resizeMode="cover"
-                      />
+                      <ProgressiveImage uri={bannerUri} width={carouselCardWidth} />
                       <LinearGradient
                         colors={['rgba(15, 23, 42, 0.1)', 'rgba(15, 23, 42, 0.82)']}
                         style={styles.carouselImageGradient}
@@ -562,7 +577,7 @@ function HomeScreenBase({
         <View style={styles.recommendedSection}>
           <View style={styles.sectionHeaderRow}>
             <Text style={styles.sectionTitle}>Toutes les opportunités</Text>
-            <Pressable onPress={onStages} hitSlop={8}>
+            <Pressable onPressIn={() => prefetchSection('stages')} onPress={onStages} hitSlop={8}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
                 <Text style={styles.seeAllText}>Voir tout</Text>
                 <ChevronRight size={14} color={stitchColors.primary} />
@@ -571,10 +586,7 @@ function HomeScreenBase({
           </View>
 
           {loading ? (
-            <View style={styles.loadingWrap}>
-              <ActivityIndicator size="small" color={stitchColors.primary} />
-              <Text style={styles.loadingText}>Chargement des offres disponibles...</Text>
-            </View>
+            <RowsSkeleton count={3} label="Chargement des offres" />
           ) : recommendedJobs.length === 0 ? (
             <View style={styles.emptyWrap}>
               <Text style={styles.emptyText}>Aucune offre disponible pour le moment.</Text>

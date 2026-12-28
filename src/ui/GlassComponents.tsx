@@ -2,6 +2,7 @@
 // Near-black surfaces, violet→pink→blue gradient accent, bold sans, soft radii.
 // Component names + prop signatures are preserved for drop-in compatibility.
 import React from 'react';
+import { useInstantPress } from './useInstantPress';
 import {
   Platform,
   Pressable,
@@ -434,6 +435,7 @@ export function BottomNav({
   const narrow = width < 360;
   const wide = width > 560;
   const padBottom = Math.max(Platform.OS === 'ios' ? 20 : 12, bottomInset + 6);
+  const instant = useInstantPress(onPress);
   return (
     <View style={[styles.bottomNavWrap, { paddingBottom: padBottom }]} pointerEvents="box-none">
       <View
@@ -451,7 +453,7 @@ export function BottomNav({
                 key={key}
                 testID={`nav-${key}`}
                 accessibilityLabel={label}
-                onPress={() => onPress(key)}
+                {...instant(key)}
                 style={({ pressed }) => [
                   styles.navActivePill,
                   compact && styles.navActivePillCompact,
@@ -476,7 +478,7 @@ export function BottomNav({
               key={key}
               testID={`nav-${key}`}
               accessibilityLabel={label}
-              onPress={() => onPress(key)}
+              {...instant(key)}
               hitSlop={8}
               style={({ pressed }) => [
                 styles.navInactiveItem,
@@ -501,6 +503,7 @@ export function DashboardHubCard({
   icon: Icon,
   iconBg = 'rgba(139, 92, 246, 0.12)',
   iconColor = stitchColors.secondary,
+  onPressIn,
   onPress,
   style,
 }: {
@@ -509,11 +512,14 @@ export function DashboardHubCard({
   icon: any;
   iconBg?: string;
   iconColor?: string;
+  /** Finger down: the next screen can start loading. */
+  onPressIn?: () => void;
   onPress: () => void;
   style?: ViewStyle;
 }) {
   return (
     <Pressable
+      onPressIn={onPressIn}
       onPress={onPress}
       style={({ pressed }) => [
         styles.hubCard,

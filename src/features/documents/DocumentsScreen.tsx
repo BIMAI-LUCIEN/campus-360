@@ -29,6 +29,8 @@ import { KeyboardSafeView } from '../../ui/KeyboardSafeView';
 import { DocGenChat, type CareerContext, type GenAttachment } from './DocGenChat';
 import { CvBuilderModal } from './CvBuilderModal';
 import { CvJuryPanel } from './CvJuryPanel';
+import { loadDocuments, peekDocuments, readStoredDocuments, setDocumentsCache, type StudentDocument } from './documentsList';
+import { RowsSkeleton } from '../../ui/Skeleton';
 import { addUrlSource, uploadDocumentFile } from './documentFilesApi';
 import { TemplateGallery } from './TemplateGallery';
 import type { TemplateCard } from './templatesApi';
@@ -74,22 +76,9 @@ const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', web: 'Georgia,
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', web: 'monospace' }) as string;
 const SANS = fontFamilies.display;
 
-type Document = {
-  id: string;
-  title: string;
-  description?: string;
-  template_type: string;
-  font_family: string;
-  line_spacing: number;
-  margins: string;
-  cover_template: string;
-  cover_data: Record<string, any>;
-  created_at: string;
-  updated_at: string;
-};
+type Document = StudentDocument;
 
 // Session cache so returning to the "Créer" tab renders instantly with zero loading flash.
-let cachedDocumentsList: Document[] | null = null;
 let cachedIaCreditsValue: number | null = null;
 let cachedSavedCvsList: SavedCv[] | null = null;
 
@@ -238,8 +227,8 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
   const isWide = width >= 720;
   const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
 
-  const [documents, setDocuments] = useState<Document[]>(() => cachedDocumentsList ?? []);
-  const [loading, setLoading] = useState(() => cachedDocumentsList === null);
+  const [documents, setDocuments] = useState<Document[]>(() => peekDocuments() ?? []);
+  const [loading, setLoading] = useState(() => peekDocuments() === null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
@@ -403,16 +392,17 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
   // ─── Fetch ────────────────────────────────────────────────────────────────────
   const fetchDocuments = useCallback(async (isRefresh = false) => {
     try {
-      if (!isRefresh && cachedDocumentsList === null) setLoading(true);
+      if (!isRefresh && peekDocuments() === null) {
+        setLoading(true);
+        // List of the last visit while the server answers.
+        void readStoredDocuments().then((stored) => {
+          if (stored) setDocuments((current) => (current.length > 0 ? current : stored));
+        });
+      }
       setError('');
-      const res = await authFetch('/api/mobile/documents');
-      if (!res.ok) throw new Error('Impossible de récupérer vos documents.');
-      const data = await res.json();
-      const nextDocs = data.documents || [];
-      cachedDocumentsList = nextDocs;
-      setDocuments(nextDocs);
+      setDocuments(await loadDocuments());
     } catch (err: any) {
-      if (cachedDocumentsList === null) {
+      if (peekDocuments() === null) {
         // fetch() rejects with an English TypeError when the network is down.
         setError(err instanceof TypeError ? 'Connexion impossible. Vérifie ton réseau puis réessaie.' : err.message || 'Erreur de connexion.');
       }
@@ -691,10 +681,17 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
   };
 
   const deleteDocument = (doc: Document) => confirmDelete(`Supprimer « ${doc.title} » ?`, async () => {
-    const res = await authFetch(`/api/mobile/documents/${doc.id}`, { method: 'DELETE' });
-    if (!res.ok) throw new Error('delete failed');
-    cachedDocumentsList = cachedDocumentsList?.filter((d) => d.id !== doc.id) ?? null;
+    // Gone at once; back in its place if the server refuses.
+    const place = documents.findIndex((d) => d.id === doc.id);
     setDocuments((list) => list.filter((d) => d.id !== doc.id));
+    try {
+      const res = await authFetch(`/api/mobile/documents/${doc.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('delete failed');
+      setDocumentsCache((peekDocuments() ?? documents).filter((d) => d.id !== doc.id));
+    } catch (error) {
+      setDocuments((list) => (list.some((d) => d.id === doc.id) ? list : [...list.slice(0, place), doc, ...list.slice(place)]));
+      throw error;
+    }
   });
 
   const deleteSavedCv = (cv: SavedCv) => confirmDelete(`Supprimer le CV « ${savedCvTitle(cv)} » ?`, async () => {
@@ -718,15 +715,6 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
   );
 
   // ─── Render ─────────────────────────────────────────────────────────────────
-  if (loading && documents.length === 0) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color={stitchColors.emeraldTone} />
-        <Text style={styles.loadingText}>Chargement de tes documents…</Text>
-      </View>
-    );
-  }
-
   return (
     <ScrollView
       style={[styles.scroll, isDesktopWeb && styles.desktopPage]}
@@ -863,8 +851,9 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
         )}
       </View>
 
-      {/* Reports and other documents share one request: a failure is shown once for both. */}
-      {error ? (
+      {/* Reports and other documents share one request: a failure is shown once for both,
+          and only when there is no list of the last visit to show instead. */}
+      {error && documents.length === 0 ? (
         <View style={styles.section}>
           <SectionHeader title="Mes documents" count={0} />
           <View style={[styles.libraryCard, styles.errorBox]}>
@@ -873,6 +862,11 @@ function DocumentsScreenBase({ onEditDocument, accountProfile }: DocumentsScreen
               <CardAction label="Réessayer" onPress={() => void fetchDocuments()} />
             </View>
           </View>
+        </View>
+      ) : loading && documents.length === 0 ? (
+        // The rest of the screen is usable meanwhile.
+        <View style={styles.section}>
+          <RowsSkeleton count={3} label="Chargement de tes documents" />
         </View>
       ) : (
         <>
@@ -1384,21 +1378,6 @@ const styles = StyleSheet.create({
   desktopStudioSplit: { maxWidth: 1180, flexDirection: 'row', alignItems: 'flex-start', gap: 48 },
   desktopCvColumn: { width: 360, flexShrink: 0, marginBottom: 0, shadowOpacity: 0, borderColor: stitchColors.glassBorder },
   desktopDocsColumn: { flex: 1, minWidth: 0 },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: stitchColors.background,
-    gap: 16,
-  },
-  loadingText: {
-    color: stitchColors.ink,
-    fontSize: 14,
-    fontWeight: '600',
-    fontFamily: SERIF,
-    fontStyle: 'italic',
-  },
-
   header: {
     marginBottom: 20,
   },

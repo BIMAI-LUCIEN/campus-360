@@ -80,13 +80,15 @@ import {
 } from './features/auth/betterAuth';
 import { OnboardingScreen as IntroSliderScreen } from './features/onboarding/OnboardingScreen';
 import { OnboardingScreen } from './ui/screens/OnboardingScreen';
-import { fetchStageJobs } from './features/stages/stagesApi';
+import { fetchStageJobs, hydrateStageJobs } from './features/stages/stagesApi';
+import { forgetPersonalData, prefetchSection } from './features/prefetch';
 import type { ApplicationProfilePatch } from './features/stages/AiApplyModal';
 import { DeleteAccountModal } from './features/account/DeleteAccountModal';
 import { Toast, type ToastMessage, type ToastVariant } from './ui/Toast';
 import { PdfStudentSection } from './features/pdf/PdfStudentSection';
 import {
   listPublishedPdfCatalog,
+  readStoredPdfCatalog,
   recordPdfAnalyticsEvent,
 } from './features/pdf/pdfApi';
 import type { CampusDocument, CampusPdfPack, Transaction } from './types';
@@ -325,7 +327,8 @@ export function AppShell() {
 }
 
 function AppShellInner() {
-  const [fontsLoaded, fontError] = useFonts({
+  // Browser: fonts come from public/index.html, preloaded before the app itself.
+  const [fontsLoaded, fontError] = useFonts(Platform.OS === 'web' ? {} : {
     Sora_400Regular,
     Sora_600SemiBold,
     Sora_700Bold,
@@ -711,6 +714,8 @@ function AppShellInner() {
                 .then((v) => v === '1')
                 .catch(() => false),
           loadCachedStudentSession().catch(() => null),
+          // Offers of the last visit: the first screen opens on them.
+          hydrateStageJobs().catch(() => undefined),
         ]);
 
         if (!mounted) return;
@@ -752,9 +757,11 @@ function AppShellInner() {
         const session = await loadStudentSession();
         if (!mounted) return;
         if (session && session.user.id !== cachedSession?.user.id) {
+          if (cachedSession) forgetPersonalData();
           openSession(session);
         } else if (!session && cachedSession) {
           // Expired or revoked on the server: back to the sign-in screen.
+          forgetPersonalData();
           setStudentSession(null);
           setStudentProfile(null);
         }
@@ -834,6 +841,12 @@ function AppShellInner() {
   const refreshDocuments = async (mounted = true, force = false) => {
     setDocumentsLoading(true);
     setDocumentsError('');
+    // Catalogue of the last visit first; the server answer replaces it.
+    void readStoredPdfCatalog().then((stored) => {
+      if (!stored || !mounted) return;
+      setPdfDocuments((current) => (current.length > 0 ? current : stored.documents));
+      setPdfPacks((current) => (current.length > 0 ? current : stored.packs));
+    });
     listPublishedPdfCatalog({ force })
       .then(({ documents, packs }) => {
         if (mounted) setPdfDocuments(documents);
@@ -841,7 +854,8 @@ function AppShellInner() {
         recordPdfAnalyticsEvent({ eventType: 'catalog_view', accessToken: studentSession ? 'better-auth' : undefined, metadata: { documentCount: documents.length, packCount: packs.length } });
       })
       .catch((error) => {
-        if (mounted) { setPdfDocuments([]); setPdfPacks([]); setDocumentsError(error instanceof Error ? error.message : 'Chargement impossible.'); }
+        // What is already on screen stays there without a connection.
+        if (mounted) setDocumentsError(error instanceof Error ? error.message : 'Chargement impossible.');
       })
       .finally(() => { if (mounted) setDocumentsLoading(false); });
   };
@@ -1126,6 +1140,7 @@ function AppShellInner() {
     setStudentSession(null);
     setNotifications([]);
     setServerUnread(null);
+    forgetPersonalData();
     await clearStudentSession().catch(() => undefined);
     setStudentProfile(null);
     setPurchasedDocuments([]); setPurchasedPacks([]);
@@ -1569,6 +1584,7 @@ function AppShellInner() {
               <WebSidebar
                 activeSection={activeSection}
                 onSelectSection={openNavSectionStable}
+                onAimSection={prefetchSection}
                 onOpenRecharge={openRecharge}
                 onBellPress={openBellStable}
                 balance={balance}
@@ -1630,8 +1646,8 @@ function AppShellInner() {
                     purchasedDocumentIds={effectivePurchasedDocuments}
                     purchasedPackIds={purchasedPacks}
                     ownedDocuments={ownedLibrary}
-                    documentsLoading={documentsLoading}
-                    documentsError={documentsError}
+                    documentsLoading={documentsLoading && pdfDocuments.length === 0}
+                    documentsError={pdfDocuments.length === 0 ? documentsError : ''}
                     purchasingDocumentId={purchasingDocumentId}
                     purchasingPackId={purchasingPackId}
                     onBuyDocument={buyDocumentStable}
@@ -1654,6 +1670,8 @@ function AppShellInner() {
               {isSectionRendered('home') && (
                 <TabPane active={shownSection === 'home'}>
                   <HomeScreen
+                    // Another account starts from an empty home, not from the previous student's.
+                    key={studentSession?.user.id ?? 'guest'}
                     studentProfile={studentProfile}
                     studentName={studentProfile?.name}
                     studentSkills={studentSkillsStable}
@@ -1679,8 +1697,8 @@ function AppShellInner() {
                     documents={pdfDocuments}
                     packs={pdfPacks}
                     purchasedDocumentIds={effectivePurchasedDocuments}
-                    loading={documentsLoading}
-                    error={documentsError}
+                    loading={documentsLoading && pdfDocuments.length === 0}
+                    error={pdfDocuments.length === 0 ? documentsError : ''}
                     onBuyDocument={buyDocumentStable}
                     onBuyPack={buyPackStable}
                     purchasingDocumentId={purchasingDocumentId}
@@ -1751,8 +1769,8 @@ function AppShellInner() {
                     onBuyPack={buyPack}
                     formatCoins={formatCoins}
                     accessToken={studentSession ? 'better-auth' : undefined}
-                    loading={documentsLoading}
-                    error={documentsError}
+                    loading={documentsLoading && pdfDocuments.length === 0}
+                    error={pdfDocuments.length === 0 ? documentsError : ''}
                     purchasingDocumentId={purchasingDocumentId}
                     purchasingPackId={purchasingPackId}
                     onRefresh={refreshDocsStable}

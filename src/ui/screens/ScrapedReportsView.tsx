@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { CardsSkeleton } from '../Skeleton';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,7 +8,6 @@ import {
   FlatList,
   Pressable,
   TextInput,
-  ActivityIndicator,
   Linking,
   Platform,
 } from 'react-native';
@@ -67,7 +67,12 @@ function ScrapedReportsViewBase({ onUseStructure }: ScrapedReportsViewProps) {
   const [expandedReportId, setExpandedReportId] = useState<string | null>(null);
   const [defenseTargetReport, setDefenseTargetReport] = useState<ScrapedStageReport | null>(null);
 
+  const request = useRef<AbortController | null>(null);
   const loadReports = async () => {
+    // A new filter cancels the previous question: its late answer never replaces this one.
+    request.current?.abort();
+    const current = new AbortController();
+    request.current = current;
     setLoading(true);
     setLoadError(false);
     try {
@@ -79,23 +84,26 @@ function ScrapedReportsViewBase({ onUseStructure }: ScrapedReportsViewProps) {
         params.set('q', searchQuery.trim());
       }
       const suffix = params.toString() ? `?${params.toString()}` : '';
-      const res = await authFetch(`/api/mobile/documents/scraped-reports${suffix}`);
+      const res = await authFetch(`/api/mobile/documents/scraped-reports${suffix}`, { signal: current.signal });
       const data = res.ok ? await res.json().catch(() => null) : null;
+      if (current.signal.aborted) return;
       if (data?.success && Array.isArray(data.reports)) {
         setReports((data.reports as ScrapedStageReport[]).filter(isUsefulReport));
       } else {
         setLoadError(true);
       }
     } catch (err) {
+      if (current.signal.aborted) return;
       console.warn('Failed to load scraped reports:', err);
       setLoadError(true);
     } finally {
-      setLoading(false);
+      if (request.current === current) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadReports();
+    return () => request.current?.abort();
   }, [activeField]);
 
   const handleOpenSource = (url: string) => {
@@ -169,10 +177,7 @@ function ScrapedReportsViewBase({ onUseStructure }: ScrapedReportsViewProps) {
   const renderEmpty = useCallback(() => {
     if (loading) {
       return (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={stitchColors.secondary} />
-          <Text style={styles.loadingText}>Récupération des rapports de référence...</Text>
-        </View>
+        <CardsSkeleton count={3} coverHeight={0} label="Chargement des rapports" />
       );
     }
     if (loadError) {

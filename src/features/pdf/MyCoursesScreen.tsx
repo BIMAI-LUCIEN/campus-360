@@ -1,3 +1,4 @@
+import { RowsSkeleton } from '../../ui/Skeleton';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -332,10 +333,7 @@ export function MyCoursesScreen({ onOpenPdf, onOpenCatalogueDocument, onSharePdf
 
         {/* Loading / Load error / Empty / List */}
         {loading ? (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={stitchColors.sienna} />
-            <Text style={styles.mutedText}>Chargement de tes cours…</Text>
-          </View>
+          <RowsSkeleton count={3} label="Chargement de tes cours" />
         ) : loadError ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Chargement impossible</Text>

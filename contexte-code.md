@@ -1209,6 +1209,7 @@ Méthodes relevées dans le code. Toutes les routes `mobile/*` exigent une sessi
 
 
 
+- **Vitesse de l'app :** dernier contenu vu dans `src/lib/screenCache.ts` ; préchargement d'une liste au survol/toucher par `prefetchSection` (`src/features/prefetch.ts`, `src/lib/prefetchOnce.ts`) ; toute donnée d'élève gardée sur le téléphone doit être effacée dans `forgetPersonalData` (même fichier) ; attentes en `CardsSkeleton`/`RowsSkeleton` (`src/ui/Skeleton.tsx`) ; photos par `ProgressiveImage` et `src/lib/imageUrl.ts` ; `useInstantPress` réservé à la navigation (jamais payer, envoyer, supprimer). Polices du web : `public/assets/brand-fonts-v1/` déclarées dans `public/index.html` (cache d'un an : changer le nom du dossier si un fichier change).
 - **Validation :** schémas Zod sur les corps de requête ; taille de corps limitée.
 
 
@@ -1767,6 +1768,8 @@ Lit `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `EXPO_APP_ORIGIN`, 
 
 
 ## 13. Journal des mises à jour
+
+- **2026-12-28** — Vitesse de l'app : cache d'écran, préchargement, squelettes, images progressives, polices web (§7).
 
 - **2026-12-23** — Vitesse de la landing : pages statiques, session côté navigateur, images et film allégés (§3.6).
 

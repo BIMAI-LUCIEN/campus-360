@@ -4,6 +4,17 @@ Une entrée par action de tout skill qui agit (`date · tâche · skill · commi
 
 ---
 
+**2026-12-28 · hors plan · 10 règles de vitesse (vidéo @matteocourquin « 10 façons d'accélérer ton app ») · publié avec l’accord de Miguel, branche `feat/perf-10` · App web + Android et vitrine, design inchangé**
+
+- **Fait :** suppression d'un document, retrait et statut d'une candidature affichés tout de suite, remis en place si le serveur refuse ; squelettes de chargement ; offres, PDF, documents et candidatures rouverts depuis le téléphone, même hors ligne ; Suivi en liste virtualisée ; recherche annulée si une plus récente part ; listes préchargées au survol ou au toucher ; onglets ouverts dès l'appui ; photos floues puis nettes, à la bonne taille ; polices web en woff2 préchargées avec police de secours de même taille ; image de partage et affiche du film allégées.
+- **Bugs corrigés :** documents et candidatures gardés sur le téléphone après déconnexion (`forgetPersonalData`, accueil remonté par compte) ; réponse tardive qui écrasait la plus récente (Stages, Rapports).
+- **Mesures** (export web, 390 px, 4 Mb/s, processeur ÷4, API simulée à 1,2 s, médiane de 3) : première offre 8,2 → 6,9 s ; deuxième visite 6,4 → 3,9 s ; onglet Créer utilisable 1,66 → 0,36 s ; premier chargement 1 734 → 1 245 Ko ; décalage de page 0,11 → 0,01.
+- **Preuves :** `tsc` app 0, `lint:colors` 123/146, build vitrine OK, tests `mobile-api` 700 réussis / 0 échec / 44 ignorés (dont `app-speed.test.mjs`), 34 contrôles Chromium sur 34 (1440, 390, 360 px, hors ligne, pannes simulées).
+- **Laissé exprès :** pas d'action à l'appui pour payer, envoyer ou supprimer ; pas de préchargement du matching IA (payant).
+- **Reste :** essai sur vrai téléphone Android.
+
+---
+
 **2026-12-28 · hors plan · 9 règles UX (vidéo @matteocourquin) · non commité, worktree `campus-360-web` · App web + Android et vitrine, design inchangé**
 
 - **Fait :** fin d'inscription avec barre 25/50/80/100 % et écran « Bravo » vers les offres (`OnboardingScreen.tsx`, `AppShell.tsx`) ; écran de fin de candidature et libellés sans jargon, étapes cochées (`AiApplyModal.tsx`) ; bouton « Voir les offres » dans le suivi vide (`ApplicationsTimelineScreen.tsx`) ; zones tactiles agrandies (`GlassComponents.tsx`, `StagesScreen.tsx`) ; touche Entrée et remplissage automatique à la connexion (`AuthScreen.tsx`) ; bandeau cookies et menu de la vitrine.

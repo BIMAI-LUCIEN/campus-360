@@ -1,5 +1,6 @@
 import { REWARD_LABEL } from '../../features/pdf/contributionsApi';
-import React, { useCallback, useMemo, useState } from 'react';
+import { CardsSkeleton } from '../Skeleton';
+import React, { useCallback, useDeferredValue, useMemo, useState } from 'react';
 import {
   FlatList,
   Platform,
@@ -10,7 +11,6 @@ import {
   useWindowDimensions,
   View,
   Pressable,
-  ActivityIndicator,
 } from 'react-native';
 import { Search, Package, Upload } from 'lucide-react-native';
 import {
@@ -67,7 +67,9 @@ function ExploreScreenBase({
   hideHeader = false,
   onSharePdfs,
 }: ExploreScreenProps) {
-  const [query, setQuery] = useState('');
+  const [typed, setQuery] = useState('');
+  // The field follows the keyboard; the grid follows as soon as the phone is free, on the last word only.
+  const query = useDeferredValue(typed);
   const [activeFilter, setActiveFilter] = useState('Tous');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const { width } = useWindowDimensions();
@@ -142,7 +144,7 @@ function ExploreScreenBase({
           <View style={styles.desktopToolbarRow}>
             <View style={{ flex: 1 }}>
               <SearchFilterBar
-                value={query}
+                value={typed}
                 onChangeText={setQuery}
                 placeholder="Matière, concours, établissement"
                 style={{ paddingHorizontal: 0, marginBottom: 0 }}
@@ -163,7 +165,7 @@ function ExploreScreenBase({
           <>
             <View style={[styles.searchSection, hideHeader && { paddingTop: 12 }]}>
               <SearchFilterBar
-                value={query}
+                value={typed}
                 onChangeText={setQuery}
                 placeholder="Université, matière, niveau…"
                 style={{ paddingHorizontal: 0, marginBottom: 0 }}
@@ -223,7 +225,7 @@ function ExploreScreenBase({
         </View>
       </View>
     ),
-    [hideHeader, documents.length, query, activeFilter, filteredDocs.length, filteredPacks.length, viewMode, showShareButton, onSharePdfs, isDesktopWeb],
+    [hideHeader, documents.length, typed, activeFilter, filteredDocs.length, filteredPacks.length, viewMode, showShareButton, onSharePdfs, isDesktopWeb],
   );
 
   const renderDocItem = useCallback(
@@ -266,9 +268,16 @@ function ExploreScreenBase({
 
   if (loading) {
     return (
-      <View style={[styles.centered, isDesktopWeb && styles.desktopPage]}>
-        <ActivityIndicator size="large" color={stitchColors.sienna} />
-        <Text style={styles.loadingText}>Chargement du catalogue…</Text>
+      <View style={[styles.container, isDesktopWeb && styles.desktopPage]}>
+        {listHeader}
+        <CardsSkeleton
+          label="Chargement du catalogue"
+          count={numColumns * 2}
+          itemWidth={isDesktopWeb ? webGrid.itemWidth : gridItemWidth}
+          coverHeight={isDesktopWeb ? 196 : 90}
+          gap={isDesktopWeb ? WEB_GRID_GAP : 12}
+          style={{ paddingHorizontal: isDesktopWeb ? WEB_GRID_PADDING : stitchSpacing.containerMargin, paddingTop: stitchSpacing.stackSm }}
+        />
       </View>
     );
   }

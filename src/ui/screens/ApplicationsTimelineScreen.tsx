@@ -1,14 +1,14 @@
 import { useIsDesktopWeb } from '../../web/useWebLayout';
+import { RowsSkeleton } from '../Skeleton';
 import React, { useState, useEffect } from 'react';
 
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   Pressable,
   RefreshControl,
-  ActivityIndicator,
 } from 'react-native';
 
 import {
@@ -211,9 +211,14 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
           onPress: async () => {
 
+            // Shown at once; put back if the server refuses.
+            const before = applications.find((a) => a.id === appId)?.status;
+            patchApplication(appId, { status: 'WITHDRAWN' });
+
             const res = await withdrawStageApplication(appId);
 
             if (!res.success) {
+              if (before) patchApplication(appId, { status: before });
 
               AppAlert.alert('Erreur', res.error || "Impossible de retirer la candidature.");
 
@@ -276,22 +281,22 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
 
 
-      <ScrollView
-
+      {/* Only the cards near the screen are drawn. */}
+      <FlatList
+        data={applications}
+        keyExtractor={(app) => app.id}
+        extraData={kitJobIds}
         style={styles.scroll}
-
         contentContainerStyle={[styles.scrollContent, isDesktopWeb && styles.desktopScrollContent]}
-
         showsVerticalScrollIndicator={false}
-
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={5}
         refreshControl={
-
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={stitchColors.secondary} />
-
         }
-
-      >
-
+        ListHeaderComponent={
+          <View style={styles.listHead}>
         {/* Motivation Card */}
 
         <View style={styles.duoCard}>
@@ -323,13 +328,12 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
             <Text style={styles.staleBannerText}>Liste pas à jour : {loadError} Touche pour réessayer.</Text>
           </Pressable>
         ) : null}
-
-        {loading && applications.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <ActivityIndicator color={stitchColors.sienna} />
-            <Text style={styles.emptySubtitle}>Chargement de tes candidatures…</Text>
           </View>
-        ) : loadError && applications.length === 0 ? (
+        }
+        ListEmptyComponent={
+        loading ? (
+          <RowsSkeleton label="Chargement de tes candidatures" />
+        ) : loadError ? (
           <View style={styles.emptyBox}>
 
             <Text style={styles.emptyTitle}>Impossible de charger tes candidatures</Text>
@@ -344,7 +348,7 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
           </View>
 
-        ) : applications.length === 0 ? (
+        ) : (
 
           <View style={styles.emptyBox}>
 
@@ -374,10 +378,9 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
             ) : null}
 
           </View>
-
-        ) : (
-
-          applications.map((app) => {
+        )
+        }
+        renderItem={({ item: app }) => {
 
             const conf = APPLICATION_STATUS[app.status] || APPLICATION_STATUS.PENDING;
 
@@ -393,7 +396,7 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
             return (
 
-              <View key={app.id} style={styles.ticketCard}>
+              <View style={styles.ticketCard}>
 
                 {/* Top Section: Ref & Status */}
 
@@ -638,12 +641,8 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
               </View>
 
             );
-
-          })
-
-        )}
-
-      </ScrollView>
+        }}
+      />
 
 
 
@@ -684,6 +683,7 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
 
 const styles = StyleSheet.create({
+  listHead: { gap: 14 },
   staleBanner: {
     backgroundColor: stitchColors.warningBg,
     borderRadius: 12,

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { LegalPage, LegalSection } from "@/components/legal-page";
 
@@ -29,7 +30,7 @@ export default function MentionsLegalesPage() {
       </LegalSection>
 
       <LegalSection title="Données personnelles et cookies">
-        <p>Voir la <a href="/confidentialite" className="text-[var(--color-sienna)] underline">politique de confidentialité</a> et la <a href="/cookies" className="text-[var(--color-sienna)] underline">page cookies</a>. Contact : <a href="mailto:privacy@campus360b.site" className="text-[var(--color-sienna)] underline">privacy@campus360b.site</a>.</p>
+        <p>Voir la <Link href="/confidentialite" className="text-[var(--color-sienna)] underline">politique de confidentialité</Link> et la <Link href="/cookies" className="text-[var(--color-sienna)] underline">page cookies</Link>. Contact : <a href="mailto:privacy@campus360b.site" className="text-[var(--color-sienna)] underline">privacy@campus360b.site</a>.</p>
       </LegalSection>
 
       <LegalSection title="Propriété intellectuelle">
