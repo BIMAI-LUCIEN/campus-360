@@ -7,7 +7,8 @@ import { fontFamilies, stitchColors, stitchRadius } from '../theme/stitch';
 import type { StageApplication, StageJob } from '../types';
 import { APPLICATION_STATUS } from '../ui/screens/ApplicationsTimelineScreen';
 import { OrbitProgress } from './OrbitProgress';
-import { OfferRow } from './WebOffer';
+import { assignSectorPhotos } from '../features/stages/offerVisuals';
+import { OfferCard } from './WebOffer';
 
 type HoverState = { pressed: boolean; hovered?: boolean };
 
@@ -34,6 +35,9 @@ export function WebHome({
   const { width } = useWindowDimensions();
   const narrow = width < 1240;
   const now = React.useMemo(() => new Date(), [offers]);
+  // Two by two: an odd last one would leave a hole.
+  const shown = offers.slice(0, offers.length > 1 ? Math.min(4, offers.length - (offers.length % 2)) : 1);
+  const photos = React.useMemo(() => assignSectorPhotos(offers), [offers]);
 
   // Unknown until the server answers: the step then simply stays open.
   const [cvReady, setCvReady] = React.useState(false);
@@ -108,9 +112,12 @@ export function WebHome({
           ) : offers.length === 0 ? (
             <Text style={styles.empty}>Aucune offre pour l’instant. Les nouvelles arrivent chaque jour.</Text>
           ) : (
-            // The hover area goes past the text, so that titles line up with the heading.
             <View style={styles.offers}>
-              {offers.map((job) => <OfferRow key={job.id} job={job} now={now} onSelect={onOpenOffer} />)}
+              {shown.map((job) => (
+                <View key={job.id} style={styles.offerCell}>
+                  <OfferCard job={job} now={now} photo={photos.get(job.id)!} onSelect={onOpenOffer} />
+                </View>
+              ))}
             </View>
           )}
         </View>
@@ -174,7 +181,8 @@ const styles = StyleSheet.create({
   stepTextNext: { fontFamily: fontFamilies.interSemi, color: stitchColors.ink },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 56 },
   main: { flex: 1, minWidth: 0 },
-  offers: { marginHorizontal: -16 },
+  offers: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -10, paddingTop: 10 },
+  offerCell: { width: '50%', padding: 10 },
   side: { width: 320 },
   sideNarrow: { width: 264 },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: stitchColors.glassBorder },

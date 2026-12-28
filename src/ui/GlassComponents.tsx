@@ -58,12 +58,12 @@ const COVER_ACCENTS = [
   { icon: '#34D399', tint: 'rgba(52,211,153,0.16)' },
   { icon: '#38BDF8', tint: 'rgba(56,189,248,0.16)' },
 ];
-const pickAccent = (seed: string) => {
+export const pickAccent = (seed: string) => {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
   return COVER_ACCENTS[h % COVER_ACCENTS.length];
 };
-const initialsOf = (s: string) =>
+export const initialsOf = (s: string) =>
   s.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || 'PDF';
 
 import {

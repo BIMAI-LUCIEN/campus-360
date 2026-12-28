@@ -1,13 +1,16 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BadgeCheck, ExternalLink, Heart, MapPin, Share2 } from 'lucide-react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BadgeCheck, ExternalLink, Heart, MapPin, Maximize2, Share2 } from 'lucide-react-native';
 
 import { formatAddedAgo } from '../features/stages/addedAt';
 import { applyPriceLine, jobApplyPrice } from '../features/stages/applyPrice';
 import { APPLY_LINK_LABEL, formatKitButtonLabel, isLinkApply, isOfferExpired } from '../features/stages/applyTarget';
 import { fontFamilies, stitchColors, stitchRadius } from '../theme/stitch';
 import type { StageJob } from '../types';
+import { hasCustomFlyer } from '../ui/AdaptiveOfferImage';
+import { initialsOf, pickAccent } from '../ui/GlassComponents';
 import { ScoreRing } from './OrbitProgress';
+import { webCard } from './webCard';
 
 type HoverState = { pressed: boolean; hovered?: boolean };
 
@@ -15,36 +18,90 @@ const companyName = (job: StageJob) => job.company?.name || 'Entreprise partenai
 const contractLabel = (job: StageJob) => (job.kind === 'emploi' ? 'Emploi' : job.contractType || 'Stage');
 const stipendLabel = (job: StageJob) => job.stipend?.replace(/\(.*\)/, '').trim() || '';
 
-/** One offer as a line: what it is, where, and how well it fits. */
-export const OfferRow = React.memo(function OfferRow({
-  job,
-  now,
-  selected = false,
-  onSelect,
-}: {
+/**
+ * Picture of an offer: its flyer shown whole on a blurred copy of itself, or the photo of its sector.
+ * Flyers copied from Facebook or LinkedIn stop working after some time: the photo then takes over.
+ */
+export function OfferVisual({ job, photo, height, large = false, onZoom, testID }: {
+  job: StageJob;
+  photo: string;
+  height: number;
+  large?: boolean;
+  onZoom?: (uri: string) => void;
+  testID?: string;
+}) {
+  const [brokenFlyer, setBrokenFlyer] = React.useState('');
+  const flyer = hasCustomFlyer(job) && job.flyerUrl !== brokenFlyer ? job.flyerUrl! : '';
+  const accent = pickAccent(companyName(job));
+  // Seen while the picture loads on a slow connection, and if it never comes.
+  const waiting = (
+    <View style={[StyleSheet.absoluteFill, styles.waiting, { backgroundColor: accent.tint }]}>
+      <Text style={[styles.initials, { color: accent.icon }]}>{initialsOf(companyName(job))}</Text>
+    </View>
+  );
+  if (!flyer) {
+    return (
+      <View style={[styles.visual, { height }]}>
+        {waiting}
+        <Image source={{ uri: large ? photo : photo.replace('w=900', 'w=640') }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityLabel="" />
+      </View>
+    );
+  }
+  return (
+    <View style={[styles.visual, { height }]}>
+      {waiting}
+      <Image source={{ uri: flyer }} style={[StyleSheet.absoluteFill, styles.flyerBack]} resizeMode="cover" blurRadius={18} accessibilityLabel="" />
+      <Image
+        testID={testID}
+        source={{ uri: flyer }}
+        style={StyleSheet.absoluteFill}
+        resizeMode="contain"
+        onError={() => setBrokenFlyer(flyer)}
+        accessibilityLabel={`Affiche de l’offre ${job.title}`}
+      />
+      {onZoom && (
+        <Pressable accessibilityRole="button" onPress={() => onZoom(flyer)} style={styles.zoom}>
+          <Maximize2 size={14} color={stitchColors.ink} strokeWidth={2} />
+          <Text style={styles.zoomText}>Agrandir l’affiche</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** One offer in a frame: its picture, what it is, where, and how well it fits. */
+export const OfferCard = React.memo(function OfferCard({ job, now, photo, width, onSelect }: {
   job: StageJob;
   now: Date;
-  selected?: boolean;
+  photo: string;
+  width?: number;
   onSelect: (job: StageJob) => void;
 }) {
-  const details = [contractLabel(job), job.location, formatAddedAgo(job.createdAt, now).replace(/ à \d+ h \d+$/, '')].filter(Boolean);
+  const details = [job.location, formatAddedAgo(job.createdAt, now).replace(/ à \d+ h \d+$/, '')].filter(Boolean);
   return (
     <Pressable
       testID={`card-job-${job.id}`}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
       onPress={() => onSelect(job)}
-      style={({ hovered }: HoverState) => [styles.row, hovered && styles.rowHovered, selected && styles.rowSelected]}
+      style={({ hovered }: HoverState) => [webCard.frame, width ? { width } : styles.flex, hovered && webCard.hovered]}
     >
-      <View style={styles.flex}>
-        <Text style={styles.rowTitle} numberOfLines={2}>{job.title}</Text>
-        <Text style={styles.rowCompany} numberOfLines={1}>
-          {companyName(job)}
-          {stipendLabel(job) ? <Text style={styles.stipend}>{`  ${stipendLabel(job)}`}</Text> : null}
-        </Text>
-        <Text style={styles.rowDetails} numberOfLines={1}>{details.join(' · ')}</Text>
+      <OfferVisual job={job} photo={photo} height={176} />
+      <View style={styles.contract}><Text style={styles.contractText}>{contractLabel(job)}</Text></View>
+      <View style={styles.cardScore}><ScoreRing score={job.matchScore ?? 0} size={46} /></View>
+      <View style={styles.cardBody}>
+        <View style={styles.cardCompanyRow}>
+          <Text style={styles.cardCompany} numberOfLines={1}>{companyName(job)}</Text>
+          {job.company?.status === 'VERIFIED' && <BadgeCheck size={15} color={stitchColors.emeraldDeep} strokeWidth={2} />}
+        </View>
+        <Text style={styles.cardTitle} numberOfLines={2}>{job.title}</Text>
+        <Text style={styles.cardDetails} numberOfLines={1}>{details.join(' · ')}</Text>
+        <View style={styles.cardFoot}>
+          <Text style={stipendLabel(job) ? styles.stipend : styles.noStipend} numberOfLines={1}>
+            {stipendLabel(job) || 'Indemnité non précisée'}
+          </Text>
+          <Text style={styles.open}>Voir l’offre</Text>
+        </View>
       </View>
-      <ScoreRing score={job.matchScore ?? 0} />
     </Pressable>
   );
 });
@@ -142,17 +199,38 @@ export function OfferHead({ job, score, favorite, onApply, onOpenSite, onShare, 
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: 16,
-    paddingVertical: 16, paddingHorizontal: 16,
-    borderBottomWidth: 1, borderBottomColor: stitchColors.outlineVariant,
-  },
   rowHovered: { backgroundColor: stitchColors.paperDeep },
-  rowSelected: { backgroundColor: stitchColors.siennaBg },
-  rowTitle: { fontFamily: fontFamilies.displaySemi, fontSize: 15.5, lineHeight: 21, color: stitchColors.ink, letterSpacing: -0.2 },
-  rowCompany: { fontFamily: fontFamilies.interMedium, fontSize: 14, lineHeight: 21, color: stitchColors.inkSoft, marginTop: 2 },
-  rowDetails: { fontFamily: fontFamilies.inter, fontSize: 13, lineHeight: 19, color: stitchColors.inkMuted },
-  stipend: { fontFamily: fontFamilies.interSemi, fontSize: 13, color: stitchColors.mentheInk },
+  visual: { width: '100%', overflow: 'hidden', backgroundColor: stitchColors.paper },
+  waiting: { alignItems: 'center', justifyContent: 'center' },
+  initials: { fontFamily: fontFamilies.display, fontSize: 40, letterSpacing: -1 },
+  // Opaque: hides the initials behind a flyer that does not fill the frame.
+  flyerBack: { transform: [{ scale: 1.15 }] },
+  zoom: {
+    position: 'absolute', right: 16, bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 7, height: 36, paddingHorizontal: 13,
+    borderRadius: stitchRadius.full, backgroundColor: stitchColors.paper,
+    shadowColor: stitchColors.ink, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.18, shadowRadius: 5,
+  },
+  zoomText: { fontFamily: fontFamilies.interSemi, fontSize: 13, color: stitchColors.ink },
+  contract: {
+    position: 'absolute', left: 12, top: 12, maxWidth: '65%', height: 28, paddingHorizontal: 11, justifyContent: 'center',
+    borderRadius: stitchRadius.full, backgroundColor: stitchColors.paper,
+    shadowColor: stitchColors.ink, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.18, shadowRadius: 5,
+  },
+  contractText: { fontFamily: fontFamilies.interSemi, fontSize: 12.5, color: stitchColors.ink },
+  // Sits across the picture and the text.
+  cardScore: { position: 'absolute', right: 14, top: 176 - 29, padding: 5, borderRadius: stitchRadius.full, backgroundColor: stitchColors.paper },
+  cardBody: { flex: 1, padding: 18, paddingTop: 16 },
+  cardCompanyRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingRight: 58 },
+  cardCompany: { flexShrink: 1, fontFamily: fontFamilies.interMedium, fontSize: 13.5, color: stitchColors.inkSoft },
+  cardTitle: { fontFamily: fontFamilies.displaySemi, fontSize: 16, lineHeight: 22, minHeight: 44, color: stitchColors.ink, letterSpacing: -0.3, marginTop: 7 },
+  cardDetails: { fontFamily: fontFamilies.inter, fontSize: 13, lineHeight: 19, color: stitchColors.inkMuted, marginTop: 8 },
+  cardFoot: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    marginTop: 'auto', paddingTop: 14,
+  },
+  stipend: { flexShrink: 1, fontFamily: fontFamilies.interSemi, fontSize: 13.5, color: stitchColors.mentheInk },
+  noStipend: { flexShrink: 1, fontFamily: fontFamilies.inter, fontSize: 13, color: stitchColors.inkMuted },
+  open: { fontFamily: fontFamilies.interSemi, fontSize: 13.5, color: stitchColors.primary },
   head: { paddingTop: 30 },
   headTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 28 },
   headTitle: { fontFamily: fontFamilies.display, fontSize: 28, lineHeight: 35, color: stitchColors.ink, letterSpacing: -0.8 },

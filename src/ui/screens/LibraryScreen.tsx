@@ -3,6 +3,8 @@ import { FlatList, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { BookOpen, Upload } from 'lucide-react-native';
 import { DocumentGridCard, ScreenMasthead, EmptyState, SecondaryButton, SiennaButton } from '../GlassComponents';
 import type { CampusDocument } from '../../types';
+import { DocumentCard } from '../../web/WebDocumentCard';
+import { WEB_GRID_GAP, WEB_GRID_PADDING, useIsDesktopWeb, useWebGrid } from '../../web/useWebLayout';
 import { stitchColors, stitchSpacing } from '../../theme/stitch';
 
 interface LibraryScreenProps {
@@ -25,7 +27,9 @@ function LibraryScreenBase({
 }: LibraryScreenProps) {
   const count = ownedDocuments.length;
   const { width } = useWindowDimensions();
-  const numColumns = width >= 960 ? 4 : width >= 640 ? 3 : 2;
+  const isDesktopWeb = useIsDesktopWeb();
+  const webGrid = useWebGrid(230, 6);
+  const numColumns = isDesktopWeb ? webGrid.columns : width >= 960 ? 4 : width >= 640 ? 3 : 2;
   const horizontalPad = stitchSpacing.containerMargin;
   const columnGap = 12;
   const effectiveContainerWidth = Math.min(width, 1040);
@@ -54,7 +58,7 @@ function LibraryScreenBase({
 
         {/* Outside the header: also shown in the Resources tab (hideHeader). */}
         {(onSharePdfs || onOpenContributions) && (
-          <View style={styles.actions}>
+          <View style={[styles.actions, isDesktopWeb && styles.desktopActions]}>
             {onSharePdfs && (
               <SiennaButton
                 label="Ajouter des PDF"
@@ -70,11 +74,13 @@ function LibraryScreenBase({
         )}
       </>
     ),
-    [hideHeader, count, onSharePdfs, onOpenContributions],
+    [hideHeader, count, onSharePdfs, onOpenContributions, isDesktopWeb],
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: CampusDocument }) => (
+    ({ item }: { item: CampusDocument }) => isDesktopWeb ? (
+      <DocumentCard document={item} owned width={webGrid.itemWidth} onOpen={onOpenDocument} />
+    ) : (
       <View style={{ width: gridItemWidth, marginBottom: 12 }}>
         <DocumentGridCard
           title={item.title}
@@ -84,7 +90,7 @@ function LibraryScreenBase({
         />
       </View>
     ),
-    [gridItemWidth, onOpenDocument],
+    [gridItemWidth, webGrid.itemWidth, isDesktopWeb, onOpenDocument],
   );
 
   return (
@@ -104,9 +110,9 @@ function LibraryScreenBase({
           onCta={onExplore}
         />
       }
-      columnWrapperStyle={styles.gridRow}
+      columnWrapperStyle={isDesktopWeb ? styles.desktopGridRow : styles.gridRow}
       style={styles.container}
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={[styles.listContent, isDesktopWeb && styles.desktopListContent]}
       showsVerticalScrollIndicator={false}
       initialNumToRender={8}
       maxToRenderPerBatch={6}
@@ -143,6 +149,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minWidth: 135,
   },
+  desktopActions: { paddingHorizontal: WEB_GRID_PADDING, paddingTop: 20, paddingBottom: 20, maxWidth: 560 },
+  desktopListContent: { maxWidth: '100%', paddingBottom: 56 },
+  desktopGridRow: { gap: WEB_GRID_GAP, marginBottom: WEB_GRID_GAP, paddingHorizontal: WEB_GRID_PADDING },
   gridRow: {
     gap: 12,
     paddingHorizontal: stitchSpacing.containerMargin,

@@ -66,8 +66,15 @@ import {
   stitchShadows,
 } from '../../theme/stitch';
 import { companyEmail, companyWhatsapp, CONTACT_UNAVAILABLE } from '../../features/stages/contactTargets';
-import { OfferHead, OfferRow } from '../../web/WebOffer';
-import { SIDEBAR_WIDTH } from '../../web/WebDesktopShell';
+import { OfferCard, OfferHead, OfferVisual } from '../../web/WebOffer';
+import { WebPanel } from '../../web/WebPanel';
+import { WEB_GRID_GAP, WEB_GRID_PADDING, useWebGrid } from '../../web/useWebLayout';
+import {
+  assignSectorPhotos,
+  getRotatingJobBanner,
+  getSectorFallbackBanner,
+  getWorkspacePhotos,
+} from '../../features/stages/offerVisuals';
 import { formatAddedAgo } from '../../features/stages/addedAt';
 import {
   APPLY_LINK_LABEL,
@@ -102,126 +109,6 @@ interface StagesScreenProps {
   /** Offer to open as soon as the list has it (tap on a « nouveau stage » notification). */
   focusJobId?: string | null;
   onFocusHandled?: () => void;
-}
-
-export const BANNER_POOLS: Record<string, string[]> = {
-  tech: [
-    'https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=900&auto=format&fit=crop&q=80',
-  ],
-  finance: [
-    'https://images.unsplash.com/photo-1559526324-4b87b5e36e44?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?w=900&auto=format&fit=crop&q=80',
-  ],
-  btp: [
-    'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1541888946425-d0fbb18086f6?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=900&auto=format&fit=crop&q=80',
-  ],
-  marketing: [
-    'https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1511578314322-379afb476865?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1557804506-669a67965ba0?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1522335789203-aabd1fc54bc9?w=900&auto=format&fit=crop&q=80',
-  ],
-  logistique: [
-    'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1494412574643-ff11b0a5c1c3?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1578575437130-527eed3abbec?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1587293852726-70cdb56c2866?w=900&auto=format&fit=crop&q=80',
-  ],
-  sante: [
-    'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1532938911079-1b06ac7ceec7?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=900&auto=format&fit=crop&q=80',
-  ],
-  droit: [
-    'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1450133064473-71024230f91b?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1479142506502-19b3a3b7ff33?w=900&auto=format&fit=crop&q=80',
-  ],
-  admin: [
-    'https://images.unsplash.com/photo-1521737604893-d14cc237f11d?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1497215728101-856f4ea42174?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1497366216548-37526070297c?w=900&auto=format&fit=crop&q=80',
-  ],
-  default: [
-    'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1531482615713-2afd69097998?w=900&auto=format&fit=crop&q=80',
-    'https://images.unsplash.com/photo-1523240795612-9a054b0db644?w=900&auto=format&fit=crop&q=80',
-  ],
-};
-
-export function getRotatingJobBanner(job: StageJob, index: number = 0): string {
-  if (job.flyerUrl && !job.flyerUrl.includes('placeholder')) {
-    return job.flyerUrl;
-  }
-
-  const text = `${job.company?.industry || ''} ${job.title || ''} ${job.description || ''}`.toLowerCase();
-  let poolKey = 'default';
-  if (/tech|développ|dev|informatique|software|web|mobile|télécom|cloud|réseau|cyber/.test(text)) {
-    poolKey = 'tech';
-  } else if (/financ|banque|audit|compta|cobac|cemac|bourse|trésor/.test(text)) {
-    poolKey = 'finance';
-  } else if (/btp|génie civil|bâtiment|travaux publics|architect|construction/.test(text)) {
-    poolKey = 'btp';
-  } else if (/market|com|vente|commercial|publicité|brand|événement|cosmét/.test(text)) {
-    poolKey = 'marketing';
-  } else if (/logist|transit|supply chain|douan|port|fret|stock/.test(text)) {
-    poolKey = 'logistique';
-  } else if (/santé|pharmac|médic|biolog|biochim|biomédic|laboratoire/.test(text)) {
-    poolKey = 'sante';
-  } else if (/droit|jurid|contentieux|légal|avocat|ohada/.test(text)) {
-    poolKey = 'droit';
-  } else if (/admin|secrétariat|gestion|organisation|service/.test(text)) {
-    poolKey = 'admin';
-  }
-
-  const pool = BANNER_POOLS[poolKey] || BANNER_POOLS.default;
-  let charSum = 0;
-  for (let i = 0; i < job.id.length; i++) {
-    charSum += job.id.charCodeAt(i) * (i + 1);
-  }
-  const chosenIndex = (charSum + index) % pool.length;
-  return pool[chosenIndex];
-}
-
-export function getWorkspacePhotos(job: StageJob): string[] {
-  if (job.workspacePhotos && job.workspacePhotos.length > 0) {
-    return job.workspacePhotos;
-  }
-  const text = `${job.company?.industry || ''} ${job.title || ''} ${job.description || ''}`.toLowerCase();
-  let poolKey = 'default';
-  if (/tech|développ|dev|informatique|software|web|mobile|télécom|cloud|réseau|cyber/.test(text)) {
-    poolKey = 'tech';
-  } else if (/financ|banque|audit|compta|cobac|cemac|bourse|trésor/.test(text)) {
-    poolKey = 'finance';
-  } else if (/btp|génie civil|bâtiment|travaux publics|architect|construction/.test(text)) {
-    poolKey = 'btp';
-  } else if (/market|com|vente|commercial|publicité|brand|événement|cosmét/.test(text)) {
-    poolKey = 'marketing';
-  } else if (/logist|transit|supply chain|douan|port|fret|stock/.test(text)) {
-    poolKey = 'logistique';
-  } else if (/santé|pharmac|médic|biolog|biochim|biomédic|laboratoire/.test(text)) {
-    poolKey = 'sante';
-  } else if (/droit|jurid|contentieux|légal|avocat|ohada/.test(text)) {
-    poolKey = 'droit';
-  } else if (/admin|secrétariat|gestion|organisation|service/.test(text)) {
-    poolKey = 'admin';
-  }
-
-  const pool = BANNER_POOLS[poolKey] || BANNER_POOLS.default;
-  return pool.slice(0, 5);
-}
-
-function getSectorFallbackBanner(job: StageJob, index: number = 0): string {
-  return getRotatingJobBanner({ ...job, flyerUrl: undefined }, index);
 }
 
 const SECTORS = [
@@ -482,16 +369,13 @@ function StagesScreenBase({
   const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
   const isWide = !isDesktopWeb && width >= 760;
   const isCompact = width < 380;
-  const cardWidth = isDesktopWeb
-    ? 380
-    : isWide
-      ? Math.floor((Math.min(width, 1040) - 48) / 2)
-      : Math.max(240, Math.min(width, 1040) - 32);
-  const heroHeight = isDesktopWeb ? 240 : Math.min(320, Math.max(220, Math.round(height * 0.30)));
-  const detailHeroWidth = isDesktopWeb
-    ? Math.min(Math.max(320, width - SIDEBAR_WIDTH - 420 - 96), 460)
-    : Math.min(width, 680);
-  const detailMaxFlyerHeight = isDesktopWeb ? 480 : Math.round(Math.max(height * 0.85, 680));
+  const cardWidth = isWide
+    ? Math.floor((Math.min(width, 1040) - 48) / 2)
+    : Math.max(240, Math.min(width, 1040) - 32);
+  const webGrid = useWebGrid(300, 4);
+  const heroHeight = Math.min(320, Math.max(220, Math.round(height * 0.30)));
+  const detailHeroWidth = Math.min(width, 680);
+  const detailMaxFlyerHeight = Math.round(Math.max(height * 0.85, 680));
 
   // Offers already loaded in this session are shown at once; the network only refreshes them.
   const [jobs, setJobs] = useState<StageJob[]>(
@@ -612,21 +496,19 @@ function StagesScreenBase({
     return mergedJobs;
   }, [mergedJobs, showTopThreeOnly]);
 
-  // On desktop web, keep the first matching offer open in the right pane automatically.
-  const activeDetailJob = isDesktopWeb
-    ? (selectedDetailJob && displayedJobs.some((j) => j.id === selectedDetailJob.id)
-        ? selectedDetailJob
-        : selectedDetailJob ?? displayedJobs[0] ?? null)
-    : selectedDetailJob;
+  const sectorPhotos = useMemo(
+    () => (isDesktopWeb ? assignSectorPhotos(displayedJobs) : new Map<string, string>()),
+    [isDesktopWeb, displayedJobs],
+  );
 
   useEffect(() => {
     let active = true;
-    if (!activeDetailJob) {
+    if (!selectedDetailJob) {
       setDetailAiMatch(null);
       setDetailAiLoading(false);
       return;
     }
-    const cached = peekAiDetailMatch(activeDetailJob.id, matchProfile);
+    const cached = peekAiDetailMatch(selectedDetailJob.id, matchProfile);
     if (cached) {
       setDetailAiMatch(cached);
       setDetailAiLoading(false);
@@ -634,13 +516,13 @@ function StagesScreenBase({
     }
     setDetailAiMatch(null);
     setDetailAiLoading(true);
-    void fetchAiDetailMatch(activeDetailJob.id, matchProfile).then((next) => {
+    void fetchAiDetailMatch(selectedDetailJob.id, matchProfile).then((next) => {
       if (!active) return;
       if (next) setDetailAiMatch(next);
       setDetailAiLoading(false);
     });
     return () => { active = false; };
-  }, [activeDetailJob?.id, profileSig]);
+  }, [selectedDetailJob?.id, profileSig]);
 
   const onRefresh = () => {
     setRefreshing(true);
@@ -670,7 +552,7 @@ function StagesScreenBase({
   };
 
   const handleOpenDirections = (address?: string) => {
-    const loc = address || activeDetailJob?.location || activeDetailJob?.company?.address || 'Douala, Cameroun';
+    const loc = address || selectedDetailJob?.location || selectedDetailJob?.company?.address || 'Douala, Cameroun';
     const query = encodeURIComponent(loc);
     const url = Platform.select({
       ios: `maps:0,0?q=${query}`,
@@ -683,13 +565,13 @@ function StagesScreenBase({
   };
 
   const handleRecruiterWhatsapp = () => {
-    if (!activeDetailJob) return;
-    const phone = companyWhatsapp(activeDetailJob.company);
+    if (!selectedDetailJob) return;
+    const phone = companyWhatsapp(selectedDetailJob.company);
     if (!phone) return;
     const clean = cleanPhoneNumber(phone);
     const candidateName = studentProfile?.fullName ? `${studentProfile.fullName}, ` : '';
     const textMsg = encodeURIComponent(
-      `Bonjour, je suis ${candidateName}candidat sur Campus 360 pour l'offre "${activeDetailJob.title}" au sein de ${activeDetailJob.company?.name || 'votre structure'}.`
+      `Bonjour, je suis ${candidateName}candidat sur Campus 360 pour l'offre "${selectedDetailJob.title}" au sein de ${selectedDetailJob.company?.name || 'votre structure'}.`
     );
     const url = `https://wa.me/${clean}?text=${textMsg}`;
     Linking.openURL(url).catch(() => {
@@ -698,12 +580,12 @@ function StagesScreenBase({
   };
 
   const handleRecruiterEmail = () => {
-    if (!activeDetailJob) return;
-    const email = companyEmail(activeDetailJob.company);
+    if (!selectedDetailJob) return;
+    const email = companyEmail(selectedDetailJob.company);
     if (!email) return;
-    const subject = encodeURIComponent(`Candidature Stage : ${activeDetailJob.title}`);
+    const subject = encodeURIComponent(`Candidature Stage : ${selectedDetailJob.title}`);
     const body = encodeURIComponent(
-      `Bonjour,\n\nJe souhaite postuler au poste de ${activeDetailJob.title} publié sur Campus 360.\n\nCordialement,\n${studentProfile.fullName}`
+      `Bonjour,\n\nJe souhaite postuler au poste de ${selectedDetailJob.title} publié sur Campus 360.\n\nCordialement,\n${studentProfile.fullName}`
     );
     const url = `mailto:${email}?subject=${subject}&body=${body}`;
     Linking.openURL(url).catch(() => {
@@ -712,7 +594,7 @@ function StagesScreenBase({
   };
 
   const handleApplyFromDetail = () => {
-    const job = activeDetailJob;
+    const job = selectedDetailJob;
     if (!job) return;
     if (isLinkApply(job) && isOfferExpired(job)) {
       openOnSite(job);
@@ -755,9 +637,9 @@ function StagesScreenBase({
   const listNow = useMemo(() => new Date(), [displayedJobs]);
 
   const detailMatch = useMemo(() => {
-    if (!activeDetailJob) return null;
-    const base = analyzeJobMatch(activeDetailJob, matchProfile);
-    const ai = detailAiMatch ?? aiRankMatches[activeDetailJob.id];
+    if (!selectedDetailJob) return null;
+    const base = analyzeJobMatch(selectedDetailJob, matchProfile);
+    const ai = detailAiMatch ?? aiRankMatches[selectedDetailJob.id];
     if (!ai) return base;
     return {
       ...base,
@@ -770,7 +652,7 @@ function StagesScreenBase({
       missingSkills: ai.missingSkills,
       source: ai.source,
     };
-  }, [activeDetailJob, matchProfile, detailAiMatch, aiRankMatches]);
+  }, [selectedDetailJob, matchProfile, detailAiMatch, aiRankMatches]);
 
   const handleSelectJob = useCallback((job: StageJob) => {
     setSelectedDetailJob(job);
@@ -871,7 +753,13 @@ function StagesScreenBase({
 
   const renderJobItem = useCallback(
     ({ item, index }: { item: StageJob; index: number }) => isDesktopWeb ? (
-      <OfferRow job={item} now={listNow} selected={activeDetailJob?.id === item.id} onSelect={handleSelectJob} />
+      <OfferCard
+        job={item}
+        now={listNow}
+        width={webGrid.itemWidth}
+        photo={sectorPhotos.get(item.id) ?? getSectorFallbackBanner(item)}
+        onSelect={handleSelectJob}
+      />
     ) : (
       <StageJobCard
         job={item}
@@ -884,10 +772,10 @@ function StagesScreenBase({
         onOpenOnSite={openOnSite}
       />
     ),
-    [listNow, isWide, cardWidth, isDesktopWeb, activeDetailJob?.id, handleSelectJob, handleApplyJob, openOnSite],
+    [listNow, isWide, cardWidth, isDesktopWeb, webGrid.itemWidth, sectorPhotos, handleSelectJob, handleApplyJob, openOnSite],
   );
 
-  // Shared detail body: rendered inline in the right split pane on desktop web, or inside a Modal on mobile.
+  // Shared detail body: in a framed window on desktop web, in a full-screen one on mobile.
   const renderDetailBody = (selectedDetailJob: StageJob, inline: boolean) => {
     const detailHasFlyer = hasCustomFlyer(selectedDetailJob);
     const detailBannerUri = getRotatingJobBanner(selectedDetailJob);
@@ -904,7 +792,16 @@ function StagesScreenBase({
           showsVerticalScrollIndicator={false}
         >
           {/* Feature 1: Full adaptive flyer when DB flyerUrl exists; cover hero otherwise */}
-          {inline ? null : detailHasFlyer ? (
+          {inline ? (
+            <OfferVisual
+              testID="detail-offer-flyer"
+              job={selectedDetailJob}
+              photo={sectorPhotos.get(selectedDetailJob.id) ?? detailFallbackUri}
+              height={detailHasFlyer ? 340 : 240}
+              large
+              onZoom={setSelectedPreviewPhoto}
+            />
+          ) : detailHasFlyer ? (
             <View>
               <View
                 style={[
@@ -1037,24 +934,6 @@ function StagesScreenBase({
                   onFavorite={() => toggleFavorite(selectedDetailJob.id)}
                   onDirections={() => handleOpenDirections(selectedDetailJob.location || selectedDetailJob.company?.address)}
                 />
-                {detailHasFlyer && (
-                  <View style={styles.desktopFlyer}>
-                    <AdaptiveOfferImage
-                      testID="detail-offer-flyer"
-                      uri={detailBannerUri}
-                      fallbackUri={detailFallbackUri}
-                      width={detailHeroWidth}
-                      defaultAspectRatio={0.85}
-                      minAspectRatio={0.45}
-                      maxAspectRatio={2.5}
-                      maxHeight={detailMaxFlyerHeight}
-                      fallbackHeight={heroHeight}
-                      showZoomHint
-                      accessibilityLabel={`Affiche de l'offre ${selectedDetailJob.title}`}
-                      onPress={() => setSelectedPreviewPhoto(detailBannerUri)}
-                    />
-                  </View>
-                )}
               </>
             ) : (
               <>
@@ -1718,50 +1597,32 @@ function StagesScreenBase({
         )}
       </View>
 
-      {/* ── Main Content: Desktop Master-Detail Split-View vs Mobile FlatList ── */}
+      {/* ── Main Content: framed grid on a computer, list on a phone ── */}
       {isDesktopWeb ? (
-        <View style={styles.desktopSplitBody}>
-          <View style={styles.desktopListCol}>
+        <FlatList
+          key={`stages-web-${webGrid.columns}`}
+          data={loading || loadError ? [] : displayedJobs}
+          keyExtractor={(item) => item.id}
+          numColumns={webGrid.columns}
+          columnWrapperStyle={styles.desktopGridRow}
+          renderItem={renderJobItem}
+          ListHeaderComponent={
             <View style={styles.desktopListCountBar}>
               <Text style={styles.resultsCountText}>
                 {displayedJobs.length} offre{displayedJobs.length > 1 ? 's' : ''}
               </Text>
               <Text style={styles.desktopSortText}>Les plus proches d’abord</Text>
             </View>
-            <FlatList
-              key="stages-desktop-split"
-              data={loading || loadError ? [] : displayedJobs}
-              keyExtractor={(item) => item.id}
-              renderItem={renderJobItem}
-              ListEmptyComponent={renderFeedEmpty}
-              style={styles.feedScroll}
-              contentContainerStyle={styles.desktopListContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              initialNumToRender={10}
-              maxToRenderPerBatch={8}
-              windowSize={7}
-              refreshControl={
-                <RefreshControl
-                  refreshing={refreshing}
-                  onRefresh={onRefresh}
-                  tintColor={stitchColors.sienna}
-                  colors={[stitchColors.sienna]}
-                />
-              }
-            />
-          </View>
-
-          <View style={styles.desktopDetailCol}>
-            {activeDetailJob ? (
-              renderDetailBody(activeDetailJob, true)
-            ) : (
-              <View style={styles.desktopEmptyDetail}>
-                <Text style={styles.desktopEmptyDetailTitle}>Choisis une offre dans la liste pour l’ouvrir ici.</Text>
-              </View>
-            )}
-          </View>
-        </View>
+          }
+          ListEmptyComponent={renderFeedEmpty}
+          style={[styles.feedScroll, styles.desktopFeed]}
+          contentContainerStyle={styles.desktopListContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          initialNumToRender={4}
+          maxToRenderPerBatch={4}
+          windowSize={7}
+        />
       ) : (
         <FlatList
           key={isWide ? 'stages-grid' : 'stages-list'}
@@ -1792,7 +1653,14 @@ function StagesScreenBase({
         />
       )}
 
-      {/* ── Mobile Detail Modal (disabled on desktop where detail is rendered inline) ── */}
+      {/* Always mounted, and before the application window, so that this one opens on top of it. */}
+      {isDesktopWeb && (
+        <WebPanel visible={!!selectedDetailJob} label={selectedDetailJob?.title ?? ''} onClose={() => setSelectedDetailJob(null)}>
+          {selectedDetailJob ? renderDetailBody(selectedDetailJob, true) : null}
+        </WebPanel>
+      )}
+
+      {/* ── Mobile Detail Modal ── */}
       {!isDesktopWeb && selectedDetailJob ? (
         <Modal
           visible={!!selectedDetailJob}
@@ -1885,21 +1753,17 @@ const styles = StyleSheet.create({
   desktopTitle: { fontFamily: fontFamilies.display, fontSize: 30, lineHeight: 38, color: stitchColors.ink, letterSpacing: -0.9 },
   desktopExternalBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 40, paddingHorizontal: 14, borderRadius: stitchRadius.sm, borderWidth: 1, borderColor: stitchColors.outline },
   desktopExternalBtnText: { fontFamily: fontFamilies.interSemi, fontSize: 13.5, color: stitchColors.ink },
-  desktopSplitBody: { flex: 1, minHeight: 0, flexDirection: 'row', backgroundColor: stitchColors.paper },
-  desktopListCol: { width: '38%', minWidth: 330, maxWidth: 440, minHeight: 0, borderRightWidth: 1, borderRightColor: stitchColors.glassBorder },
-  desktopListCountBar: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingLeft: 40, paddingRight: 20, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: stitchColors.outlineVariant },
+  desktopFeed: { backgroundColor: stitchColors.paperDeep },
+  desktopGridRow: { gap: WEB_GRID_GAP, marginBottom: WEB_GRID_GAP },
+  desktopListCountBar: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingBottom: 16 },
   desktopSortText: { fontFamily: fontFamilies.inter, fontSize: 13, color: stitchColors.inkMuted },
-  desktopListContent: { paddingLeft: 24, paddingBottom: 40 },
-  desktopDetailCol: { flex: 1, minWidth: 0, minHeight: 0 },
+  desktopListContent: { paddingHorizontal: WEB_GRID_PADDING, paddingTop: 20, paddingBottom: 40 },
   desktopDetailContainer: { flex: 1, backgroundColor: stitchColors.paper },
   desktopDetailScrollContent: { width: '100%', maxWidth: 820, alignSelf: 'center', paddingBottom: 56 },
   desktopDetailContent: { paddingHorizontal: 44, paddingTop: 0 },
-  desktopFlyer: { marginTop: 24, alignItems: 'flex-start' },
   desktopTabs: { justifyContent: 'flex-start', gap: 28, marginTop: 14 },
   desktopTab: { flex: undefined, flexGrow: 0, flexBasis: 'auto', paddingHorizontal: 0 },
   desktopTabUnderline: { left: 0, right: 0, width: '100%' },
-  desktopEmptyDetail: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
-  desktopEmptyDetailTitle: { fontFamily: fontFamilies.interMedium, fontSize: 15, color: stitchColors.inkMuted },
   greetingRow: {
     flexDirection: 'row',
     alignItems: 'center',

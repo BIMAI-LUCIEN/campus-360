@@ -25,7 +25,8 @@ import {
   TrustBadgeStrip,
 } from '../GlassComponents';
 import type { CampusDocument, CampusPdfPack } from '../../types';
-import { DocumentRow, DocumentTableHead } from '../../web/WebDocumentRow';
+import { DocumentCard } from '../../web/WebDocumentCard';
+import { WEB_GRID_GAP, WEB_GRID_PADDING, useWebGrid } from '../../web/useWebLayout';
 import {
   stitchColors,
   stitchSpacing,
@@ -72,7 +73,9 @@ function ExploreScreenBase({
   const { width } = useWindowDimensions();
   const isDesktopWeb = Platform.OS === 'web' && width >= 1024;
 
-  const numColumns = isDesktopWeb ? 1 : width >= 960 ? 4 : width >= 640 ? 3 : 2;
+  const webGrid = useWebGrid(230, 6);
+  const packGrid = useWebGrid(320, 3);
+  const numColumns = isDesktopWeb ? webGrid.columns : width >= 960 ? 4 : width >= 640 ? 3 : 2;
   const horizontalPad = stitchSpacing.containerMargin;
   const columnGap = 12;
   const effectiveContainerWidth = Math.min(width, 1040);
@@ -218,7 +221,6 @@ function ExploreScreenBase({
             </Pressable>
           </View>
         </View>
-        {isDesktopWeb && viewMode === 'grid' && filteredDocs.length > 0 && <DocumentTableHead />}
       </View>
     ),
     [hideHeader, documents.length, query, activeFilter, filteredDocs.length, filteredPacks.length, viewMode, showShareButton, onSharePdfs, isDesktopWeb],
@@ -227,7 +229,7 @@ function ExploreScreenBase({
   const renderDocItem = useCallback(
     ({ item }: { item: CampusDocument }) => {
       const isOwned = ownedSet.has(item.id);
-      if (isDesktopWeb) return <DocumentRow document={item} owned={isOwned} onOpen={onBuyDocument} />;
+      if (isDesktopWeb) return <DocumentCard document={item} owned={isOwned} width={webGrid.itemWidth} onOpen={onBuyDocument} />;
       return (
         <View style={{ width: gridItemWidth, marginBottom: 12 }}>
           <DocumentGridCard
@@ -240,12 +242,12 @@ function ExploreScreenBase({
         </View>
       );
     },
-    [gridItemWidth, ownedSet, onBuyDocument, isDesktopWeb],
+    [gridItemWidth, webGrid.itemWidth, ownedSet, onBuyDocument, isDesktopWeb],
   );
 
   const renderPackItem = useCallback(
     ({ item }: { item: CampusPdfPack }) => (
-      <View style={styles.packItemWrap}>
+      <View style={isDesktopWeb ? { width: packGrid.itemWidth } : styles.packItemWrap}>
         <PackCard
           title={item.title}
           description={item.description ?? ''}
@@ -259,7 +261,7 @@ function ExploreScreenBase({
         />
       </View>
     ),
-    [onBuyPack],
+    [onBuyPack, isDesktopWeb, packGrid.itemWidth],
   );
 
   if (loading) {
@@ -307,13 +309,13 @@ function ExploreScreenBase({
             onCta={onSharePdfs}
           />
         }
-        columnWrapperStyle={numColumns > 1 ? styles.gridRow : undefined}
+        columnWrapperStyle={isDesktopWeb ? styles.desktopGridRow : styles.gridRow}
         style={[styles.container, isDesktopWeb && styles.desktopPage]}
         contentContainerStyle={[styles.listContent, isDesktopWeb && styles.desktopListContent]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        initialNumToRender={8}
-        maxToRenderPerBatch={6}
+        initialNumToRender={isDesktopWeb ? 4 : 8}
+        maxToRenderPerBatch={isDesktopWeb ? 3 : 6}
         windowSize={5}
         removeClippedSubviews={Platform.OS === 'android'}
         refreshControl={
@@ -325,7 +327,9 @@ function ExploreScreenBase({
 
   return (
     <FlatList
-      key="explore-packs"
+      key={`explore-packs-${isDesktopWeb ? packGrid.columns : 1}`}
+      numColumns={isDesktopWeb ? packGrid.columns : 1}
+      columnWrapperStyle={isDesktopWeb ? styles.desktopGridRow : undefined}
       data={filteredPacks}
       keyExtractor={(item) => item.id}
       renderItem={renderPackItem}
@@ -338,7 +342,7 @@ function ExploreScreenBase({
         />
       }
       style={[styles.container, isDesktopWeb && styles.desktopPage]}
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={[styles.listContent, isDesktopWeb && styles.desktopListContent]}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
       initialNumToRender={6}
@@ -435,7 +439,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingBottom: 120,
   },
-  desktopPage: { backgroundColor: stitchColors.paper },
+  desktopPage: { backgroundColor: stitchColors.paperDeep },
+  desktopGridRow: { gap: WEB_GRID_GAP, marginBottom: WEB_GRID_GAP, paddingHorizontal: WEB_GRID_PADDING },
   desktopListContent: { maxWidth: '100%', paddingBottom: 56 },
   desktopToolbarRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 40, paddingTop: 22, paddingBottom: 14 },
   desktopShareBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 20, borderRadius: stitchRadius.sm, backgroundColor: stitchColors.primary },

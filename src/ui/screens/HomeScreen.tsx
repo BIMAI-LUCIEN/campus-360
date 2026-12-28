@@ -59,7 +59,7 @@ import {
   CategoryGrid,
   type CategoryItem,
 } from '../GlassComponents';
-import { getRotatingJobBanner } from './StagesScreen';
+import { getRotatingJobBanner } from '../../features/stages/offerVisuals';
 import { WebHome } from '../../web/WebHome';
 import { useIsDesktopWeb } from '../../web/useWebLayout';
 import { hasCustomFlyer } from '../AdaptiveOfferImage';
