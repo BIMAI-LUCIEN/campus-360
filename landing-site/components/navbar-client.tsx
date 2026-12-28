@@ -99,7 +99,7 @@ export function NavbarClient() {
 
           {/* Mobile hamburger */}
           <button
-            className="md:hidden p-2 rounded-[8px] hover:bg-[var(--color-ink)]/[0.06] transition-colors cursor-pointer"
+            className="md:hidden p-3 -mr-1 rounded-[8px] hover:bg-[var(--color-ink)]/[0.06] transition-colors cursor-pointer"
             onClick={() => setOpen(!open)}
             aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}
             aria-expanded={open}

@@ -4,6 +4,15 @@ Une entrée par action de tout skill qui agit (`date · tâche · skill · commi
 
 ---
 
+**2026-12-28 · hors plan · 9 règles UX (vidéo @matteocourquin) · non commité, worktree `campus-360-web` · App web + Android et vitrine, design inchangé**
+
+- **Fait :** fin d'inscription avec barre 25/50/80/100 % et écran « Bravo » vers les offres (`OnboardingScreen.tsx`, `AppShell.tsx`) ; écran de fin de candidature et libellés sans jargon, étapes cochées (`AiApplyModal.tsx`) ; bouton « Voir les offres » dans le suivi vide (`ApplicationsTimelineScreen.tsx`) ; zones tactiles agrandies (`GlassComponents.tsx`, `StagesScreen.tsx`) ; touche Entrée et remplissage automatique à la connexion (`AuthScreen.tsx`) ; bandeau cookies et menu de la vitrine.
+- **Bug corrigé :** depuis Stages, « Voir dans mon Suivi » fermait seulement la fenêtre ; il ouvre maintenant `/candidatures` (`onOpenApplications`).
+- **Preuves :** `tsc` app et vitrine à 0, `lint:colors` 123/146, build vitrine OK, tests `mobile-api` 695 réussis / 0 échec / 44 ignorés, Chromium 1440, 390 et 360 px sur l'export réel avec compte et API simulés (inscription, candidature enregistrée et envoyée, suivi vide).
+- **Restent :** accord de Miguel pour publier ; essai sur vrai téléphone ; petites zones tactiles non touchées dans Ressources (28 à 34 px) et la barre du haut (31 à 38 px).
+
+---
+
 **2026-12-26 · 43.19 + 45.16 · deploy-and-push · `ef9eb7f` (serveur) + Push 2 (mobile OTA) · Mise en ligne Modules 43 + 45 (dont E1) et indexation gratuite du catalogue**
 
 - **Correctifs gratuits pré-livraison :** `scripts/backup-uploads.sh` corrigé (priorité `.env.local` comme Next.js + `tail -n1` pour `UPLOAD_ROOT`, fins de ligne LF) et testé avec succès sur le VPS (`campus360-uploads-20261226.tar.gz`) ; `/var/lib/campus360/uploads` ajouté à `/opt/sauvegarde/dossiers.txt` (sauvegarde chiffrée Google Drive chaque nuit à 4 h).

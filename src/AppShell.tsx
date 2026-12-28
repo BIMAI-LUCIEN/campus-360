@@ -80,6 +80,7 @@ import {
 } from './features/auth/betterAuth';
 import { OnboardingScreen as IntroSliderScreen } from './features/onboarding/OnboardingScreen';
 import { OnboardingScreen } from './ui/screens/OnboardingScreen';
+import { fetchStageJobs } from './features/stages/stagesApi';
 import type { ApplicationProfilePatch } from './features/stages/AiApplyModal';
 import { DeleteAccountModal } from './features/account/DeleteAccountModal';
 import { Toast, type ToastMessage, type ToastVariant } from './ui/Toast';
@@ -438,6 +439,8 @@ function AppShellInner() {
     }
     return false;
   });
+  // Closing screen of the onboarding: kept on screen although the profile is already saved.
+  const [onboardingClosing, setOnboardingClosing] = React.useState(false);
   const [onboardingIndex, setOnboardingIndex] = React.useState(0);
   const [studentSession, setStudentSession] = React.useState<StudentSession | null>(null);
   const [studentProfile, setStudentProfile] = React.useState<StudentProfile | null>(null);
@@ -1075,7 +1078,7 @@ function AppShellInner() {
     if (!synced) {
       AppAlert.alert('Connecté', "Ton solde n'a pas pu être chargé. Touche « Synchroniser le compte » dans ton profil.");
     } else if (!isNewAccount) {
-      AppAlert.alert('Connecté', 'Ton wallet est synchronisé.');
+      showToast('Content de te revoir.', 'success', 'Connecté');
     }
   };
 
@@ -1103,7 +1106,7 @@ function AppShellInner() {
       await syncStudentAccount(session);
       setAuthVisible(false);
       setActiveSection('home');
-      AppAlert.alert('Connecté', 'Connexion via Google réussie.');
+      showToast('Connexion avec Google réussie.', 'success', 'Connecté');
     } catch (error) {
       AppAlert.alert('Connexion impossible', error instanceof Error ? error.message : 'Réessaie dans un instant.');
     } finally { setAuthLoading(false); }
@@ -1116,6 +1119,7 @@ function AppShellInner() {
   };
 
   const signOutStudent = async () => {
+    setOnboardingClosing(false);
     // Before the session is cleared: the server only removes the token of this account.
     if (pushTokenRef.current) await unregisterPushToken(pushTokenRef.current);
     pushTokenRef.current = null;
@@ -1519,14 +1523,20 @@ function AppShellInner() {
             onSubmit={submitAuth}
             onGoogle={handleGoogleSignIn}
           />
-        ) : studentSession && !isOnboardingCompleted && (!studentProfile?.skills || studentProfile.skills.length === 0) ? (
+        ) : studentSession && (onboardingClosing || (!isOnboardingCompleted && (!studentProfile?.skills || studentProfile.skills.length === 0))) ? (
           <OnboardingScreen
             initialName={studentProfile?.name || studentSession.user.name || ''}
             initialUniversity={studentProfile?.university || ''}
             initialFaculty={studentProfile?.faculty || ''}
             initialLevel={studentProfile?.level || ''}
             onSkip={finishOnboarding}
+            loadOffersCount={() => fetchStageJobs().then((jobs) => jobs.length)}
+            onFinish={() => {
+              setOnboardingClosing(false);
+              openSectionStable('stages');
+            }}
             onCompleteOnboarding={async (onboardingData) => {
+              setOnboardingClosing(true);
               await finishOnboarding();
               // Only the study fields are collected here: name comes from sign-up,
               // WhatsApp is asked at the first application.
@@ -1551,7 +1561,6 @@ function AppShellInner() {
               }).catch((e) => console.warn('Sync profile error:', e));
               // Welcome message with matched internships + skills stored for new-offer alerts.
               completeStudentOnboarding(onboardingData.skills).catch((e) => console.warn('Onboarding automation error:', e));
-              showToast('Profil complété ! Découvre tes stages.');
             }}
           />
         ) : (
@@ -1597,6 +1606,7 @@ function AppShellInner() {
                     onFocusHandled={clearFocusJobStable}
                     studentProfile={stagesStudentProfile}
                     onOpenWallet={goAccount}
+                    onOpenApplications={goApplications}
                     onProfileSaved={applyProfilePatchStable}
                   />
                 </TabPane>

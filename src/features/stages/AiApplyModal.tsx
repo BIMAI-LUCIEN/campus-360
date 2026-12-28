@@ -805,7 +805,11 @@ export function AiApplyModal({
                   return (
                     <View key={label} style={styles.stepperItem}>
                       <View style={[styles.stepperDot, i <= current && styles.stepperDotActive]}>
-                        <Text style={[styles.stepperDotText, i <= current && styles.stepperDotTextActive]}>{i + 1}</Text>
+                        {i < current ? (
+                          <Check size={12} color={stitchColors.white} strokeWidth={3} />
+                        ) : (
+                          <Text style={[styles.stepperDotText, i <= current && styles.stepperDotTextActive]}>{i + 1}</Text>
+                        )}
                       </View>
                       <Text style={[styles.stepperLabel, i === current && styles.stepperLabelActive]} numberOfLines={1}>
                         {label}
@@ -1382,7 +1386,7 @@ export function AiApplyModal({
 
                 {/* Actions Box: Canaux d'expédition et 1-Clic */}
                 <View style={styles.actionsBox}>
-                  <Text style={styles.actionsTitle}>Canal d'expédition :</Text>
+                  <Text style={styles.actionsTitle}>Envoyer par</Text>
                   <Text style={styles.applyPriceBanner} testID="apply-modal-price">
                     {jobApplyPrice(job) === 0
                       ? 'Cette candidature est gratuite.'
@@ -1431,7 +1435,7 @@ export function AiApplyModal({
                           selectedChannel === 'email' && styles.channelSegmentTextActiveEmail,
                         ]}
                       >
-                        Email RH ✉️
+                        E-mail
                       </Text>
                     </Pressable>
                   </View>
@@ -1467,7 +1471,7 @@ export function AiApplyModal({
                           <>
                             <MessageSquare size={16} color={stitchColors.white} />
                             <Text style={styles.primaryOneClickBtnText}>
-                              💬 Ouvrir WhatsApp & Envoyer ma Candidature
+                              Envoyer sur WhatsApp
                             </Text>
                           </>
                         )}
@@ -1479,7 +1483,7 @@ export function AiApplyModal({
                           onPress={handleInAppApply}
                           disabled={submitting}
                         >
-                          <Text style={styles.textFallbackBtnText}>📁 Suivi in-app uniquement</Text>
+                          <Text style={styles.textFallbackBtnText}>Enregistrer sans envoyer</Text>
                         </Pressable>
                       </View>
                       <Text style={styles.subHintText}>
@@ -1503,7 +1507,7 @@ export function AiApplyModal({
                           <>
                             <Mail size={16} color={stitchColors.white} />
                             <Text style={styles.primaryEmailBtnText}>
-                              {studentMailFirst ? '✉️ Envoyer depuis ma messagerie' : '✉️ Expédier ma Candidature par Email'}
+                              {studentMailFirst ? 'Envoyer depuis ma messagerie' : 'Envoyer ma candidature'}
                             </Text>
                           </>
                         )}
@@ -1516,7 +1520,7 @@ export function AiApplyModal({
                           disabled={submitting || !companyEmail(job?.company)}
                         >
                           <Text style={styles.textFallbackBtnText}>
-                            {studentMailFirst ? "🤖 Laisser Campus 360 l'envoyer pour moi" : '📧 Ouvrir ma messagerie (mailto)'}
+                            {studentMailFirst ? "Laisser Campus 360 l'envoyer pour moi" : 'Passer par ma messagerie'}
                           </Text>
                         </Pressable>
                         <Pressable
@@ -1525,13 +1529,13 @@ export function AiApplyModal({
                           onPress={handleInAppApply}
                           disabled={submitting}
                         >
-                          <Text style={styles.textFallbackBtnText}>📁 Suivi in-app uniquement</Text>
+                          <Text style={styles.textFallbackBtnText}>Enregistrer sans envoyer</Text>
                         </Pressable>
                       </View>
                       <Text style={styles.subHintText}>
                         {studentMailFirst
                           ? "Ta messagerie s'ouvre avec ton CV et ta lettre en PDF : il ne te reste qu'à appuyer sur Envoyer. Le recruteur te répondra directement."
-                          : 'Expédition sécurisée avec CV officiel PDF joint via SMTP N8N.'}
+                          : 'Campus 360 envoie ton CV en PDF et ta lettre au recruteur.'}
                       </Text>
                     </View>
                   )}
@@ -1550,15 +1554,21 @@ export function AiApplyModal({
                 </View>
                 <Text style={styles.receiptTitle}>
                   {dispatchReceipt?.channel === 'whatsapp' || dispatchReceipt?.channel === 'email'
-                    ? 'Candidature transmise'
-                    : 'Candidature enregistrée'}
+                    ? 'Bravo, ta candidature est partie !'
+                    : dispatchReceipt?.channel === 'inapp'
+                      ? 'Candidature enregistrée'
+                      : 'Bravo, ton dossier est prêt !'}
                 </Text>
                 <Text style={styles.receiptSubtitle}>
                   {dispatchReceipt?.channel === 'whatsapp' || dispatchReceipt?.channel === 'email'
                     ? dispatchReceipt.status === 'DELIVERED'
                       ? 'Ton dossier a été délivré au recruteur.'
                       : "Ton dossier est en cours d'acheminement vers le recruteur."
-                    : 'Ta candidature est dans ton suivi. Pense à envoyer le message au recruteur.'}
+                    : dispatchReceipt?.channel === 'inapp'
+                      ? 'Elle est dans ton suivi. Pense à contacter le recruteur.'
+                      : dispatchReceipt?.channel === 'email_manual'
+                        ? `Appuie sur Envoyer dans ta messagerie si ce n'est pas déjà fait${studentMailFirst ? '' : ', en joignant ton CV'}.`
+                        : "Appuie sur Envoyer dans WhatsApp si ce n'est pas déjà fait."}
                 </Text>
 
                 {/* Carte Accusé de Réception Officiel */}
@@ -1585,14 +1595,14 @@ export function AiApplyModal({
                     <Text style={styles.receiptLabel}>Canal :</Text>
                     <Text style={styles.receiptValueChannel}>
                       {dispatchReceipt?.channel === 'whatsapp'
-                        ? '⚡ WhatsApp (Automatique)'
+                        ? 'WhatsApp, par Campus 360'
                         : dispatchReceipt?.channel === 'email'
-                        ? '✉️ Email RH (Automatique)'
+                        ? 'E-mail, par Campus 360'
                         : dispatchReceipt?.channel === 'whatsapp_manual'
-                        ? '💬 WhatsApp (Manuel)'
+                        ? 'Ton WhatsApp'
                         : dispatchReceipt?.channel === 'email_manual'
-                        ? '📧 Email RH (Manuel)'
-                        : '📁 In-App'}
+                        ? 'Ta messagerie'
+                        : 'Suivi seulement'}
                     </Text>
                   </View>
                   <View style={styles.receiptRow}>
@@ -1601,7 +1611,11 @@ export function AiApplyModal({
                       <Text style={styles.receiptStatusBadgeText}>
                         {dispatchReceipt?.status === 'DELIVERED'
                           ? 'Envoyée'
-                          : "En cours d'acheminement · SENT_PENDING"}
+                          : dispatchReceipt?.channel === 'whatsapp' || dispatchReceipt?.channel === 'email'
+                            ? "En cours d'envoi"
+                            : dispatchReceipt?.channel === 'inapp'
+                              ? 'Enregistrée'
+                              : 'Prête à envoyer'}
                       </Text>
                     </View>
                   </View>
@@ -1619,16 +1633,13 @@ export function AiApplyModal({
                     onApplicationComplete?.();
                   }}
                 >
-                  <Text style={styles.receiptTimelineBtnText}>📋 Voir dans mon Suivi de Candidatures</Text>
+                  <Text style={styles.receiptTimelineBtnText}>Suivre ma candidature</Text>
                 </Pressable>
 
                 <Pressable
                   testID="ai-modal-done"
                   style={styles.receiptCloseBtn}
-                  onPress={() => {
-                    onClose();
-                    onApplicationComplete?.();
-                  }}
+                  onPress={onClose}
                 >
                   <Text style={styles.receiptCloseBtnText}>Fermer</Text>
                 </Pressable>
@@ -2610,6 +2621,8 @@ const styles = StyleSheet.create({
   },
   receiptTimelineBtn: {
     width: '100%',
+    minHeight: 48,
+    justifyContent: 'center',
     backgroundColor: stitchColors.primary,
     paddingVertical: 12,
     borderRadius: 8,
@@ -2623,7 +2636,7 @@ const styles = StyleSheet.create({
     color: stitchColors.white,
   },
   receiptCloseBtn: {
-    paddingVertical: 8,
+    paddingVertical: 13,
     paddingHorizontal: 16,
   },
   receiptCloseBtnText: {

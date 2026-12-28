@@ -105,6 +105,7 @@ interface StagesScreenProps {
   };
   onSelectJob?: (job: StageJob) => void;
   onOpenWallet?: () => void;
+  onOpenApplications?: () => void;
   onProfileSaved?: (patch: ApplicationProfilePatch) => void;
   /** Offer to open as soon as the list has it (tap on a « nouveau stage » notification). */
   focusJobId?: string | null;
@@ -360,6 +361,7 @@ function StagesScreenBase({
   studentProfile,
   onSelectJob,
   onOpenWallet,
+  onOpenApplications,
   onProfileSaved,
   focusJobId,
   onFocusHandled,
@@ -1682,6 +1684,7 @@ function StagesScreenBase({
         studentProfile={studentProfile}
         onClose={() => setApplyingJob(null)}
         onProfileSaved={onProfileSaved}
+        onApplicationComplete={onOpenApplications}
       />
 
       <ExternalOfferModal
@@ -1793,6 +1796,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   podiumChip: {
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
@@ -1816,6 +1820,8 @@ const styles = StyleSheet.create({
     color: stitchColors.white,
   },
   filterChip: {
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: 13,
     paddingVertical: 7,
     borderRadius: stitchRadius.full,
@@ -1838,6 +1844,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   contractChip: {
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: stitchRadius.full,
@@ -2162,6 +2170,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   applyBtn: {
+    minHeight: 48,
     backgroundColor: stitchColors.sienna,
     borderRadius: stitchRadius.button, // 16
     paddingHorizontal: 16,

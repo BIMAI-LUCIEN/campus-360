@@ -232,6 +232,8 @@ export function EditorialInput({
   rightIcon,
   maxLength,
   oneTimeCode,
+  autoComplete,
+  onSubmitEditing,
 }: {
   label?: string;
   value: string;
@@ -250,6 +252,9 @@ export function EditorialInput({
   maxLength?: number;
   /** Enables OS autofill of codes received by SMS/email. */
   oneTimeCode?: boolean;
+  autoComplete?: 'email' | 'name' | 'current-password' | 'new-password';
+  /** Enter key (computer) or « OK » key (phone). */
+  onSubmitEditing?: () => void;
 }) {
   const [focused, setFocused] = React.useState(false);
   return (
@@ -269,7 +274,8 @@ export function EditorialInput({
           multiline={multiline}
           maxLength={maxLength}
           textContentType={oneTimeCode ? 'oneTimeCode' : undefined}
-          autoComplete={oneTimeCode ? 'one-time-code' : undefined}
+          autoComplete={oneTimeCode ? 'one-time-code' : autoComplete}
+          onSubmitEditing={onSubmitEditing}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
         />
@@ -1480,15 +1486,18 @@ const styles = StyleSheet.create({
   navItemNarrow: {
     paddingHorizontal: 8,
   },
+  // 48 px high for the thumb; the negative margin keeps the bar as thin as before.
   navInactiveItem: {
     paddingHorizontal: 13,
-    paddingVertical: 9,
+    paddingVertical: 14,
+    marginVertical: -5,
     borderRadius: stitchRadius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navInactiveCompact: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
+    marginHorizontal: -2,
   },
 
   // Dashboard Hub styles

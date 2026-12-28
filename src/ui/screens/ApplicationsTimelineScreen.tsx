@@ -358,9 +358,20 @@ export function ApplicationsTimelineScreen({ studentName, onBack, onOpenOffers }
 
             <Text style={styles.emptySubtitle}>
 
-              Utilise le bouton « Postuler » depuis les offres de stage pour envoyer ton premier dossier.
+              Choisis une offre : ton CV et ta lettre sont adaptés avant l’envoi.
 
             </Text>
+
+            {onOpenOffers ? (
+              <Pressable
+                testID="btn-empty-offers"
+                accessibilityRole="button"
+                onPress={onOpenOffers}
+                style={({ pressed }) => [styles.retryButton, styles.emptyAction, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.retryText}>Voir les offres</Text>
+              </Pressable>
+            ) : null}
 
           </View>
 
@@ -920,6 +931,8 @@ const styles = StyleSheet.create({
     backgroundColor: stitchColors.primary,
 
   },
+
+  emptyAction: { minHeight: 48, paddingHorizontal: 28, justifyContent: 'center' },
 
   retryText: {
 

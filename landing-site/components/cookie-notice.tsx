@@ -44,7 +44,7 @@ export function CookieNotice() {
       <button
         type="button"
         onClick={close}
-        className="mt-3 w-full rounded-lg bg-[var(--color-sienna)] px-4 py-2 font-medium text-white hover:opacity-90"
+        className="mt-3 min-h-11 w-full rounded-lg bg-[var(--color-sienna)]/10 px-4 py-2 font-medium text-[var(--color-sienna)] hover:bg-[var(--color-sienna)]/15"
       >
         Compris
       </button>

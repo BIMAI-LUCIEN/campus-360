@@ -115,6 +115,8 @@ export function AuthScreen({
   // Steps that ask for the 6-digit code (verify-email and reset-code).
   const isOtpStep = mode === 'verify-email' || mode === 'reset-code';
   const showEmailInput = mode === 'sign-in' || mode === 'sign-up' || mode === 'reset';
+  // Enter on the last field sends the form, like on any site.
+  const submitFromKeyboard = () => { if (!loading) onSubmit(); };
   const showPasswordInput = mode === 'sign-in' || mode === 'sign-up' || mode === 'new-password';
 
   return (
@@ -214,6 +216,7 @@ export function AuthScreen({
                       onChangeText={onNameChange}
                       placeholder="Ex: Jean Kamga"
                       autoCapitalize="words"
+                      autoComplete="name"
                       leftIcon={<User size={17} color={stitchColors.sienna} strokeWidth={1.8} />}
                     />
                   </View>
@@ -241,6 +244,7 @@ export function AuthScreen({
                       keyboardType="number-pad"
                       maxLength={6}
                       oneTimeCode
+                      onSubmitEditing={submitFromKeyboard}
                       leftIcon={<ShieldCheck size={17} color={stitchColors.sienna} strokeWidth={1.8} />}
                     />
                   </View>
@@ -265,6 +269,8 @@ export function AuthScreen({
                     placeholder="ton@email.com"
                     keyboardType="email-address"
                     autoCapitalize="none"
+                    autoComplete="email"
+                    onSubmitEditing={mode === 'reset' ? submitFromKeyboard : undefined}
                     leftIcon={<Mail size={17} color={stitchColors.sienna} strokeWidth={1.8} />}
                   />
                 </View>
@@ -278,6 +284,8 @@ export function AuthScreen({
                   <GlassInput
                     value={password}
                     onChangeText={onPasswordChange}
+                    autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+                    onSubmitEditing={mode === 'sign-in' ? submitFromKeyboard : undefined}
                     placeholder={
                       mode === 'sign-up' || mode === 'new-password'
                         ? '8 caractères minimum'
@@ -298,6 +306,8 @@ export function AuthScreen({
                   <GlassInput
                     value={passwordConfirm}
                     onChangeText={onPasswordConfirmChange}
+                    autoComplete="new-password"
+                    onSubmitEditing={submitFromKeyboard}
                     placeholder="Retape le mot de passe"
                     secureTextEntry
                     showPasswordToggle
@@ -327,7 +337,7 @@ export function AuthScreen({
                     : mode === 'sign-in'
                       ? "Entrer dans l'app"
                       : mode === 'sign-up'
-                        ? 'Inscrire mes informations'
+                        ? 'Créer mon compte'
                         : mode === 'reset'
                           ? 'Recevoir un code'
                           : mode === 'reset-code'

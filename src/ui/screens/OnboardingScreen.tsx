@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   Platform,
   Pressable,
@@ -35,11 +37,19 @@ export interface OnboardingScreenProps {
   initialUniversity?: string;
   initialFaculty?: string;
   initialLevel?: string;
+  /** Saves the answers; the closing screen stays until `onFinish`. */
   onCompleteOnboarding: (data: OnboardingData) => void;
+  /** Leaves the closing screen towards the offers. */
+  onFinish: () => void;
+  /** Open offers, for the closing screen. Shown only once known. */
+  loadOffersCount?: () => Promise<number>;
   onSkip?: () => void;
 }
 
 type Step = 1 | 2 | 3;
+
+// The account just created counts as a first quarter, then the bar speeds up towards the end.
+const PROGRESS: Record<Step, number> = { 1: 0.25, 2: 0.5, 3: 0.8 };
 
 const STEP_TITLES: Record<Step, string> = {
   1: 'Ton établissement',
@@ -59,6 +69,8 @@ export function OnboardingScreen({
   initialFaculty = '',
   initialLevel = '',
   onCompleteOnboarding,
+  onFinish,
+  loadOffersCount,
   onSkip,
 }: OnboardingScreenProps) {
   const [step, setStep] = useState<Step>(1);
@@ -79,14 +91,32 @@ export function OnboardingScreen({
   const [skills, setSkills] = useState<string[]>([]);
   const [customSkill, setCustomSkill] = useState('');
   const [skillsPopupVisible, setSkillsPopupVisible] = useState(false);
-  const hasShownSkillsPopupRef = useRef(false);
+  const [done, setDone] = useState(false);
+  const [offersCount, setOffersCount] = useState<number | null>(null);
 
-  // Show the informative popup the first time the student reaches the skills step.
+  const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (step === 3 && !hasShownSkillsPopupRef.current) {
-      hasShownSkillsPopupRef.current = true;
-      setSkillsPopupVisible(true);
-    }
+    Animated.timing(progress, {
+      toValue: done ? 1 : PROGRESS[step],
+      duration: 350,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false, // a width cannot run on the native driver
+    }).start();
+  }, [step, done, progress]);
+
+  const doneScale = useRef(new Animated.Value(0.6)).current;
+  useEffect(() => {
+    if (done) Animated.spring(doneScale, { toValue: 1, friction: 5, tension: 90, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [done, doneScale]);
+
+  // Read during the last question, so the number is ready on the closing screen.
+  const loadOffersRef = useRef(loadOffersCount);
+  loadOffersRef.current = loadOffersCount;
+  useEffect(() => {
+    if (step !== 3) return;
+    let active = true;
+    loadOffersRef.current?.().then((count) => { if (active) setOffersCount(count); }).catch(() => undefined);
+    return () => { active = false; };
   }, [step]);
 
   const suggestions = useMemo(() => {
@@ -126,6 +156,7 @@ export function OnboardingScreen({
       level: level.trim(),
       skills,
     });
+    setDone(true);
   };
 
   return (
@@ -136,23 +167,42 @@ export function OnboardingScreen({
             <Sparkles size={13} color={stitchColors.primary} />
             <Text style={styles.brandText}>CAMPUS 360</Text>
           </View>
-          {onSkip ? (
+          {onSkip && !done ? (
             <Pressable onPress={onSkip} hitSlop={12}>
               <Text style={styles.skip}>Plus tard</Text>
             </Pressable>
           ) : null}
         </View>
         <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${(step / 3) * 100}%` }]} />
+          <Animated.View
+            style={[styles.progressFill, { width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]}
+          />
         </View>
-        <Text style={styles.stepLabel}>Étape {step} sur 3</Text>
+        <Text style={styles.stepLabel} testID="onboarding-step">
+          {done ? 'Profil complété' : step === 1 ? 'Compte créé. Étape 1 sur 3' : step === 3 ? 'Dernière étape' : `Étape ${step} sur 3`}
+        </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        {done ? (
+          <View style={styles.doneWrap} testID="onboarding-done">
+            <Animated.View style={[styles.doneIcon, { transform: [{ scale: doneScale }] }]}>
+              <Check size={40} color={stitchColors.emerald} strokeWidth={3} />
+            </Animated.View>
+            <Text style={styles.doneTitle}>{firstName ? `Bravo ${firstName}, c’est prêt !` : 'Bravo, c’est prêt !'}</Text>
+            <Text style={styles.doneText}>
+              {offersCount
+                ? `${offersCount} offres sont ouvertes, classées pour ${faculty.trim()}, ${level.trim()}.`
+                : `Les offres sont classées pour ${faculty.trim()}, ${level.trim()}.`}
+            </Text>
+          </View>
+        ) : null}
+
         {step === 1 ? (
           <Text style={styles.greeting}>{firstName ? `Bienvenue, ${firstName} !` : 'Bienvenue !'}</Text>
         ) : null}
 
+        {done ? null : (
         <View style={styles.card}>
           <View style={styles.cardTitleRow}>
             <View style={styles.iconBubble}>
@@ -257,22 +307,27 @@ export function OnboardingScreen({
             </View>
           ) : null}
         </View>
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
-        {step > 1 ? (
+        <View style={styles.footerInner}>
+        {step > 1 && !done ? (
           <Pressable onPress={() => setStep((step - 1) as Step)} style={styles.backBtn} accessibilityLabel="Étape précédente">
             <ArrowLeft size={18} color={stitchColors.inkSoft} />
           </Pressable>
         ) : null}
         <Pressable
-          onPress={next}
+          onPress={done ? onFinish : next}
           disabled={!canContinue}
-          style={[styles.nextBtn, !canContinue && styles.disabled]}
+          testID="btn-onboarding-next"
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.nextBtn, !canContinue && styles.disabled, pressed && { opacity: 0.88 }]}
         >
-          <Text style={styles.nextText}>{step < 3 ? 'Continuer' : 'Découvrir mes stages'}</Text>
+          <Text style={styles.nextText}>{done ? 'Voir mes offres' : step < 3 ? 'Continuer' : 'Terminer'}</Text>
           <ArrowRight size={18} color={stitchColors.surface} />
         </Pressable>
+        </View>
       </View>
 
       <Modal
@@ -369,6 +424,7 @@ const styles = StyleSheet.create({
   fields: { gap: 16 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
+    minHeight: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -403,9 +459,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: stitchColors.primary,
   },
+  doneWrap: { alignItems: 'center', gap: 12, paddingTop: 48, paddingHorizontal: 12 },
+  doneIcon: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: stitchColors.emeraldBg,
+    marginBottom: 8,
+  },
+  doneTitle: { fontFamily: fontFamilies.outfit, fontSize: 24, fontWeight: '800', color: stitchColors.ink, textAlign: 'center' },
+  doneText: { fontFamily: fontFamilies.inter, fontSize: 15, lineHeight: 23, color: stitchColors.inkMuted, textAlign: 'center' },
+  footerInner: { flexDirection: 'row', gap: 10, width: '100%', maxWidth: 560, alignSelf: 'center' },
   footer: {
-    flexDirection: 'row',
-    gap: 10,
     padding: 16,
     paddingBottom: Platform.OS === 'ios' ? 32 : 16,
     backgroundColor: stitchColors.surface,

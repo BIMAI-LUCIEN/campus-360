@@ -301,7 +301,7 @@ Santé production : non revérifiée dans ce scan (voir §12).
 
 
 
-  - `src/features/stages/AiApplyModal.tsx` — candidature assistée, CV au gabarit officiel, lettre.
+  - `src/features/stages/AiApplyModal.tsx` — candidature assistée, CV au gabarit officiel, lettre. Écran de fin : `onApplicationComplete` ouvre le suivi (`onOpenApplications` depuis `StagesScreen`).
 
 
 
